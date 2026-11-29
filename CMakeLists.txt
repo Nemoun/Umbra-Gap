@@ -5,7 +5,11 @@ include(cmake/GraphicsDependencies.cmake)
 
 add_executable(umbra_gap
     src/main.cpp
+    src/app/Application.cpp
+    src/app/Input.cpp
+    src/app/ThirdPersonCamera.cpp
     src/app/Window.cpp
+    src/gameplay/PlayerController.cpp
     src/render/ShaderProgram.cpp
     src/render/Renderer.cpp)
 target_compile_features(umbra_gap PRIVATE cxx_std_17)

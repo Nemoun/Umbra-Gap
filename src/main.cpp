@@ -1,18 +1,22 @@
-#include "app/Window.hpp"
+#include "app/Application.hpp"
 
 #include <cstdio>
 #include <exception>
 #include <string_view>
 
 int main(int argc, char** argv) {
-    const bool smokeTest = argc == 2 && std::string_view(argv[1]) == "--smoke-test";
-    if (argc != 1 && !smokeTest) {
-        std::fprintf(stderr, "Usage: umbra_gap [--smoke-test]\n");
+    auto mode = umbra::RunMode::Interactive;
+    if (argc == 2 && std::string_view(argv[1]) == "--smoke-test") {
+        mode = umbra::RunMode::SmokeTest;
+    } else if (argc == 2 && std::string_view(argv[1]) == "--m2-test") {
+        mode = umbra::RunMode::Milestone2Test;
+    } else if (argc != 1) {
+        std::fprintf(stderr, "Usage: umbra_gap [--smoke-test | --m2-test]\n");
         return 2;
     }
     try {
-        umbra::Window window(smokeTest);
-        window.run(smokeTest);
+        umbra::Application app(mode);
+        app.run();
     } catch (const std::exception& error) {
         std::fprintf(stderr, "Umbra Gap: %s\n", error.what());
         return 1;

@@ -1,0 +1,39 @@
+#include "Input.hpp"
+
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
+
+namespace umbra {
+Input::Input(GLFWwindow* window) : window_(window) {
+    glfwSetInputMode(window_, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+}
+
+InputActions Input::sample() {
+    if (!glfwGetWindowAttrib(window_, GLFW_FOCUSED) ||
+        glfwGetWindowAttrib(window_, GLFW_ICONIFIED)) {
+        hasCursorSample_ = false;
+        return {};
+    }
+
+    const auto held = [this](int key) {
+        return glfwGetKey(window_, key) == GLFW_PRESS;
+    };
+    InputActions actions;
+    actions.strafe = static_cast<float>(held(GLFW_KEY_D) - held(GLFW_KEY_A));
+    actions.forward = static_cast<float>(held(GLFW_KEY_W) - held(GLFW_KEY_S));
+    actions.sprint = held(GLFW_KEY_LEFT_SHIFT) || held(GLFW_KEY_RIGHT_SHIFT);
+    actions.crouch = held(GLFW_KEY_LEFT_CONTROL) || held(GLFW_KEY_RIGHT_CONTROL);
+    actions.quit = held(GLFW_KEY_ESCAPE);
+
+    double x, y;
+    glfwGetCursorPos(window_, &x, &y);
+    if (hasCursorSample_) {
+        actions.lookX = static_cast<float>(x - cursorX_);
+        actions.lookY = static_cast<float>(y - cursorY_);
+    }
+    cursorX_ = x;
+    cursorY_ = y;
+    hasCursorSample_ = true;
+    return actions;
+}
+}

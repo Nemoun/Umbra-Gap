@@ -9,7 +9,7 @@ public:
     ~Window();
     Window(const Window&) = delete;
     Window& operator=(const Window&) = delete;
-    void run(bool singleFrame);
+    GLFWwindow* handle() const { return handle_; }
 
 private:
     GLFWwindow* handle_ = nullptr;

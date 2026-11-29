@@ -1,6 +1,6 @@
 # 《影隙》Umbra Gap
 
-基于 C++17 和 OpenGL 3.3 Core 的第三人称潜行解谜课程项目。当前完成 M1。启动后会看到由外部 GLSL 着色器绘制的旋转立方体，按 Esc 或关闭窗口退出。下一模块 M2 将加入固定步长、动作输入和第三人称相机。
+基于 C++17 和 OpenGL 3.3 Core 的第三人称潜行解谜课程项目。当前完成 M2。启动后可以控制临时方块角色，地面标记用于观察位移和镜头转动。
 
 ## 首次配置与构建
 
@@ -20,14 +20,24 @@ ctest --test-dir build --output-on-failure
 
 修改源码或资源后，先运行 `cmake --build build`。构建会同步 GLFW 的 DLL 和资源。修改工具链或图形库路径时重新配置。
 
+| 操作 | 按键 |
+|---|---|
+| 以镜头朝向为基准移动 | WASD |
+| 绕角色转动镜头 | 移动鼠标 |
+| 奔跑 / 蹲行 | 按住 Shift / Ctrl |
+| 退出 | Esc 或关闭窗口 |
+
 ## 安装与验证
 
 ```powershell
 cmake --install build --prefix dist
 .\dist\umbra_gap.exe --smoke-test
+.\dist\umbra_gap.exe --m2-test
 ```
 
 冒烟测试需要可创建 OpenGL 3.3 Core 上下文的图形环境。它在隐藏窗口绘制一帧，读取角落和中心像素，分别校验背景色和近面遮挡远面。程序从可执行文件所在目录查找 `assets/`，可从其他工作目录启动。交付时整个 `dist/` 目录一起分发。
+
+M2 测试以 30、60 和 144 Hz 的帧间隔分别推进一秒，校验每次前进 3 米。测试还验证镜头转动后前进方向随之改变、角色保持在画面中心，并在两种窗口尺寸下读取像素检查方块比例。两项测试均可用 `ctest --test-dir build --output-on-failure` 一起运行。
 
 ## 开发进度
 
