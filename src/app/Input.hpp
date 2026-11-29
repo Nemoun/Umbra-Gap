@@ -11,6 +11,8 @@ struct InputActions {
     bool sprint = false;
     bool crouch = false;
     bool quit = false;
+    bool moveCrate = false;
+    bool resetScene = false;
 };
 
 class Input {
@@ -23,5 +25,7 @@ private:
     double cursorX_ = 0.0;
     double cursorY_ = 0.0;
     bool hasCursorSample_ = false;
+    bool moveCrateHeld_ = false;
+    bool resetSceneHeld_ = false;
 };
 }

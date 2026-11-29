@@ -1,6 +1,7 @@
 #include "Renderer.hpp"
 
 #include "../app/ThirdPersonCamera.hpp"
+#include "../scene/SceneSnapshot.hpp"
 
 #include <GL/glew.h>
 
@@ -157,6 +158,20 @@ void Renderer::verifyDepth(int width, int height) const {
     // The rear face is submitted last. Without depth testing, it overwrites this pixel.
     expectPixelColor(0, 0, background, "Framebuffer smoke test failed: expected the background color");
     expectPixelColor(width / 2, height / 2, front, "Depth smoke test failed: expected the front face");
+}
+
+void Renderer::drawScene(const SceneSnapshot& scene) const {
+    for (const SceneBox& box : scene.boxes) {
+        const Transform& pose = box.transform;
+        drawBox(pose.center, pose.halfSize, pose.yaw, box.brightness);
+    }
+}
+
+void Renderer::verifyCratePixels(int occupiedX, int vacantX, int y, float brightness) const {
+    const float expected[3] = {front[0] * brightness, front[1] * brightness,
+                               front[2] * brightness};
+    expectPixelColor(occupiedX, y, expected, "Scene test failed: crate missing at expected position");
+    expectPixelColor(vacantX, y, background, "Scene test failed: expected empty crate position");
 }
 
 void Renderer::verifyPlayerCentered(int width, int height) const {

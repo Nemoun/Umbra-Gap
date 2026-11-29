@@ -5,9 +5,10 @@
 #include "Window.hpp"
 #include "../gameplay/PlayerController.hpp"
 #include "../render/Renderer.hpp"
+#include "../scene/World.hpp"
 
 namespace umbra {
-enum class RunMode { Interactive, SmokeTest, Milestone2Test };
+enum class RunMode { Interactive, SmokeTest, Milestone2Test, Milestone3Test };
 
 class Application {
 public:
@@ -16,15 +17,19 @@ public:
 
 private:
     void advance(double elapsed, const InputActions& actions);
-    void drawFrame(int width, int height) const;
+    void drawFrame(int width, int height);
     void drawTestCube(int width, int height) const;
     void verifyMilestone2();
+    void verifyMilestone3();
 
     RunMode mode_;
     Window window_;
     Renderer renderer_;
     ThirdPersonCamera camera_;
     PlayerController player_;
+    World world_;
     double accumulator_ = 0.0;
+    bool moveCratePending_ = false;
+    bool resetScenePending_ = false;
 };
 }

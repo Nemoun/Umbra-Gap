@@ -24,6 +24,12 @@ InputActions Input::sample() {
     actions.sprint = held(GLFW_KEY_LEFT_SHIFT) || held(GLFW_KEY_RIGHT_SHIFT);
     actions.crouch = held(GLFW_KEY_LEFT_CONTROL) || held(GLFW_KEY_RIGHT_CONTROL);
     actions.quit = held(GLFW_KEY_ESCAPE);
+    const bool moveCrate = held(GLFW_KEY_B);
+    const bool resetScene = held(GLFW_KEY_R);
+    actions.moveCrate = moveCrate && !moveCrateHeld_;
+    actions.resetScene = resetScene && !resetSceneHeld_;
+    moveCrateHeld_ = moveCrate;
+    resetSceneHeld_ = resetScene;
 
     double x, y;
     glfwGetCursorPos(window_, &x, &y);

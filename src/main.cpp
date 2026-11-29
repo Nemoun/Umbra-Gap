@@ -10,8 +10,10 @@ int main(int argc, char** argv) {
         mode = umbra::RunMode::SmokeTest;
     } else if (argc == 2 && std::string_view(argv[1]) == "--m2-test") {
         mode = umbra::RunMode::Milestone2Test;
+    } else if (argc == 2 && std::string_view(argv[1]) == "--m3-test") {
+        mode = umbra::RunMode::Milestone3Test;
     } else if (argc != 1) {
-        std::fprintf(stderr, "Usage: umbra_gap [--smoke-test | --m2-test]\n");
+        std::fprintf(stderr, "Usage: umbra_gap [--smoke-test | --m2-test | --m3-test]\n");
         return 2;
     }
     try {

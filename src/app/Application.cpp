@@ -50,6 +50,10 @@ void Application::run() {
         verifyMilestone2();
         return;
     }
+    if (mode_ == RunMode::Milestone3Test) {
+        verifyMilestone3();
+        return;
+    }
 
     Input input(window);
     double lastTime = glfwGetTime();
@@ -77,33 +81,44 @@ void Application::run() {
 }
 
 void Application::advance(double elapsed, const InputActions& actions) {
+    moveCratePending_ = moveCratePending_ != actions.moveCrate;
+    resetScenePending_ = resetScenePending_ || actions.resetScene;
     camera_.orbit(actions.lookX, actions.lookY);
-    const Vec3 heading = camera_.horizontalForward();
-    const Vec3 direction{
-        heading.x * actions.forward - heading.z * actions.strafe,
-        0.0f,
-        heading.z * actions.forward + heading.x * actions.strafe
-    };
 
     accumulator_ += std::min(elapsed, maxFrameTime);
     // Allow for roundoff when frame intervals add up to an exact simulation step.
     while (accumulator_ + 1e-9 >= fixedStep) {
+        if (resetScenePending_) {
+            world_.reset();
+            player_ = {};
+            camera_ = {};
+            accumulator_ = 0.0;
+            resetScenePending_ = false;
+            moveCratePending_ = false;
+            break;
+        }
+        if (moveCratePending_) {
+            Transform crate = world_.transform(ObjectId::Crate);
+            crate.center.x = -crate.center.x;
+            world_.setTransform(ObjectId::Crate, crate);
+            moveCratePending_ = false;
+        }
+        const Vec3 heading = camera_.horizontalForward();
+        const Vec3 direction{
+            heading.x * actions.forward - heading.z * actions.strafe,
+            0.0f,
+            heading.z * actions.forward + heading.x * actions.strafe
+        };
         player_.step(direction, actions.sprint, actions.crouch, static_cast<float>(fixedStep));
         accumulator_ = std::max(0.0, accumulator_ - fixedStep);
     }
 }
 
-void Application::drawFrame(int width, int height) const {
+void Application::drawFrame(int width, int height) {
     const Vec3 feet = player_.position();
     renderer_.beginFrame(width, height, camera_.view({feet.x, feet.y + 0.8f, feet.z}));
 
-    for (int row = -4; row <= 4; ++row) {
-        for (int column = -4; column <= 4; ++column) {
-            const float brightness = row == 0 || column == 0 ? 0.7f : 0.43f;
-            renderer_.drawBox({column * 2.5f, -0.03f, row * 2.5f},
-                              {0.14f, 0.03f, 0.14f}, 0.0f, brightness);
-        }
-    }
+    renderer_.drawScene(world_.snapshot());
 
     const float halfHeight = player_.crouching() ? 0.40f : 0.70f;
     renderer_.drawBox({feet.x, feet.y + halfHeight, feet.z}, {0.34f, halfHeight, 0.29f},
@@ -162,5 +177,64 @@ void Application::verifyMilestone2() {
     }
     drawTestCube(width, height);
     renderer_.verifySquareProjection(width, height);
+}
+
+void Application::verifyMilestone3() {
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    const CameraView view{{0.0f, 0.55f, 4.0f}, {1.0f, 0.0f, 0.0f},
+                          {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, -1.0f}};
+    // Sample near each crate center at the same height, above the ground.
+    const int offset = static_cast<int>(height * 0.28f);
+    const int left = width / 2 - offset;
+    const int right = width / 2 + offset;
+    const auto crateIn = [](const SceneSnapshot& scene) -> const SceneBox& {
+        const auto found = std::find_if(scene.boxes.begin(), scene.boxes.end(), [](const SceneBox& box) {
+            return box.id == ObjectId::Crate;
+        });
+        if (found == scene.boxes.end()) {
+            throw std::runtime_error("Scene test failed: snapshot lost the crate ID");
+        }
+        return *found;
+    };
+    const auto verifyPixels = [&](const SceneSnapshot& scene, int occupiedX, int vacantX) {
+        renderer_.beginFrame(width, height, view);
+        renderer_.drawScene(scene);
+        renderer_.verifyCratePixels(occupiedX, vacantX, height / 2, crateIn(scene).brightness);
+    };
+
+    const SceneSnapshot initial = world_.snapshot();
+    verifyPixels(initial, left, right);
+
+    InputActions move;
+    move.moveCrate = true;
+    advance(fixedStep / 2.0, move);
+    advance(fixedStep / 2.0, {});
+    const SceneSnapshot moved = world_.snapshot();
+    if (moved.frame != initial.frame + 1 || moved.generation != initial.generation ||
+        crateIn(initial).transform.center.x != -2.2f || crateIn(moved).transform.center.x != 2.2f) {
+        throw std::runtime_error("Scene test failed: crate move did not publish an independent snapshot");
+    }
+    verifyPixels(moved, right, left);
+
+    Transform lamp = world_.transform(ObjectId::LampHead);
+    lamp.center.y += 1.0f;
+    world_.setTransform(ObjectId::LampHead, lamp);
+    if (world_.snapshot().light.position.y != lamp.center.y) {
+        throw std::runtime_error("Scene test failed: light did not follow its source object");
+    }
+
+    InputActions reset;
+    reset.resetScene = true;
+    advance(fixedStep, reset);
+    const SceneSnapshot restored = world_.snapshot();
+    if (restored.frame <= moved.frame || restored.generation != initial.generation + 1 ||
+        crateIn(restored).transform.center.x != crateIn(initial).transform.center.x ||
+        restored.light.source != initial.light.source ||
+        restored.light.position.y != initial.light.position.y) {
+        throw std::runtime_error("Scene test failed: reset did not restore the initial placement");
+    }
+    verifyPixels(restored, left, right);
+    std::printf("Scene snapshots and pixels verified: crate left, right, then reset left\n");
 }
 }

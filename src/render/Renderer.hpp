@@ -5,6 +5,7 @@
 
 namespace umbra {
 struct CameraView;
+struct SceneSnapshot;
 
 class Renderer {
 public:
@@ -15,9 +16,11 @@ public:
 
     void beginFrame(int width, int height, const CameraView& view) const;
     void drawBox(Vec3 center, Vec3 halfSize, float yaw = 0.0f, float brightness = 1.0f) const;
+    void drawScene(const SceneSnapshot& scene) const;
     void verifyDepth(int width, int height) const;
     void verifyPlayerCentered(int width, int height) const;
     void verifySquareProjection(int width, int height) const;
+    void verifyCratePixels(int occupiedX, int vacantX, int y, float brightness) const;
 
 private:
     ShaderProgram shader_;
