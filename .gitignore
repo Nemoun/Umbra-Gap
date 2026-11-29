@@ -1,0 +1,6 @@
+/build/
+/dist/
+/CMakeUserPresets.json
+
+# PDF documents
+*.[pP][dD][fF]

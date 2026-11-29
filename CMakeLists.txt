@@ -1,0 +1,28 @@
+cmake_minimum_required(VERSION 3.20)
+project(UmbraGap LANGUAGES C CXX)
+
+include(cmake/GraphicsDependencies.cmake)
+
+add_executable(umbra_gap src/main.cpp src/app/Window.cpp)
+target_compile_features(umbra_gap PRIVATE cxx_std_17)
+set_target_properties(umbra_gap PROPERTIES CXX_EXTENSIONS OFF)
+target_link_libraries(umbra_gap PRIVATE umbra_glew glfw_local opengl32)
+# Keep the MinGW runtime inside the executable. GLFW uses its explicit import library.
+target_link_options(umbra_gap PRIVATE -static)
+
+add_custom_target(umbra_runtime ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "$<TARGET_FILE:glfw_local>" "$<TARGET_FILE_DIR:umbra_gap>/glfw3.dll"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:umbra_gap>/assets"
+    DEPENDS umbra_gap
+    VERBATIM)
+
+install(TARGETS umbra_gap RUNTIME DESTINATION .)
+install(FILES "$<TARGET_FILE:glfw_local>" DESTINATION .)
+install(DIRECTORY assets DESTINATION . PATTERN ".gitkeep" EXCLUDE)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()
