@@ -8,7 +8,7 @@
 #include "../scene/World.hpp"
 
 namespace umbra {
-enum class RunMode { Interactive, SmokeTest, Milestone2Test, Milestone3Test };
+enum class RunMode { Interactive, SmokeTest, Milestone2Test, Milestone3Test, Milestone4Test };
 
 class Application {
 public:
@@ -17,10 +17,11 @@ public:
 
 private:
     void advance(double elapsed, const InputActions& actions);
-    void drawFrame(int width, int height);
+    void drawFrame(int width, int height, bool useLighting = true);
     void drawTestCube(int width, int height) const;
     void verifyMilestone2();
     void verifyMilestone3();
+    void verifyMilestone4();
 
     RunMode mode_;
     Window window_;
@@ -31,5 +32,8 @@ private:
     double accumulator_ = 0.0;
     bool moveCratePending_ = false;
     bool resetScenePending_ = false;
+    bool toggleLightPending_ = false;
+    bool fixedCamera_ = false;
+    bool showShadowDepth_ = false;
 };
 }

@@ -29,6 +29,11 @@ struct SceneLight {
     ObjectId source;
     Vec3 position;
     Vec3 direction;
+    float innerAngle;
+    float outerAngle;
+    float range;
+    float intensity;
+    bool enabled;
 };
 
 struct SceneSnapshot {

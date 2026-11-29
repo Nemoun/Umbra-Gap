@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -15,6 +16,14 @@ namespace umbra {
 namespace {
 constexpr double fixedStep = 1.0 / 60.0;
 constexpr double maxFrameTime = 0.25;
+constexpr CameraView fixedSceneView{{0.0f, 10.0f, -2.0f}, {1.0f, 0.0f, 0.0f},
+                                    {0.0f, 0.0f, -1.0f}, {0.0f, -1.0f, 0.0f}};
+
+int readGreen(int x, int y) {
+    std::array<unsigned char, 4> pixel{};
+    glReadPixels(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.data());
+    return pixel[1];
+}
 
 std::filesystem::path assetDirectory() {
     std::wstring executable(256, L'\0');
@@ -54,6 +63,10 @@ void Application::run() {
         verifyMilestone3();
         return;
     }
+    if (mode_ == RunMode::Milestone4Test) {
+        verifyMilestone4();
+        return;
+    }
 
     Input input(window);
     double lastTime = glfwGetTime();
@@ -83,6 +96,9 @@ void Application::run() {
 void Application::advance(double elapsed, const InputActions& actions) {
     moveCratePending_ = moveCratePending_ != actions.moveCrate;
     resetScenePending_ = resetScenePending_ || actions.resetScene;
+    toggleLightPending_ = toggleLightPending_ != actions.toggleLight;
+    fixedCamera_ = fixedCamera_ != actions.toggleFixedCamera;
+    showShadowDepth_ = showShadowDepth_ != actions.toggleShadowDepth;
     camera_.orbit(actions.lookX, actions.lookY);
 
     accumulator_ += std::min(elapsed, maxFrameTime);
@@ -95,6 +111,9 @@ void Application::advance(double elapsed, const InputActions& actions) {
             accumulator_ = 0.0;
             resetScenePending_ = false;
             moveCratePending_ = false;
+            toggleLightPending_ = false;
+            fixedCamera_ = false;
+            showShadowDepth_ = false;
             break;
         }
         if (moveCratePending_) {
@@ -102,6 +121,10 @@ void Application::advance(double elapsed, const InputActions& actions) {
             crate.center.x = -crate.center.x;
             world_.setTransform(ObjectId::Crate, crate);
             moveCratePending_ = false;
+        }
+        if (toggleLightPending_) {
+            world_.toggleLight();
+            toggleLightPending_ = false;
         }
         const Vec3 heading = camera_.horizontalForward();
         const Vec3 direction{
@@ -114,15 +137,21 @@ void Application::advance(double elapsed, const InputActions& actions) {
     }
 }
 
-void Application::drawFrame(int width, int height) {
+void Application::drawFrame(int width, int height, bool useLighting) {
     const Vec3 feet = player_.position();
-    renderer_.beginFrame(width, height, camera_.view({feet.x, feet.y + 0.8f, feet.z}));
-
-    renderer_.drawScene(world_.snapshot());
-
+    const CameraView view = fixedCamera_ ? fixedSceneView :
+        camera_.view({feet.x, feet.y + 0.8f, feet.z});
     const float halfHeight = player_.crouching() ? 0.40f : 0.70f;
-    renderer_.drawBox({feet.x, feet.y + halfHeight, feet.z}, {0.34f, halfHeight, 0.29f},
-                      player_.yaw());
+    const Transform player{{feet.x, feet.y + halfHeight, feet.z},
+                           {0.34f, halfHeight, 0.29f}, player_.yaw()};
+    const SceneSnapshot scene = world_.snapshot();
+    if (useLighting) {
+        renderer_.drawLitScene(width, height, view, scene, player, showShadowDepth_);
+        return;
+    }
+    renderer_.beginFrame(width, height, view);
+    renderer_.drawScene(scene);
+    renderer_.drawBox(player.center, player.halfSize, player.yaw);
 }
 
 void Application::drawTestCube(int width, int height) const {
@@ -144,7 +173,7 @@ void Application::verifyMilestone2() {
         accumulator_ = 0.0;
         for (int frame = 0; frame < frameRate; ++frame) {
             advance(1.0 / frameRate, forward);
-            drawFrame(width, height);
+            drawFrame(width, height, false);
             glfwSwapBuffers(window);
         }
         const Vec3 position = player_.position();
@@ -163,7 +192,7 @@ void Application::verifyMilestone2() {
     if (std::abs(turnedPosition.x - 0.05f) > 0.001f || std::abs(turnedPosition.z) > 0.005f) {
         throw std::runtime_error("Camera test failed: forward movement did not follow the orbit");
     }
-    drawFrame(width, height);
+    drawFrame(width, height, false);
     renderer_.verifyPlayerCentered(width, height);
 
     const double originalAspect = static_cast<double>(width) / height;
@@ -236,5 +265,53 @@ void Application::verifyMilestone3() {
     }
     verifyPixels(restored, left, right);
     std::printf("Scene snapshots and pixels verified: crate left, right, then reset left\n");
+}
+
+void Application::verifyMilestone4() {
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    // The points are on the floor behind the two crate presets as seen from the lamp.
+    const int offset = static_cast<int>(height * 0.268f);
+    const auto sampleFloor = [&] {
+        drawFrame(width, height);
+        return std::array<int, 2>{readGreen(width / 2 - offset, height / 2),
+                                  readGreen(width / 2 + offset, height / 2)};
+    };
+
+    InputActions fixedCamera;
+    fixedCamera.toggleFixedCamera = true;
+    advance(fixedStep, fixedCamera);
+    const auto leftShadow = sampleFloor();
+
+    InputActions move;
+    move.moveCrate = true;
+    advance(fixedStep, move);
+    const auto rightShadow = sampleFloor();
+
+    InputActions depth;
+    depth.toggleShadowDepth = true;
+    advance(fixedStep, depth);
+    drawFrame(width, height);
+    const int enabledDepth = readGreen(width / 2, height / 2);
+
+    InputActions light;
+    light.toggleLight = true;
+    advance(fixedStep, light);
+    drawFrame(width, height);
+    const int disabledDepth = readGreen(width / 2, height / 2);
+    advance(fixedStep, depth);
+    const auto ambient = sampleFloor();
+
+    std::printf("Floor green channel (left/right): left shadow %d/%d, right shadow %d/%d, lamp off %d/%d\n",
+                leftShadow[0], leftShadow[1], rightShadow[0], rightShadow[1], ambient[0], ambient[1]);
+    if (std::abs(leftShadow[0] - ambient[0]) > 2 || std::abs(rightShadow[1] - ambient[1]) > 2 ||
+        rightShadow[0] < ambient[0] + 8 || leftShadow[1] < ambient[1] + 8 ||
+        std::abs(ambient[0] - ambient[1]) > 2) {
+        throw std::runtime_error("Spotlight test failed: expected the floor shadow to move and direct light to vanish");
+    }
+    std::printf("Depth view center: lamp on %d, lamp off %d\n", enabledDepth, disabledDepth);
+    if (enabledDepth < 32 || disabledDepth != 0) {
+        throw std::runtime_error("Spotlight test failed: depth view did not show and clear the shadow map");
+    }
 }
 }

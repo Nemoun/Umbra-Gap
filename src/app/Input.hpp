@@ -13,6 +13,9 @@ struct InputActions {
     bool quit = false;
     bool moveCrate = false;
     bool resetScene = false;
+    bool toggleLight = false;
+    bool toggleFixedCamera = false;
+    bool toggleShadowDepth = false;
 };
 
 class Input {
@@ -27,5 +30,8 @@ private:
     bool hasCursorSample_ = false;
     bool moveCrateHeld_ = false;
     bool resetSceneHeld_ = false;
+    bool toggleLightHeld_ = false;
+    bool toggleFixedCameraHeld_ = false;
+    bool toggleShadowDepthHeld_ = false;
 };
 }
