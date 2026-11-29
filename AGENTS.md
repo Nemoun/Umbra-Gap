@@ -38,7 +38,7 @@ cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DC
 | 日常启动或人工检查画面 | `.\build\umbra_gap.exe` |
 | 验证发布目录 | 先执行 `cmake --install build --prefix dist`，再执行 `.\dist\umbra_gap.exe --smoke-test` |
 
-`window_smoke` 需要能创建 OpenGL 3.3 Core 上下文的环境。它会读取像素校验清屏结果。涉及几何、光影或交互时，另按对应里程碑检查实际画面或行为。
+`window_smoke` 需要能创建 OpenGL 3.3 Core 上下文的环境。它会读取实际绘制的像素校验渲染结果。涉及几何、光影或交互时，另按对应里程碑检查实际画面或行为。
 
 ## 禁止操作
 

@@ -1,12 +1,35 @@
 #include "Window.hpp"
 
+#include "../render/Renderer.hpp"
+
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
-#include <array>
+#include <windows.h>
+
 #include <cstdio>
+#include <filesystem>
 #include <stdexcept>
+#include <string>
 
 namespace umbra {
+namespace {
+std::filesystem::path assetDirectory() {
+    std::wstring executable(256, L'\0');
+    while (true) {
+        const auto size = static_cast<DWORD>(executable.size());
+        const DWORD length = GetModuleFileNameW(nullptr, executable.data(), size);
+        if (length == 0) {
+            throw std::runtime_error("Cannot determine executable directory");
+        }
+        if (length < size) {
+            executable.resize(length);
+            return std::filesystem::path(executable).parent_path() / "assets";
+        }
+        executable.resize(executable.size() * 2);
+    }
+}
+}
+
 Window::Window(bool hidden) {
     glfwSetErrorCallback([](int code, const char* message) {
         std::fprintf(stderr, "GLFW %d: %s\n", code, message);
@@ -40,6 +63,8 @@ Window::~Window() {
 
 void Window::run(bool singleFrame) {
     std::printf("OpenGL %s | %s\n", glGetString(GL_VERSION), glGetString(GL_RENDERER));
+    const Renderer renderer(assetDirectory());
+    const double startTime = glfwGetTime();
     while (!glfwWindowShouldClose(handle_)) {
         glfwPollEvents();
         if (glfwGetKey(handle_, GLFW_KEY_ESCAPE) == GLFW_PRESS) {
@@ -51,16 +76,9 @@ void Window::run(bool singleFrame) {
             glfwWaitEventsTimeout(0.1);
             continue;
         }
-        glViewport(0, 0, width, height);
-        glClearColor(0.125f, 0.25f, 0.375f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        renderer.draw(width, height, singleFrame ? 0.0 : glfwGetTime() - startTime);
         if (singleFrame) {
-            std::array<unsigned char, 4> pixel{};
-            glReadPixels(width / 2, height / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.data());
-            if (pixel[0] < 30 || pixel[0] > 34 || pixel[1] < 62 || pixel[1] > 66 ||
-                pixel[2] < 94 || pixel[2] > 98) {
-                throw std::runtime_error("Framebuffer clear color verification failed");
-            }
+            renderer.verifyDepth(width, height);
         }
         glfwSwapBuffers(handle_);
         if (singleFrame) {

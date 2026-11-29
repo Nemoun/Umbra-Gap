@@ -3,7 +3,11 @@ project(UmbraGap LANGUAGES C CXX)
 
 include(cmake/GraphicsDependencies.cmake)
 
-add_executable(umbra_gap src/main.cpp src/app/Window.cpp)
+add_executable(umbra_gap
+    src/main.cpp
+    src/app/Window.cpp
+    src/render/ShaderProgram.cpp
+    src/render/Renderer.cpp)
 target_compile_features(umbra_gap PRIVATE cxx_std_17)
 set_target_properties(umbra_gap PROPERTIES CXX_EXTENSIONS OFF)
 target_link_libraries(umbra_gap PRIVATE umbra_glew glfw_local opengl32)
