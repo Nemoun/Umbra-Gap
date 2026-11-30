@@ -10,7 +10,10 @@ enum class ObjectId : std::uint32_t {
     Ground = 1,
     Crate = 2,
     LampStand = 3,
-    LampHead = 4
+    LampHead = 4,
+    ThinWall = 5,
+    DisplayBase = 6,
+    DisplayGlass = 7
 };
 
 struct Transform {
@@ -19,11 +22,31 @@ struct Transform {
     float yaw = 0.0f;
 };
 
+enum class CollisionMask : std::uint8_t {
+    Solid = 1,
+    Camera = 2,
+    Sight = 4,
+    Light = 8,
+    Opaque = 15
+};
+
+constexpr CollisionMask operator|(CollisionMask left, CollisionMask right) {
+    return static_cast<CollisionMask>(static_cast<unsigned>(left) | static_cast<unsigned>(right));
+}
+
+constexpr bool matchesMask(CollisionMask mask, CollisionMask query) {
+    return (static_cast<unsigned>(mask) & static_cast<unsigned>(query)) != 0;
+}
+
 struct SceneBox {
     ObjectId id;
     Transform transform;
     float brightness;
+    CollisionMask collision = CollisionMask::Opaque;
+    float opacity = 1.0f;
 };
+
+using SceneBoxes = std::array<SceneBox, 7>;
 
 struct SceneLight {
     ObjectId source;
@@ -39,7 +62,7 @@ struct SceneLight {
 struct SceneSnapshot {
     std::uint64_t frame;
     std::uint64_t generation;
-    std::array<SceneBox, 4> boxes;
+    SceneBoxes boxes;
     SceneLight light;
 };
 }

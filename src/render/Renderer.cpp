@@ -203,6 +203,7 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       viewProjectionLocation_(shader_.uniformLocation("uViewProjection")),
       depthViewProjectionLocation_(depthShader_.uniformLocation("uViewProjection")),
       brightnessLocation_(shader_.uniformLocation("uBrightness")),
+      opacityLocation_(shader_.uniformLocation("uOpacity")),
       useLightingLocation_(shader_.uniformLocation("uUseLighting")),
       debugDepthRangeLocation_(debugShader_.uniformLocation("uDepthRange")) {
     const int debugDepthLocation = debugShader_.uniformLocation("uShadowDepth");
@@ -244,6 +245,7 @@ void Renderer::beginFrame(int width, int height, const CameraView& view) const {
     const auto projection = viewProjection(view, static_cast<float>(width) / height, 1.73f, 0.1f, 100.0f);
     glUniformMatrix4fv(viewProjectionLocation_, 1, GL_FALSE, projection.data());
     glUniform1i(useLightingLocation_, GL_FALSE);
+    glUniform1f(opacityLocation_, 1.0f);
     glBindVertexArray(vertexArray_);
 }
 
@@ -265,11 +267,31 @@ void Renderer::verifyDepth(int width, int height) const {
     expectPixelColor(width / 2, height / 2, front, "Depth smoke test failed: expected the front face");
 }
 
-void Renderer::drawScene(const SceneSnapshot& scene) const {
+void Renderer::drawOpaqueScene(const SceneSnapshot& scene) const {
     for (const SceneBox& box : scene.boxes) {
-        const Transform& pose = box.transform;
-        drawBox(pose.center, pose.halfSize, pose.yaw, box.brightness);
+        if (box.opacity >= 1.0f) {
+            const Transform& pose = box.transform;
+            drawBox(pose.center, pose.halfSize, pose.yaw, box.brightness);
+        }
     }
+}
+
+void Renderer::drawGlass(const SceneSnapshot& scene) const {
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glEnable(GL_CULL_FACE);
+    glDepthMask(GL_FALSE);
+    for (const SceneBox& box : scene.boxes) {
+        if (box.opacity < 1.0f) {
+            glUniform1f(opacityLocation_, box.opacity);
+            const Transform& pose = box.transform;
+            drawBox(pose.center, pose.halfSize, pose.yaw, box.brightness);
+        }
+    }
+    glUniform1f(opacityLocation_, 1.0f);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_BLEND);
 }
 
 void Renderer::renderShadowMap(const SceneSnapshot& scene, const Spotlight& spotlight,
@@ -281,7 +303,7 @@ void Renderer::renderShadowMap(const SceneSnapshot& scene, const Spotlight& spot
         glBindVertexArray(vertexArray_);
         for (const SceneBox& box : scene.boxes) {
             // The emitter starts inside its own fixture.
-            if (box.id != scene.light.source) {
+            if (box.id != scene.light.source && matchesMask(box.collision, CollisionMask::Light)) {
                 drawGeometry(box.transform, depthBoxUniforms_);
             }
         }
@@ -342,8 +364,16 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     glUniform1i(useLightingLocation_, GL_TRUE);
     lightUniforms_.upload(light, spotlight);
     shadowPass_.bindDepthTexture();
-    drawScene(scene);
-    drawBox(player.center, player.halfSize, player.yaw);
+    drawOpaqueScene(scene);
+    // A retracted camera can sit inside the avatar's silhouette.
+    constexpr float nearPlane = 0.10f;
+    const float eyeRadius = std::hypot(view.eye.x - player.center.x, view.eye.z - player.center.z);
+    const float playerRadius = std::hypot(player.halfSize.x, player.halfSize.z);
+    if (eyeRadius > playerRadius + nearPlane ||
+        std::abs(view.eye.y - player.center.y) > player.halfSize.y + nearPlane) {
+        drawBox(player.center, player.halfSize, player.yaw);
+    }
+    drawGlass(scene);
 }
 
 void Renderer::verifyCratePixels(int occupiedX, int vacantX, int y, float brightness) const {

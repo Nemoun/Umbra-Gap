@@ -71,6 +71,10 @@ void Application::run() {
         verifyMilestone5();
         return;
     }
+    if (mode_ == RunMode::Milestone6Test) {
+        verifyMilestone6();
+        return;
+    }
 
     Input input(window);
     double lastTime = glfwGetTime();
@@ -134,6 +138,10 @@ void Application::advance(double elapsed, const InputActions& actions) {
             Transform crate = world_.transform(ObjectId::Crate);
             crate.center.x = -crate.center.x;
             world_.setTransform(ObjectId::Crate, crate);
+            if (collision_.overlaps(player_.capsule())) {
+                crate.center.x = -crate.center.x;
+                world_.setTransform(ObjectId::Crate, crate);
+            }
             moveCratePending_ = false;
         }
         if (toggleLightPending_) {
@@ -146,18 +154,18 @@ void Application::advance(double elapsed, const InputActions& actions) {
             0.0f,
             heading.z * actions.forward + heading.x * actions.strafe
         };
-        player_.step(direction, actions.sprint, actions.crouch, static_cast<float>(fixedStep));
+        player_.step(direction, actions.sprint, actions.crouch, static_cast<float>(fixedStep), collision_);
         accumulator_ = std::max(0.0, accumulator_ - fixedStep);
     }
 }
 
 void Application::drawFrame(int width, int height, bool useLighting) {
     const Vec3 feet = player_.position();
+    const float halfHeight = player_.capsule().height / 2.0f;
     const CameraView view = fixedCamera_ ? fixedSceneView :
-        camera_.view({feet.x, feet.y + 0.8f, feet.z});
-    const float halfHeight = player_.crouching() ? 0.40f : 0.70f;
+        camera_.view({feet.x, feet.y + halfHeight + 0.10f, feet.z}, collision_);
     const Transform player{{feet.x, feet.y + halfHeight, feet.z},
-                           {0.34f, halfHeight, 0.29f}, player_.yaw()};
+                           {0.26f, halfHeight, 0.22f}, player_.yaw()};
     const SceneSnapshot scene = world_.snapshot();
     if (useLighting) {
         const auto ready = renderer_.pollLightProbes(scene);
@@ -168,7 +176,7 @@ void Application::drawFrame(int width, int height, bool useLighting) {
         return;
     }
     renderer_.beginFrame(width, height, view);
-    renderer_.drawScene(scene);
+    renderer_.drawOpaqueScene(scene);
     renderer_.drawBox(player.center, player.halfSize, player.yaw);
 }
 
@@ -266,7 +274,7 @@ void Application::verifyMilestone3() {
     };
     const auto verifyPixels = [&](const SceneSnapshot& scene, int occupiedX, int vacantX) {
         renderer_.beginFrame(width, height, view);
-        renderer_.drawScene(scene);
+        renderer_.drawOpaqueScene(scene);
         renderer_.verifyCratePixels(occupiedX, vacantX, height / 2, crateIn(scene).brightness);
     };
 
@@ -422,5 +430,90 @@ void Application::verifyMilestone5() {
     }
     std::printf("Scene reset discarded both pending results; new result arrived after %llu frame\n",
                 static_cast<unsigned long long>(latestExposure_->latencyFrames));
+}
+
+void Application::verifyMilestone6() {
+    world_.setTransform(ObjectId::ThinWall, {{0.0f, 1.4f, -1.0f}, {2.5f, 1.4f, 0.06f}});
+    const auto capsule = player_.capsule();
+    const float contactZ = -1.0f + 0.06f + capsule.radius;
+    const Vec3 longSweep = collision_.moveCapsule(capsule, {0.0f, 0.0f, -8.0f});
+    if (std::abs(longSweep.z - contactZ) > 0.005f) {
+        throw std::runtime_error("Collision test failed: swept capsule crossed a thin wall");
+    }
+
+    InputActions movement;
+    movement.forward = 1.0f;
+    movement.sprint = true;
+    for (int frame = 0; frame < 30; ++frame) {
+        advance(fixedStep, movement);
+    }
+    const Vec3 stopped = player_.position();
+    movement.strafe = 1.0f;
+    for (int frame = 0; frame < 20; ++frame) {
+        advance(fixedStep, movement);
+    }
+    const Vec3 slid = player_.position();
+    if (std::abs(stopped.z - contactZ) > 0.005f || std::abs(slid.z - contactZ) > 0.005f ||
+        slid.x < 1.0f || collision_.overlaps(player_.capsule())) {
+        throw std::runtime_error("Collision test failed: sprint or diagonal wall slide");
+    }
+
+    ThirdPersonCamera wallCamera;
+    wallCamera.orbit(1047.1976f, 0.0f);
+    const Vec3 nearTarget{slid.x, 0.8f, slid.z};
+    const Vec3 clearTarget{3.1f, 0.8f, slid.z};
+    const auto cameraDistance = [&](Vec3 target) {
+        const Vec3 eye = wallCamera.view(target, collision_).eye;
+        return std::hypot(eye.x - target.x, eye.y - target.y, eye.z - target.z);
+    };
+    const float shortened = cameraDistance(nearTarget);
+    const float unobstructed = cameraDistance(clearTarget);
+    if (shortened <= 0.0f || shortened > 0.25f || std::abs(unobstructed - 5.5f) > 0.005f) {
+        throw std::runtime_error("Collision test failed: follow camera did not shorten and recover");
+    }
+    std::printf("Thin wall: sprint stopped at z %.3f, slide continued to x %.3f; camera %.3f/%.3f m near/clear\n",
+                stopped.z, slid.x, shortened, unobstructed);
+
+    world_.reset();
+    const Vec3 glassNear{4.4f, 1.25f, -3.8f};
+    const Vec3 glassFar{4.4f, 1.25f, -5.8f};
+    const auto glass = collision_.castSegment(glassNear, glassFar, CollisionMask::Solid);
+    const auto glassCamera = collision_.castSegment(glassNear, glassFar, CollisionMask::Camera);
+    const auto base = collision_.castSegment({4.4f, 0.35f, -3.8f}, {4.4f, 0.35f, -5.8f},
+                                             CollisionMask::Light);
+    if (!glass || glass->object != ObjectId::DisplayGlass || !glassCamera ||
+        glassCamera->object != ObjectId::DisplayGlass ||
+        collision_.castSegment(glassNear, glassFar, CollisionMask::Light | CollisionMask::Sight) ||
+        !base || base->object != ObjectId::DisplayBase) {
+        throw std::runtime_error("Collision test failed: display glass or base query mask");
+    }
+
+    world_.setTransform(ObjectId::LampHead, {{0.0f, 3.5f, 0.0f}, {0.32f, 0.18f, 0.38f}});
+    const Transform blocker{{0.0f, 1.5f, -2.5f}, {0.7f, 1.5f, 0.16f}};
+    const Transform testPlayer{{0.0f, 0.7f, -5.0f}, {0.26f, 0.70f, 0.22f}};
+    const auto measureExposure = [&] {
+        auto scene = world_.snapshot();
+        scene.light.direction = {0.0f, -0.45f, -0.89f};
+        if (!renderer_.captureLightProbes(scene, &testPlayer, 1)) {
+            throw std::runtime_error("Collision test failed: could not submit GPU light probes");
+        }
+        glFinish();
+        const auto result = renderer_.pollLightProbes(world_.snapshot());
+        if (!result || result->frame != scene.frame) {
+            throw std::runtime_error("Collision test failed: missing GPU light probe readback");
+        }
+        return result->exposures.front().total();
+    };
+    const Transform initialGlass = world_.transform(ObjectId::DisplayGlass);
+    world_.setTransform(ObjectId::DisplayGlass, blocker);
+    const float throughGlass = measureExposure();
+    world_.setTransform(ObjectId::DisplayGlass, initialGlass);
+    world_.setTransform(ObjectId::DisplayBase, blocker);
+    const float throughBase = measureExposure();
+    if (throughGlass < 0.10f || throughBase > 0.005f) {
+        throw std::runtime_error("Collision test failed: GPU shadow masks disagree with light ray masks");
+    }
+    std::printf("Glass/base GPU exposure at the same blocker position: %.3f/%.3f\n",
+                throughGlass, throughBase);
 }
 }

@@ -5,11 +5,15 @@
 
 namespace umbra {
 namespace {
-constexpr std::array<SceneBox, 4> initialBoxes{{
+constexpr SceneBoxes initialBoxes{{
     {ObjectId::Ground, {{0.0f, -0.15f, -3.0f}, {8.0f, 0.15f, 10.0f}}, 0.47f},
     {ObjectId::Crate, {{-2.2f, 0.55f, -3.0f}, {0.55f, 0.55f, 0.55f}}, 0.80f},
     {ObjectId::LampStand, {{0.0f, 1.75f, -5.5f}, {0.12f, 1.75f, 0.12f}}, 0.52f},
-    {ObjectId::LampHead, {{0.0f, 3.5f, -5.2f}, {0.32f, 0.18f, 0.38f}}, 1.0f}
+    {ObjectId::LampHead, {{0.0f, 3.5f, -5.2f}, {0.32f, 0.18f, 0.38f}}, 1.0f},
+    {ObjectId::ThinWall, {{-5.5f, 1.40f, -6.0f}, {1.60f, 1.40f, 0.06f}}, 0.56f},
+    {ObjectId::DisplayBase, {{4.4f, 0.35f, -4.8f}, {0.75f, 0.35f, 0.55f}}, 0.35f},
+    {ObjectId::DisplayGlass, {{4.4f, 1.25f, -4.8f}, {0.75f, 0.55f, 0.55f}}, 0.85f,
+     CollisionMask::Solid | CollisionMask::Camera, 0.32f}
 }};
 }
 

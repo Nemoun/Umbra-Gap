@@ -1,14 +1,14 @@
 #pragma once
 
-#include "../math/Vec3.hpp"
+#include "../physics/CollisionWorld.hpp"
 
 namespace umbra {
 class PlayerController {
 public:
-    void step(Vec3 direction, bool sprint, bool crouch, float seconds);
+    void step(Vec3 direction, bool sprint, bool crouch, float seconds, const CollisionWorld& collision);
+    Capsule capsule() const;
     Vec3 position() const { return position_; }
     float yaw() const { return yaw_; }
-    bool crouching() const { return crouching_; }
 
 private:
     Vec3 position_;

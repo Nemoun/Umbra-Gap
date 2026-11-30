@@ -19,7 +19,7 @@ public:
 
     void beginFrame(int width, int height, const CameraView& view) const;
     void drawBox(Vec3 center, Vec3 halfSize, float yaw = 0.0f, float brightness = 1.0f) const;
-    void drawScene(const SceneSnapshot& scene) const;
+    void drawOpaqueScene(const SceneSnapshot& scene) const;
     void drawLitScene(int width, int height, const CameraView& view, const SceneSnapshot& scene,
                       const Transform& player, bool showDepth);
     bool captureLightProbes(const SceneSnapshot& scene, const Transform* players, int count);
@@ -37,6 +37,7 @@ private:
         int rotation;
     };
     void drawGeometry(const Transform& transform, const BoxUniforms& uniforms) const;
+    void drawGlass(const SceneSnapshot& scene) const;
     void renderShadowMap(const SceneSnapshot& scene, const Spotlight& spotlight,
                          const Transform* players, int count) const;
     bool submitLightProbes(const SceneSnapshot& scene, const Spotlight& spotlight,
@@ -53,6 +54,7 @@ private:
     int viewProjectionLocation_;
     int depthViewProjectionLocation_;
     int brightnessLocation_;
+    int opacityLocation_;
     int useLightingLocation_;
     int debugDepthRangeLocation_;
     unsigned int vertexArray_ = 0;

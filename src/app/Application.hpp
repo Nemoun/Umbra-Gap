@@ -9,7 +9,8 @@
 
 namespace umbra {
 enum class RunMode {
-    Interactive, SmokeTest, Milestone2Test, Milestone3Test, Milestone4Test, Milestone5Test
+    Interactive, SmokeTest, Milestone2Test, Milestone3Test, Milestone4Test, Milestone5Test,
+    Milestone6Test
 };
 
 class Application {
@@ -25,6 +26,7 @@ private:
     void verifyMilestone3();
     void verifyMilestone4();
     void verifyMilestone5();
+    void verifyMilestone6();
     void updateExposureTitle(double now);
 
     RunMode mode_;
@@ -33,6 +35,7 @@ private:
     ThirdPersonCamera camera_;
     PlayerController player_;
     World world_;
+    CollisionWorld collision_{world_.boxes()};
     double accumulator_ = 0.0;
     bool moveCratePending_ = false;
     bool resetScenePending_ = false;

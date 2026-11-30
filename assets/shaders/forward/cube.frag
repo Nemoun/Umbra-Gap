@@ -6,10 +6,11 @@ flat in vec3 vNormal;
 out vec4 fragmentColor;
 
 uniform bool uUseLighting;
+uniform float uOpacity;
 
 void main() {
     if (!uUseLighting) {
-        fragmentColor = vec4(vColor, 1.0);
+        fragmentColor = vec4(vColor, uOpacity);
         return;
     }
 
@@ -20,5 +21,5 @@ void main() {
     if (strength > 0.0 && facing > 0.0) {
         direct = strength * facing * shadowVisibility(vWorldPosition, facing);
     }
-    fragmentColor = vec4(vColor * (0.28 + direct), 1.0);
+    fragmentColor = vec4(vColor * (0.28 + direct), uOpacity);
 }
