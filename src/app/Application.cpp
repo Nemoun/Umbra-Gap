@@ -75,6 +75,10 @@ void Application::run() {
         verifyMilestone6();
         return;
     }
+    if (mode_ == RunMode::Milestone7Test) {
+        verifyMilestone7();
+        return;
+    }
 
     Input input(window);
     double lastTime = glfwGetTime();
@@ -122,7 +126,7 @@ void Application::advance(double elapsed, const InputActions& actions) {
     while (accumulator_ + 1e-9 >= fixedStep) {
         if (resetScenePending_) {
             world_.reset();
-            latestExposure_.reset();
+            playerExposure_ = {};
             nextExposureTitleUpdate_ = 0.0;
             player_ = {};
             camera_ = {};
@@ -168,10 +172,7 @@ void Application::drawFrame(int width, int height, bool useLighting) {
                            {0.26f, halfHeight, 0.22f}, player_.yaw()};
     const SceneSnapshot scene = world_.snapshot();
     if (useLighting) {
-        const auto ready = renderer_.pollLightProbes(scene);
-        if (ready && (!latestExposure_ || ready->frame > latestExposure_->frame)) {
-            latestExposure_ = ready;
-        }
+        playerExposure_.update(scene, player, renderer_.pollLightProbes(scene));
         renderer_.drawLitScene(width, height, view, scene, player, showShadowDepth_);
         return;
     }
@@ -185,16 +186,20 @@ void Application::updateExposureTitle(double now) {
         return;
     }
 
-    char title[192] = "Umbra Gap | Exposure pending";
-    if (latestExposure_) {
-        const auto& result = *latestExposure_;
-        const auto& exposure = result.exposures.front();
-        std::snprintf(title, sizeof(title),
-                      "Umbra Gap | Head %.2f  Torso %.2f  Feet %.2f  Total %.2f | Frame %llu  Scene %llu  Delay %llu",
-                      exposure.points[0], exposure.points[1], exposure.points[2], exposure.total(),
-                      static_cast<unsigned long long>(result.frame),
-                      static_cast<unsigned long long>(result.generation),
-                      static_cast<unsigned long long>(result.latencyFrames));
+    char title[220];
+    const auto& exposure = playerExposure_.selected();
+    int written = std::snprintf(title, sizeof(title), "Umbra Gap | %s %.3f (H %.2f T %.2f F %.2f)",
+                                playerExposure_.usesGpu() ? "GPU" : "CPU",
+                                exposure.total(), exposure.points[0], exposure.points[1], exposure.points[2]);
+    if (const auto& comparison = playerExposure_.comparison();
+        comparison && written >= 0 && static_cast<std::size_t>(written) < sizeof(title)) {
+        const auto& gpu = comparison->gpu;
+        std::snprintf(title + written, sizeof(title) - static_cast<std::size_t>(written),
+                      " | Matched GPU %.3f CPU %.3f | Frame %llu Scene %llu Delay %llu",
+                      gpu.exposures.front().total(), comparison->cpu.total(),
+                      static_cast<unsigned long long>(gpu.frame),
+                      static_cast<unsigned long long>(gpu.generation),
+                      static_cast<unsigned long long>(gpu.latencyFrames));
     }
     glfwSetWindowTitle(window_.handle(), title);
     nextExposureTitleUpdate_ = now + 0.2;
@@ -424,12 +429,13 @@ void Application::verifyMilestone5() {
     drawFrame(width, height);
     glFinish();
     drawFrame(width, height);
-    if (!latestExposure_ || latestExposure_->generation != restarted.generation ||
-        latestExposure_->frame != restarted.frame + 1 || latestExposure_->count != 1) {
+    const auto& comparison = playerExposure_.comparison();
+    if (!comparison || comparison->gpu.generation != restarted.generation ||
+        comparison->gpu.frame != restarted.frame + 1 || comparison->gpu.count != 1) {
         throw std::runtime_error("Light probe test failed: gameplay did not receive a new-scene result");
     }
     std::printf("Scene reset discarded both pending results; new result arrived after %llu frame\n",
-                static_cast<unsigned long long>(latestExposure_->latencyFrames));
+                static_cast<unsigned long long>(comparison->gpu.latencyFrames));
 }
 
 void Application::verifyMilestone6() {
@@ -515,5 +521,106 @@ void Application::verifyMilestone6() {
     }
     std::printf("Glass/base GPU exposure at the same blocker position: %.3f/%.3f\n",
                 throughGlass, throughBase);
+}
+
+void Application::verifyMilestone7() {
+    constexpr Transform player{{0.0f, 0.70f, -5.0f}, {0.26f, 0.70f, 0.22f}};
+    constexpr Transform lamp{{0.0f, 3.5f, 0.0f}, {0.32f, 0.18f, 0.38f}};
+    Transform blocker{{2.5f, 1.5f, -2.5f}, {0.70f, 1.5f, 0.16f}};
+    const auto snapshot = [&] {
+        auto scene = world_.snapshot();
+        scene.light.direction = {0.0f, -0.45f, -0.89f};
+        return scene;
+    };
+    const auto submit = [&](const SceneSnapshot& scene) {
+        if (!renderer_.captureLightProbes(scene, &player, 1)) {
+            throw std::runtime_error("M7 test failed: could not submit probes");
+        }
+        glFinish();
+    };
+    const auto compare = [&] {
+        world_.setTransform(ObjectId::DisplayBase, blocker);
+        const auto sampled = snapshot();
+        playerExposure_.update(sampled, player, std::nullopt);
+        submit(sampled);
+        const auto next = snapshot();
+        playerExposure_.update(next, player, renderer_.pollLightProbes(next));
+        const auto& pair = playerExposure_.comparison();
+        if (!pair || pair->gpu.frame != sampled.frame || pair->gpu.generation != sampled.generation ||
+            !playerExposure_.usesGpu()) {
+            throw std::runtime_error("M7 test failed: CPU and GPU samples did not match by frame");
+        }
+        return *pair;
+    };
+    const auto log = [](const char* label, const ExposureComparison& pair) {
+        const auto& gpu = pair.gpu.exposures.front();
+        const auto& cpu = pair.cpu;
+        std::printf("%s frame %llu scene %llu delay %llu: CPU %.3f/%.3f/%.3f = %.3f; GPU %.3f/%.3f/%.3f = %.3f\n",
+                    label, static_cast<unsigned long long>(pair.gpu.frame),
+                    static_cast<unsigned long long>(pair.gpu.generation),
+                    static_cast<unsigned long long>(pair.gpu.latencyFrames),
+                    cpu.points[0], cpu.points[1], cpu.points[2], cpu.total(),
+                    gpu.points[0], gpu.points[1], gpu.points[2], gpu.total());
+    };
+
+    world_.setTransform(ObjectId::LampHead, lamp);
+    const auto bright = compare();
+    blocker.center.x = 0.0f;
+    const auto dark = compare();
+    blocker.center.x = blocker.halfSize.x;
+    const auto edge = compare();
+    log("Bright", bright);
+    log("Dark", dark);
+    log("Penumbra", edge);
+    const auto& brightGpu = bright.gpu.exposures.front();
+    const auto& darkGpu = dark.gpu.exposures.front();
+    const auto& edgeGpu = edge.gpu.exposures.front();
+    for (std::size_t i = 0; i < brightGpu.points.size(); ++i) {
+        if (!(bright.cpu.points[i] > 0.10f &&
+              std::abs(bright.cpu.points[i] - brightGpu.points[i]) < 0.005f &&
+              dark.cpu.points[i] == 0.0f && darkGpu.points[i] < 0.005f)) {
+            throw std::runtime_error("M7 test failed: bright or dark CPU/GPU mismatch");
+        }
+    }
+    if (!(edgeGpu.total() > darkGpu.total() + 0.01f &&
+          edgeGpu.total() < brightGpu.total() - 0.01f &&
+          std::abs(edge.cpu.total() - edgeGpu.total()) > 0.01f)) {
+        throw std::runtime_error("M7 test failed: expected fractional GPU visibility at the shadow edge");
+    }
+
+    // Withhold a real completed readback across frames to simulate a slow GPU.
+    blocker.center.x = 2.5f;
+    const auto fresh = compare();
+    const auto delayed = snapshot();
+    playerExposure_.update(delayed, player, std::nullopt);
+    if (!playerExposure_.usesGpu() || delayed.frame - fresh.gpu.frame != 2) {
+        throw std::runtime_error("M7 test failed: GPU sample must remain valid for two frames");
+    }
+    submit(delayed);
+    Transform distantLamp = lamp;
+    distantLamp.center.x = 50.0f;
+    world_.setTransform(ObjectId::LampHead, distantLamp);
+    playerExposure_.update(snapshot(), player, std::nullopt);
+    if (playerExposure_.usesGpu() || playerExposure_.selected().total() != 0.0f) {
+        throw std::runtime_error("M7 test failed: timeout did not use the current CPU result");
+    }
+    world_.setTransform(ObjectId::LampHead, lamp);
+    playerExposure_.update(snapshot(), player, std::nullopt);
+    const float restored = playerExposure_.selected().total();
+    if (playerExposure_.usesGpu() || restored < 0.10f) {
+        throw std::runtime_error("M7 test failed: CPU input did not respond to the lamp position");
+    }
+    world_.setTransform(ObjectId::LampHead, distantLamp);
+    const auto lateFrame = snapshot();
+    playerExposure_.update(lateFrame, player, renderer_.pollLightProbes(lateFrame));
+    const auto late = playerExposure_.comparison();
+    if (playerExposure_.usesGpu() || playerExposure_.selected().total() != 0.0f ||
+        !late || late->gpu.frame != delayed.frame || late->gpu.latencyFrames != 3 ||
+        std::abs(late->cpu.total() - restored) > 0.005f) {
+        throw std::runtime_error("M7 test failed: late readback was not aligned or replaced the current input");
+    }
+    world_.setTransform(ObjectId::LampHead, lamp);
+    compare();
+    std::printf("Timeout used CPU as the lamp moved: 0.000 -> %.3f -> 0.000; fresh GPU recovered\n", restored);
 }
 }

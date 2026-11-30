@@ -10,6 +10,7 @@ add_executable(umbra_gap
     src/app/ThirdPersonCamera.cpp
     src/app/Window.cpp
     src/gameplay/PlayerController.cpp
+    src/gameplay/LightExposure.cpp
     src/physics/CollisionWorld.cpp
     src/render/LightProbePass.cpp
     src/render/ShaderProgram.cpp

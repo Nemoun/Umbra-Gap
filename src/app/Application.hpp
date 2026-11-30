@@ -10,7 +10,7 @@
 namespace umbra {
 enum class RunMode {
     Interactive, SmokeTest, Milestone2Test, Milestone3Test, Milestone4Test, Milestone5Test,
-    Milestone6Test
+    Milestone6Test, Milestone7Test
 };
 
 class Application {
@@ -27,6 +27,7 @@ private:
     void verifyMilestone4();
     void verifyMilestone5();
     void verifyMilestone6();
+    void verifyMilestone7();
     void updateExposureTitle(double now);
 
     RunMode mode_;
@@ -44,6 +45,6 @@ private:
     bool showShadowDepth_ = false;
     bool showExposure_ = false;
     double nextExposureTitleUpdate_ = 0.0;
-    std::optional<LightProbeResult> latestExposure_;
+    PlayerExposure playerExposure_;
 };
 }

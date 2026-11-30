@@ -122,7 +122,6 @@ Vec3 normalized(Vec3 value) {
 }
 
 using Matrix4 = std::array<float, 16>;
-constexpr float shadowNearPlane = 0.20f;
 
 Matrix4 viewProjection(const CameraView& view, float aspect, float focal,
                        float nearPlane, float farPlane) {
@@ -146,44 +145,9 @@ Spotlight makeSpotlight(const SceneLight& light) {
     const Vec3 right = normalized(cross(forward, referenceUp));
     const CameraView lightView{light.position, right, cross(right, forward), forward};
     return {viewProjection(lightView, 1.0f, 1.0f / std::tan(light.outerAngle),
-                           shadowNearPlane, light.range), forward};
+                           spotlightNearPlane, light.range), forward};
 }
 
-ProbePoints playerProbePoints(const Transform& player, Vec3 lightPosition) {
-    const float cosine = std::cos(player.yaw);
-    const float sine = std::sin(player.yaw);
-    const Vec3 localX{cosine, 0.0f, -sine};
-    const Vec3 localZ{sine, 0.0f, cosine};
-    const Vec3 toLight{lightPosition.x - player.center.x, 0.0f, lightPosition.z - player.center.z};
-    const float lightX = dot(toLight, localX);
-    const float lightZ = dot(toLight, localZ);
-    constexpr float surfaceOffset = 0.02f;
-    const std::array<float, 3> heights{player.center.y + 0.70f * player.halfSize.y,
-                                       player.center.y,
-                                       player.center.y - 0.76f * player.halfSize.y};
-    const float lightY = lightPosition.y - player.center.y;
-    if (std::abs(lightX) < player.halfSize.x && std::abs(lightZ) < player.halfSize.z &&
-        std::abs(lightY) > player.halfSize.y + surfaceOffset) {
-        // For a lamp directly above or below the player, use the exposed cap.
-        const float capY = player.center.y + std::copysign(player.halfSize.y + surfaceOffset, lightY);
-        ProbePoints points{};
-        for (std::size_t i = 0; i < points.size(); ++i) {
-            const float fraction = (capY - heights[i]) / (lightPosition.y - heights[i]);
-            points[i] = {player.center.x + toLight.x * fraction, capY,
-                         player.center.z + toLight.z * fraction};
-        }
-        return points;
-    }
-
-    // Otherwise, place all three heights just outside the side facing the light.
-    const bool useX = std::abs(lightX) * player.halfSize.z > std::abs(lightZ) * player.halfSize.x;
-    const Vec3 axis = useX ? localX : localZ;
-    const float offset = std::copysign((useX ? player.halfSize.x : player.halfSize.z) + surfaceOffset,
-                                       useX ? lightX : lightZ);
-    const float x = player.center.x + axis.x * offset;
-    const float z = player.center.z + axis.z * offset;
-    return {{{x, heights[0], z}, {x, heights[1], z}, {x, heights[2], z}}};
-}
 }
 
 Renderer::BoxUniforms::BoxUniforms(const ShaderProgram& program)
@@ -353,7 +317,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         const int side = std::min(width, height);
         glViewport((width - side) / 2, (height - side) / 2, side, side);
         debugShader_.bind();
-        glUniform2f(debugDepthRangeLocation_, shadowNearPlane, light.range);
+        glUniform2f(debugDepthRangeLocation_, spotlightNearPlane, light.range);
         shadowPass_.bindDepthTexture();
         glBindVertexArray(vertexArray_);
         glDrawArrays(GL_TRIANGLES, 0, 3);

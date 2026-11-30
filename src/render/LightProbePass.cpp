@@ -13,10 +13,6 @@ constexpr int pointCount = 3;
 constexpr auto bufferSize = maxProbeGroups * pointCount * sizeof(float);
 }
 
-float ProbeExposure::total() const {
-    return 0.25f * points[0] + 0.50f * points[1] + 0.25f * points[2];
-}
-
 LightProbePass::LightProbePass(const std::filesystem::path& assetRoot)
     : shader_(assetRoot / "shaders/shadow/debug.vert", assetRoot / "shaders/probe/light.frag",
               assetRoot / "shaders/common/lighting.glsl"),

@@ -2,6 +2,7 @@
 
 #include "ShaderProgram.hpp"
 #include "SpotlightUniforms.hpp"
+#include "../gameplay/LightExposure.hpp"
 
 #include <array>
 #include <cstdint>
@@ -11,21 +12,6 @@ struct __GLsync;
 
 namespace umbra {
 struct SceneSnapshot;
-using ProbePoints = std::array<Vec3, 3>;
-inline constexpr int maxProbeGroups = 3;
-
-struct ProbeExposure {
-    std::array<float, 3> points;
-    float total() const;
-};
-
-struct LightProbeResult {
-    std::uint64_t frame = 0;
-    std::uint64_t generation = 0;
-    std::uint64_t latencyFrames = 0;
-    int count = 0;
-    std::array<ProbeExposure, maxProbeGroups> exposures{};
-};
 
 class LightProbePass {
 public:
