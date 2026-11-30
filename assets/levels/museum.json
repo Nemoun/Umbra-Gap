@@ -42,7 +42,7 @@
       "objective": {"exhibit":15},
       "exit": {"position":[0,0.6,-10],"halfSize":[1,0.6,0.5]},
       "guards": [
-        {"id":101,"waypoints":[[-2,0,-6],[2,0,-6]]}
+        {"id":101,"waypoints":[[0,0,-4],[0,0,-2.8]]}
       ]
     }
   }

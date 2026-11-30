@@ -6,6 +6,7 @@
 #include <optional>
 
 namespace umbra {
+class CollisionWorld;
 using ProbePoints = std::array<Vec3, 3>;
 inline constexpr int maxProbeGroups = 3;
 inline constexpr float spotlightNearPlane = 0.20f;
@@ -25,6 +26,8 @@ struct LightProbeResult {
 
 ProbePoints playerProbePoints(const Transform& player, Vec3 lightPosition);
 ProbeExposure sampleCpuExposure(const SceneSnapshot& scene, const ProbePoints& points);
+ProbeExposure sampleCpuExposure(const SceneLight& light, const CollisionWorld& collision,
+                                const ProbePoints& points);
 
 struct ExposureComparison {
     LightProbeResult gpu;

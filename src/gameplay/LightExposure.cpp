@@ -53,13 +53,16 @@ float ProbeExposure::total() const {
 }
 
 ProbeExposure sampleCpuExposure(const SceneSnapshot& scene, const ProbePoints& points) {
+    return sampleCpuExposure(scene.light, CollisionWorld(scene.boxes), points);
+}
+
+ProbeExposure sampleCpuExposure(const SceneLight& light, const CollisionWorld& collision,
+                                const ProbePoints& points) {
     ProbeExposure exposure;
-    const SceneLight& light = scene.light;
     if (!light.enabled || light.intensity <= 0.0f) {
         return exposure;
     }
 
-    const CollisionWorld collision(scene.boxes);
     const float directionLength = std::sqrt(dot(light.direction, light.direction));
     const float outerCos = std::cos(light.outerAngle);
     const float innerCos = std::cos(light.innerAngle);

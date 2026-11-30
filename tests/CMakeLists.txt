@@ -22,3 +22,5 @@ add_test(NAME m9_level_validation
         "-DLEVEL=${CMAKE_SOURCE_DIR}/assets/levels/museum.json"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/ValidateLevels.cmake")
 set_tests_properties(m9_level_validation PROPERTIES TIMEOUT 20)
+add_test(NAME m10_guard_perception COMMAND umbra_gap --m10-test)
+set_tests_properties(m10_guard_perception PROPERTIES TIMEOUT 20)

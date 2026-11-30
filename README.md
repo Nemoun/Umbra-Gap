@@ -1,6 +1,6 @@
 # 《影隙》Umbra Gap
 
-基于 C++17 和 OpenGL 3.3 Core 的第三人称潜行解谜课程项目。当前完成 M9。程序从 JSON 加载庭院和展厅灰盒，默认进入展厅。
+基于 C++17 和 OpenGL 3.3 Core 的第三人称潜行解谜课程项目。当前完成 M10。程序从 JSON 加载庭院和展厅灰盒，默认进入展厅。
 
 ## 首次配置与构建
 
@@ -33,6 +33,7 @@ ctest --test-dir build --output-on-failure
 | 在窗口标题栏显示或隐藏当前三点受光、CPU/GPU 同帧对照和读回延迟 | F3 |
 | 从 JSON 重载当前区域，恢复场景、角色和镜头的初始状态 | R |
 | 在展厅和庭院之间切换 | F4 |
+| 暂停或恢复守卫巡逻，保留视线和警戒计算 | F5 |
 | 退出 | Esc 或关闭窗口 |
 
 按 C 固定镜头，再按 B 对照箱子与地面阴影的位置，按 L 检查关灯后仅保留环境光。按 F2 可看聚光灯视角的灰度深度图，越近越亮。
@@ -57,6 +58,7 @@ cmake --install build --prefix dist
 .\dist\umbra_gap.exe --m7-test
 .\dist\umbra_gap.exe --m8-test
 .\dist\umbra_gap.exe --m9-test
+.\dist\umbra_gap.exe --m10-test
 ```
 
 冒烟测试需要可创建 OpenGL 3.3 Core 上下文的图形环境。它在隐藏窗口绘制一帧，读取角落和中心像素，分别校验背景色和近面遮挡远面。程序从可执行文件所在目录查找 `assets/`，可从其他工作目录启动。交付时整个 `dist/` 目录一起分发。
@@ -78,6 +80,10 @@ M8 测试覆盖抓取距离、推箱抵墙、拉回、释放、灯座移动和�
 M9 验收时，启动后标题栏应显示 `Exhibition`。按 F4 进入 `Courtyard`，确认出现柱列、箱子换到另一侧且出生位置变化。再按 F4 返回展厅，移动灯和箱子后按 R，确认两者和角色恢复初始摆放。当前两个区域可通过 F4 独立查看。
 
 纯数据校验可执行 `.\build\umbra_gap.exe --validate-level assets/levels/museum.json exhibition`，庭院使用 `courtyard`。文件路径、区域名和字段路径会出现在相应的错误信息中。
+
+M10 验收时，按 F5 暂停巡逻，再按 F4 进入庭院。按 C 切换俯视，从出生点普通步行（只按 W）约一秒，在距守卫约 3 米处停下。开灯时，原地等待约 3–5 秒，标题栏应从 `Alert` 上升到 `Detected`。按 R 回到出生点，F5 的暂停状态会保留。先按 L 关灯，再重复同一段路线，在约 3 米处观察警戒保持 0%。
+
+关灯时守卫仍有 2 米的基础探测距离。继续走近到约 1.5 米，只要还在视锥内且无遮挡，警戒就会上升。退回约 3 米，警戒会逐渐下降。若已经显示 `Detected`，按 R 清除本轮发现状态。最后按 F5 恢复巡逻。
 
 全部测试可用 `ctest --test-dir build --output-on-failure` 运行。测试注册在 `tests/CMakeLists.txt`，测试入口由 `umbra_gap.exe` 的命令行参数选择，测试流程位于 `src/app/Application.cpp`。
 

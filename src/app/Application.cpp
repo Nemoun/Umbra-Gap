@@ -54,6 +54,10 @@ void Application::resetPlayer() {
     player_.spawn(spawn.position, spawn.yaw);
     camera_ = {};
     camera_.face(3.14159265358979323846f - spawn.yaw);
+    guards_.clear();
+    for (const auto& route : world_.definition().guards) {
+        guards_.emplace_back(route);
+    }
 }
 
 void Application::run() {
@@ -99,6 +103,11 @@ void Application::run() {
         return;
     }
 
+    if (mode_ == RunMode::Milestone10Test) {
+        verifyMilestone10();
+        return;
+    }
+
     Input input(window);
     double lastTime = glfwGetTime();
     while (!glfwWindowShouldClose(window)) {
@@ -131,6 +140,10 @@ void Application::advance(double elapsed, const InputActions& actions) {
     resetScenePending_ = resetScenePending_ || actions.resetScene;
     switchLevelPending_ = switchLevelPending_ != actions.switchLevel;
     toggleLightPending_ = toggleLightPending_ != actions.toggleLight;
+    if (actions.holdPatrol) {
+        holdPatrol_ = !holdPatrol_;
+        nextExposureTitleUpdate_ = 0.0;
+    }
     fixedCamera_ = fixedCamera_ != actions.toggleFixedCamera;
     showShadowDepth_ = showShadowDepth_ != actions.toggleShadowDepth;
     if (actions.toggleExposure) {
@@ -210,21 +223,39 @@ void Application::advance(double elapsed, const InputActions& actions) {
         } else {
             player_.step(direction, actions.sprint, actions.crouch, static_cast<float>(fixedStep), collision_);
         }
+        updateGuards();
         accumulator_ = std::max(0.0, accumulator_ - fixedStep);
     }
 }
 
-void Application::drawFrame(int width, int height, bool useLighting) {
+Transform Application::playerTransform() const {
     const Vec3 feet = player_.position();
     const float halfHeight = player_.capsule().height / 2.0f;
+    return {{feet.x, feet.y + halfHeight, feet.z}, {0.26f, halfHeight, 0.22f}, player_.yaw()};
+}
+
+void Application::updateGuards() {
+    if (guards_.empty()) {
+        return;
+    }
+    const auto player = playerTransform();
+    const auto light = world_.light();
+    const float exposure = !light.enabled ? 0.0f : playerExposure_.usesGpu()
+        ? playerExposure_.selected().total()
+        : sampleCpuExposure(light, collision_, playerProbePoints(player, light.position)).total();
+    for (auto& guard : guards_) {
+        guard.step(static_cast<float>(fixedStep), player, exposure, collision_, holdPatrol_);
+    }
+}
+
+void Application::drawFrame(int width, int height, bool useLighting) {
+    const Transform player = playerTransform();
     const CameraView view = fixedCamera_ ? fixedSceneView :
-        camera_.view({feet.x, feet.y + halfHeight + 0.10f, feet.z}, collision_);
-    const Transform player{{feet.x, feet.y + halfHeight, feet.z},
-                           {0.26f, halfHeight, 0.22f}, player_.yaw()};
+        camera_.view({player.center.x, player.center.y + 0.10f, player.center.z}, collision_);
     const SceneSnapshot scene = world_.snapshot();
     if (useLighting) {
         playerExposure_.update(scene, player, renderer_.pollLightProbes(scene));
-        renderer_.drawLitScene(width, height, view, scene, player, showShadowDepth_);
+        renderer_.drawLitScene(width, height, view, scene, player, showShadowDepth_, guards_);
         return;
     }
     renderer_.beginFrame(width, height, view);
@@ -239,17 +270,28 @@ void Application::updateExposureTitle(double now) {
     if (held) {
         baseTitle += *held == ObjectId::Crate ? " | Crate held (E to release)" : " | Lamp held (E to release)";
     }
-    if (!showExposure_) {
-        if (now == 0.0) {
-            glfwSetWindowTitle(window_.handle(), baseTitle.c_str());
-        }
-        return;
-    }
     if (now < nextExposureTitleUpdate_) {
         return;
     }
+    if (!guards_.empty()) {
+        float alert = 0.0f;
+        bool detected = false;
+        for (const auto& guard : guards_) {
+            alert = std::max(alert, guard.alert());
+            detected = detected || guard.detected();
+        }
+        baseTitle += detected ? " | Detected" : " | Alert " + std::to_string(std::lround(100.0f * alert)) + "%";
+    }
+    if (holdPatrol_) {
+        baseTitle += " | Patrol held (F5)";
+    }
+    if (!showExposure_) {
+        glfwSetWindowTitle(window_.handle(), baseTitle.c_str());
+        nextExposureTitleUpdate_ = now + 0.2;
+        return;
+    }
 
-    char title[220];
+    char title[280];
     const auto& exposure = playerExposure_.selected();
     int written = std::snprintf(title, sizeof(title), "%s | %s %.3f (H %.2f T %.2f F %.2f)",
                                 baseTitle.c_str(), playerExposure_.usesGpu() ? "GPU" : "CPU",
@@ -850,4 +892,112 @@ void Application::verifyMilestone9() {
     }
     std::printf("Loaded and rendered exhibition and courtyard; reload restored the lamp and crate\n");
 }
+
+void Application::verifyMilestone10() {
+    InputActions setup;
+    setup.switchLevel = true;
+    setup.holdPatrol = true;
+    advance(fixedStep, setup);
+    if (guards_.size() != 1 || guards_.front().position().z != -4.0f) {
+        throw std::runtime_error("M10 test failed: courtyard guard was not initialized");
+    }
+    const Transform player{{0.0f, 0.7f, -1.0f}, {0.26f, 0.7f, 0.22f}};
+    const auto& route = world_.definition().guards.front();
+    GuardAI a(route);
+    GuardAI b(route);
+    bool moved = false;
+    for (int i = 0; i < 240; ++i) {
+        a.step(static_cast<float>(fixedStep), player, 0.0f, collision_, false);
+        b.step(static_cast<float>(fixedStep), player, 0.0f, collision_, false);
+        const auto p = a.position();
+        if (p.z < -4.001f || p.z > -2.799f || p.z != b.position().z || a.yaw() != b.yaw()) {
+            throw std::runtime_error("M10 test failed: patrol replay or waypoint bounds");
+        }
+        moved = moved || p.z > -3.5f;
+    }
+    if (!moved || std::abs(a.position().z - b.position().z) > 0.001f) {
+        throw std::runtime_error("M10 test failed: guard did not follow route");
+    }
+
+    SceneBoxes blocked = world_.boxes();
+    blocked.push_back({ObjectId::ThinWall, {{0.0f, 1.0f, -2.5f}, {1.0f, 1.0f, 0.06f}}, 1.0f});
+    GuardAI occluded(route);
+    occluded.step(static_cast<float>(fixedStep), player, 1.0f, CollisionWorld(blocked), true);
+    Transform behind = player;
+    behind.center.z = -5.0f;
+    GuardAI rear(route);
+    rear.step(static_cast<float>(fixedStep), behind, 1.0f, collision_, true);
+    if (occluded.seesPlayer() || rear.seesPlayer() || occluded.alert() != 0.0f || rear.alert() != 0.0f) {
+        throw std::runtime_error("M10 test failed: guard saw through a wall or outside its cone");
+    }
+
+    InputActions forward;
+    forward.forward = 1.0f;
+    for (int i = 0; i < 60; ++i) {
+        advance(fixedStep, forward);
+    }
+    for (int i = 0; i < 300; ++i) {
+        advance(fixedStep, {});
+    }
+    if (!guards_.front().detected() || guards_.front().alert() != 1.0f) {
+        throw std::runtime_error("M10 test failed: lit player did not trigger detection");
+    }
+    InputActions reset;
+    reset.resetScene = true;
+    advance(fixedStep, reset);
+    if (guards_.front().detected() || guards_.front().alert() != 0.0f ||
+        guards_.front().position().z != -4.0f) {
+        throw std::runtime_error("M10 test failed: reload did not reset guard");
+    }
+    InputActions dark;
+    dark.toggleLight = true;
+    advance(fixedStep, dark);
+    for (int i = 0; i < 60; ++i) {
+        advance(fixedStep, forward);
+    }
+    for (int i = 0; i < 300; ++i) {
+        advance(fixedStep, {});
+    }
+    if (guards_.front().seesPlayer() || guards_.front().alert() != 0.0f) {
+        throw std::runtime_error("M10 test failed: dark player was seen from three meters");
+    }
+
+    for (int i = 0; i < 30; ++i) {
+        advance(fixedStep, forward);
+    }
+    for (int i = 0; i < 60; ++i) {
+        advance(fixedStep, {});
+    }
+    const float nearDarkAlert = guards_.front().alert();
+    if (!guards_.front().seesPlayer() || nearDarkAlert < 0.25f || guards_.front().detected()) {
+        throw std::runtime_error("M10 test failed: guard did not gain alert at close range with the lamp off");
+    }
+    InputActions back;
+    back.forward = -1.0f;
+    for (int i = 0; i < 30; ++i) {
+        advance(fixedStep, back);
+    }
+    for (int i = 0; i < 120; ++i) {
+        advance(fixedStep, {});
+    }
+    if (guards_.front().seesPlayer() || guards_.front().alert() != 0.0f) {
+        throw std::runtime_error("M10 test failed: alert did not decay after leaving dark detection range");
+    }
+
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    InputActions topDown;
+    topDown.toggleFixedCamera = true;
+    advance(fixedStep, topDown);
+    drawFrame(width, height);
+    const int guardY = height / 2 + static_cast<int>(height * 1.73f / (10.0f - 1.70f));
+    const int guardGreen = readGreen(width / 2, guardY);
+    if (guardGreen < 115 || guardGreen > 160) {
+        throw std::runtime_error("M10 test failed: guard missing in rendered courtyard");
+    }
+    std::printf("Patrol replay matched; lit alert 100%%; rear and occluded alert 0%%; reload cleared detection\n");
+    std::printf("Lamp off: alert 0%% at 3 m, %.1f%% at 1.5 m, then 0%% after retreat\n",
+                nearDarkAlert * 100.0f);
+}
+
 }

@@ -44,10 +44,14 @@ void World::toggleLight() {
     lightEnabled_ = !lightEnabled_;
 }
 
-SceneSnapshot World::snapshot() {
+SceneLight World::light() const {
     SceneLight light = initial_.light;
     light.position = transform(light.source).center;
     light.enabled = lightEnabled_;
-    return {++frame_, generation_, boxes_, light};
+    return light;
+}
+
+SceneSnapshot World::snapshot() {
+    return {++frame_, generation_, boxes_, light()};
 }
 }

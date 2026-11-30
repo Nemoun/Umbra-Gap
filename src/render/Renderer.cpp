@@ -1,5 +1,7 @@
 #include "Renderer.hpp"
 
+#include "../gameplay/GuardAI.hpp"
+
 #include "../app/ThirdPersonCamera.hpp"
 #include "../scene/SceneSnapshot.hpp"
 
@@ -303,7 +305,8 @@ std::optional<LightProbeResult> Renderer::pollLightProbes(const SceneSnapshot& s
 }
 
 void Renderer::drawLitScene(int width, int height, const CameraView& view, const SceneSnapshot& scene,
-                            const Transform& player, bool showDepth) {
+                            const Transform& player, bool showDepth,
+                            const std::vector<GuardAI>& guards) {
     const SceneLight& light = scene.light;
     const Spotlight spotlight = makeSpotlight(light);
     if (light.enabled || showDepth) {
@@ -337,6 +340,15 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         std::abs(view.eye.y - player.center.y) > player.halfSize.y + nearPlane) {
         drawBox(player.center, player.halfSize, player.yaw);
     }
+    glUniform1i(useLightingLocation_, GL_FALSE);
+    for (const auto& guard : guards) {
+        const Vec3 feet = guard.position();
+        drawBox({feet.x, feet.y + 0.85f, feet.z}, {0.33f, 0.85f, 0.27f}, guard.yaw(), 0.80f);
+        const float yaw = guard.yaw();
+        drawBox({feet.x + 0.36f * std::sin(yaw), feet.y + 1.12f, feet.z + 0.36f * std::cos(yaw)},
+                {0.10f, 0.08f, 0.13f}, yaw, guard.seesPlayer() ? 1.0f : 0.65f);
+    }
+    glUniform1i(useLightingLocation_, GL_TRUE);
     drawGlass(scene);
 }
 

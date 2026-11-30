@@ -6,6 +6,7 @@
 #include "../math/Vec3.hpp"
 
 namespace umbra {
+class GuardAI;
 struct CameraView;
 struct SceneSnapshot;
 struct Transform;
@@ -21,7 +22,8 @@ public:
     void drawBox(Vec3 center, Vec3 halfSize, float yaw = 0.0f, float brightness = 1.0f) const;
     void drawOpaqueScene(const SceneSnapshot& scene) const;
     void drawLitScene(int width, int height, const CameraView& view, const SceneSnapshot& scene,
-                      const Transform& player, bool showDepth);
+                      const Transform& player, bool showDepth,
+                      const std::vector<GuardAI>& guards);
     bool captureLightProbes(const SceneSnapshot& scene, const Transform* players, int count);
     std::optional<LightProbeResult> pollLightProbes(const SceneSnapshot& scene);
     void verifyDepth(int width, int height) const;

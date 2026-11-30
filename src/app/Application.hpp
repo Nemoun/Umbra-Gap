@@ -4,6 +4,7 @@
 #include "ThirdPersonCamera.hpp"
 #include "Window.hpp"
 #include "../gameplay/GrabInteraction.hpp"
+#include "../gameplay/GuardAI.hpp"
 #include "../gameplay/PlayerController.hpp"
 #include "../render/Renderer.hpp"
 #include "../scene/World.hpp"
@@ -11,7 +12,7 @@
 namespace umbra {
 enum class RunMode {
     Interactive, SmokeTest, Milestone2Test, Milestone3Test, Milestone4Test, Milestone5Test,
-    Milestone6Test, Milestone7Test, Milestone8Test, Milestone9Test
+    Milestone6Test, Milestone7Test, Milestone8Test, Milestone9Test, Milestone10Test
 };
 
 class Application {
@@ -31,6 +32,9 @@ private:
     void verifyMilestone7();
     void verifyMilestone8();
     void verifyMilestone9();
+    void verifyMilestone10();
+    Transform playerTransform() const;
+    void updateGuards();
     void resetPlayer();
     void updateExposureTitle(double now);
 
@@ -44,6 +48,8 @@ private:
     World world_;
     CollisionWorld collision_{world_.boxes()};
     GrabInteraction grab_;
+    std::vector<GuardAI> guards_;
+    bool holdPatrol_ = false;
     double accumulator_ = 0.0;
     bool moveCratePending_ = false;
     bool interactPending_ = false;

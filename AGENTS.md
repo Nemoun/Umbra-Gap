@@ -40,6 +40,8 @@ cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DC
 
 `window_smoke` 需要能创建 OpenGL 3.3 Core 上下文的环境。它会读取实际绘制的像素校验渲染结果。涉及几何、光影或交互时，另按对应里程碑检查实际画面或行为。
 
+编写守卫警戒的明暗对照验收步骤时，注明与守卫的实际对照距离，以及关灯后视锥内且无遮挡时仍有 2 米基础探测距离。
+
 ## 禁止操作
 
 - 禁止向 Git 提交 PDF（包括大小写变体）、`build/`、`dist/`、本机 CMake 配置、密钥或令牌。保留用户本地的课程 PDF。
