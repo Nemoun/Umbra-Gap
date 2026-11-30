@@ -1,0 +1,193 @@
+#include "LevelLoader.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <cmath>
+#include <fstream>
+#include <stdexcept>
+#include <unordered_set>
+
+namespace umbra {
+namespace {
+using Json = nlohmann::json;
+constexpr float radians = 0.017453292519943295f;
+
+class Field {
+public:
+    Field(const Json& value, std::string path) : value_(value), path_(std::move(path)) {}
+
+    [[noreturn]] void fail(const char* message) const {
+        throw std::runtime_error(path_ + ": " + message);
+    }
+
+    Field at(const std::string& key) const {
+        const std::string child = path_ + "." + key;
+        if (!value_.is_object() || !value_.contains(key)) {
+            throw std::runtime_error(child + ": missing field");
+        }
+        return {value_.at(key), child};
+    }
+
+    Field at(std::size_t i) const { return {value_.at(i), path_ + "[" + std::to_string(i) + "]"}; }
+    bool has(const char* key) const { return value_.contains(key); }
+    std::size_t size() const {
+        if (!value_.is_array()) {
+            fail("expected an array");
+        }
+        return value_.size();
+    }
+    float number() const {
+        if (!value_.is_number()) {
+            fail("expected a number");
+        }
+        const float number = value_.get<float>();
+        if (!std::isfinite(number)) {
+            fail("expected a finite number");
+        }
+        return number;
+    }
+    std::uint32_t id() const {
+        if (!value_.is_number_unsigned() || value_ == 0 || value_ > UINT32_MAX) {
+            fail("expected a positive 32-bit ID");
+        }
+        return value_.get<std::uint32_t>();
+    }
+    bool boolean() const {
+        if (!value_.is_boolean()) {
+            fail("expected true or false");
+        }
+        return value_.get<bool>();
+    }
+    std::string text() const {
+        if (!value_.is_string()) {
+            fail("expected a string");
+        }
+        return value_.get<std::string>();
+    }
+    Vec3 vector() const {
+        if (size() != 3) {
+            fail("expected three coordinates");
+        }
+        return {at(0u).number(), at(1u).number(), at(2u).number()};
+    }
+
+private:
+    const Json& value_;
+    std::string path_;
+};
+
+Transform transform(const Field& field) {
+    const auto extent = field.at("halfSize");
+    const Vec3 size = extent.vector();
+    if (size.x <= 0 || size.y <= 0 || size.z <= 0) {
+        extent.fail("all half extents must be positive");
+    }
+    return {field.at("position").vector(), size,
+            field.has("yaw") ? field.at("yaw").number() * radians : 0.0f};
+}
+
+CollisionMask collisionMask(const Field& field) {
+    const auto value = field.text();
+    if (value == "opaque") return CollisionMask::Opaque;
+    if (value == "glass") return CollisionMask::Solid | CollisionMask::Camera;
+    if (value == "none") return CollisionMask::None;
+    field.fail("expected opaque, glass, or none");
+}
+
+LevelDefinition decodeLevel(const Field& level) {
+    LevelDefinition definition{};
+    std::unordered_set<std::uint32_t> ids;
+    std::unordered_set<std::uint32_t> exhibits;
+    const auto entities = level.at("entities");
+    for (std::size_t i = 0; i < entities.size(); ++i) {
+        const auto entity = entities.at(i);
+        const auto id = entity.at("id").id();
+        if (!ids.insert(id).second) {
+            entity.at("id").fail("duplicate ID");
+        }
+        const float brightness = entity.at("brightness").number();
+        if (brightness < 0 || brightness > 1) {
+            entity.at("brightness").fail("expected a value in [0, 1]");
+        }
+        const auto mask = collisionMask(entity.at("collision"));
+        definition.boxes.push_back({static_cast<ObjectId>(id), transform(entity), brightness, mask,
+                                    mask == (CollisionMask::Solid | CollisionMask::Camera) ? 0.32f : 1.0f});
+        if (entity.has("exhibit") && entity.at("exhibit").boolean()) {
+            exhibits.insert(id);
+        }
+    }
+    for (const auto required : {ObjectId::Ground, ObjectId::Crate, ObjectId::LampStand, ObjectId::LampHead}) {
+        if (ids.count(static_cast<std::uint32_t>(required)) == 0) {
+            entities.fail("missing required Graybox IDs 1 (ground), 2 (crate), 3 (lamp stand), or 4 (lamp head)");
+        }
+    }
+    const auto objective = level.at("objective");
+    const auto exhibitId = objective.at("exhibit").id();
+    if (exhibits.count(exhibitId) == 0) {
+        objective.at("exhibit").fail("expected a reference to an exhibit entity");
+    }
+    definition.objective = static_cast<ObjectId>(exhibitId);
+    definition.exit = transform(level.at("exit"));
+    const auto spawn = level.at("playerSpawn");
+    definition.playerSpawn = {spawn.at("position").vector(), spawn.at("yaw").number() * radians};
+
+    const auto lights = level.at("lights");
+    if (lights.size() != 1) {
+        lights.fail("expected exactly one spotlight");
+    }
+    const auto light = lights.at(0u);
+    if (light.at("source").id() != static_cast<std::uint32_t>(ObjectId::LampHead)) {
+        light.at("source").fail("expected a reference to the lamp head");
+    }
+    const Vec3 direction = light.at("direction").vector();
+    const float length = std::hypot(direction.x, direction.y, direction.z);
+    if (!(length > 0) || !std::isfinite(length)) {
+        light.at("direction").fail("expected a nonzero direction");
+    }
+    const float inner = light.at("innerAngle").number();
+    const float outer = light.at("outerAngle").number();
+    const float range = light.at("range").number();
+    const float intensity = light.at("intensity").number();
+    if (!(inner >= 0 && inner < outer && outer < 90)) {
+        light.at("outerAngle").fail("expected 0 <= innerAngle < outerAngle < 90 degrees");
+    }
+    if (range <= 0.20f) light.at("range").fail("expected range greater than 0.20 m");
+    if (intensity < 0) light.at("intensity").fail("expected a nonnegative intensity");
+    definition.light = {ObjectId::LampHead, {}, {direction.x / length, direction.y / length, direction.z / length},
+                        inner * radians, outer * radians, range, intensity, light.at("enabled").boolean()};
+
+    const auto guards = level.at("guards");
+    for (std::size_t i = 0; i < guards.size(); ++i) {
+        const auto guard = guards.at(i);
+        const auto id = guard.at("id").id();
+        if (!ids.insert(id).second) {
+            guard.at("id").fail("duplicate ID");
+        }
+        const auto route = guard.at("waypoints");
+        if (route.size() == 0) {
+            route.fail("expected at least one waypoint");
+        }
+        GuardRoute guardRoute{id, {}};
+        for (std::size_t j = 0; j < route.size(); ++j) {
+            guardRoute.waypoints.push_back(route.at(j).vector());
+        }
+        definition.guards.push_back(std::move(guardRoute));
+    }
+    return definition;
+}
+}
+
+LevelDefinition loadLevel(const std::filesystem::path& path, const std::string& name) {
+    const std::string label = path.u8string() + " [" + name + "]";
+    std::ifstream input(path);
+    if (!input) {
+        throw std::runtime_error(label + ": cannot open level file");
+    }
+    try {
+        const Json document = Json::parse(input);
+        return decodeLevel(Field(document, label).at("levels").at(name));
+    } catch (const Json::exception& error) {
+        throw std::runtime_error(label + ": JSON: " + error.what());
+    }
+}
+}

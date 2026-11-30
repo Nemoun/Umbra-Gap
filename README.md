@@ -1,6 +1,6 @@
 # 《影隙》Umbra Gap
 
-基于 C++17 和 OpenGL 3.3 Core 的第三人称潜行解谜课程项目。当前完成 M8。灰盒场景可通过推箱或移动灯座，让阴影覆盖标记的出口侧通道。
+基于 C++17 和 OpenGL 3.3 Core 的第三人称潜行解谜课程项目。当前完成 M9。程序从 JSON 加载庭院和展厅灰盒，默认进入展厅。
 
 ## 首次配置与构建
 
@@ -31,7 +31,8 @@ ctest --test-dir build --output-on-failure
 | 开关聚光灯 | L |
 | 开关聚光灯深度调试视图 | F2 |
 | 在窗口标题栏显示或隐藏当前三点受光、CPU/GPU 同帧对照和读回延迟 | F3 |
-| 恢复场景、角色和镜头的初始状态 | R |
+| 从 JSON 重载当前区域，恢复场景、角色和镜头的初始状态 | R |
+| 在展厅和庭院之间切换 | F4 |
 | 退出 | Esc 或关闭窗口 |
 
 按 C 固定镜头，再按 B 对照箱子与地面阴影的位置，按 L 检查关灯后仅保留环境光。按 F2 可看聚光灯视角的灰度深度图，越近越亮。
@@ -55,6 +56,7 @@ cmake --install build --prefix dist
 .\dist\umbra_gap.exe --m6-test
 .\dist\umbra_gap.exe --m7-test
 .\dist\umbra_gap.exe --m8-test
+.\dist\umbra_gap.exe --m9-test
 ```
 
 冒烟测试需要可创建 OpenGL 3.3 Core 上下文的图形环境。它在隐藏窗口绘制一帧，读取角落和中心像素，分别校验背景色和近面遮挡远面。程序从可执行文件所在目录查找 `assets/`，可从其他工作目录启动。交付时整个 `dist/` 目录一起分发。
@@ -72,6 +74,10 @@ M6 测试验证连续扫掠和快跑都不会穿过薄墙、斜移能沿墙滑�
 M7 测试记录亮区、暗区和半影各自同帧的 CPU/GPU 三点值与加权总值，并模拟 GPU 读回延迟超过两帧。当前受光输入会使用 CPU 射线结果，直到收到同场景且足够新的 GPU 结果。F3 中 `Matched` 后的数值对应同一采样帧，标题左侧显示当前采用的结果和来源。
 
 M8 测试覆盖抓取距离、推箱抵墙、拉回、释放、灯座移动和场景重置，并读回两种解法下标记通道的实际渲染亮度。
+
+M9 验收时，启动后标题栏应显示 `Exhibition`。按 F4 进入 `Courtyard`，确认出现柱列、箱子换到另一侧且出生位置变化。再按 F4 返回展厅，移动灯和箱子后按 R，确认两者和角色恢复初始摆放。当前两个区域可通过 F4 独立查看。
+
+纯数据校验可执行 `.\build\umbra_gap.exe --validate-level assets/levels/museum.json exhibition`，庭院使用 `courtyard`。文件路径、区域名和字段路径会出现在相应的错误信息中。
 
 全部测试可用 `ctest --test-dir build --output-on-failure` 运行。测试注册在 `tests/CMakeLists.txt`，测试入口由 `umbra_gap.exe` 的命令行参数选择，测试流程位于 `src/app/Application.cpp`。
 

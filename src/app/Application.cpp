@@ -43,7 +43,18 @@ std::filesystem::path assetDirectory() {
 }
 
 Application::Application(RunMode mode)
-    : mode_(mode), window_(mode != RunMode::Interactive), renderer_(assetDirectory()) {}
+    : mode_(mode), assetRoot_(assetDirectory()), window_(mode != RunMode::Interactive),
+      renderer_(assetRoot_), world_(loadLevel(assetRoot_ / "levels/museum.json", levelName_)) {
+    resetPlayer();
+    updateExposureTitle(0.0);
+}
+
+void Application::resetPlayer() {
+    const auto& spawn = world_.definition().playerSpawn;
+    player_.spawn(spawn.position, spawn.yaw);
+    camera_ = {};
+    camera_.face(3.14159265358979323846f - spawn.yaw);
+}
 
 void Application::run() {
     std::printf("OpenGL %s | %s\n", glGetString(GL_VERSION), glGetString(GL_RENDERER));
@@ -83,6 +94,10 @@ void Application::run() {
         verifyMilestone8();
         return;
     }
+    if (mode_ == RunMode::Milestone9Test) {
+        verifyMilestone9();
+        return;
+    }
 
     Input input(window);
     double lastTime = glfwGetTime();
@@ -114,6 +129,7 @@ void Application::advance(double elapsed, const InputActions& actions) {
     moveCratePending_ = moveCratePending_ != actions.moveCrate;
     interactPending_ = interactPending_ != actions.interact;
     resetScenePending_ = resetScenePending_ || actions.resetScene;
+    switchLevelPending_ = switchLevelPending_ != actions.switchLevel;
     toggleLightPending_ = toggleLightPending_ != actions.toggleLight;
     fixedCamera_ = fixedCamera_ != actions.toggleFixedCamera;
     showShadowDepth_ = showShadowDepth_ != actions.toggleShadowDepth;
@@ -129,14 +145,26 @@ void Application::advance(double elapsed, const InputActions& actions) {
     accumulator_ += std::min(elapsed, maxFrameTime);
     // Allow for roundoff when frame intervals add up to an exact simulation step.
     while (accumulator_ + 1e-9 >= fixedStep) {
-        if (resetScenePending_) {
-            world_.reset();
+        if (resetScenePending_ || switchLevelPending_) {
+            const std::string next = switchLevelPending_ && levelName_ == "exhibition" ? "courtyard" :
+                                     switchLevelPending_ ? "exhibition" : levelName_;
+            resetScenePending_ = false;
+            switchLevelPending_ = false;
+            try {
+                world_.reload(loadLevel(assetRoot_ / "levels/museum.json", next));
+                levelName_ = next;
+            } catch (const std::exception& error) {
+                if (mode_ != RunMode::Interactive) {
+                    throw;
+                }
+                std::fprintf(stderr, "%s\n", error.what());
+                accumulator_ = 0.0;
+                break;
+            }
             playerExposure_ = {};
             nextExposureTitleUpdate_ = 0.0;
-            player_ = {};
-            camera_ = {};
+            resetPlayer();
             accumulator_ = 0.0;
-            resetScenePending_ = false;
             moveCratePending_ = false;
             interactPending_ = false;
             grab_ = {};
@@ -206,12 +234,14 @@ void Application::drawFrame(int width, int height, bool useLighting) {
 
 void Application::updateExposureTitle(double now) {
     const auto held = grab_.held();
-    const char* baseTitle = !held ? "Umbra Gap" :
-        (*held == ObjectId::Crate ? "Umbra Gap | Crate held (E to release)" :
-                                  "Umbra Gap | Lamp held (E to release)");
+    std::string baseTitle = "Umbra Gap | ";
+    baseTitle += levelName_ == "exhibition" ? "Exhibition" : "Courtyard";
+    if (held) {
+        baseTitle += *held == ObjectId::Crate ? " | Crate held (E to release)" : " | Lamp held (E to release)";
+    }
     if (!showExposure_) {
         if (now == 0.0) {
-            glfwSetWindowTitle(window_.handle(), baseTitle);
+            glfwSetWindowTitle(window_.handle(), baseTitle.c_str());
         }
         return;
     }
@@ -222,7 +252,7 @@ void Application::updateExposureTitle(double now) {
     char title[220];
     const auto& exposure = playerExposure_.selected();
     int written = std::snprintf(title, sizeof(title), "%s | %s %.3f (H %.2f T %.2f F %.2f)",
-                                baseTitle, playerExposure_.usesGpu() ? "GPU" : "CPU",
+                                baseTitle.c_str(), playerExposure_.usesGpu() ? "GPU" : "CPU",
                                 exposure.total(), exposure.points[0], exposure.points[1], exposure.points[2]);
     if (const auto& comparison = playerExposure_.comparison();
         comparison && written >= 0 && static_cast<std::size_t>(written) < sizeof(title)) {
@@ -764,5 +794,60 @@ void Application::verifyMilestone8() {
     }
     std::printf("Crate stopped at x %.3f with player at x %.3f; lamp rail ended at x %.3f\n",
                 crateStop, stopped.x, standX);
+}
+
+void Application::verifyMilestone9() {
+    const auto exhibition = world_.snapshot();
+    const auto exhibitionCrate = world_.transform(ObjectId::Crate);
+    const auto exhibitionLamp = world_.transform(ObjectId::LampHead);
+    InputActions topDown;
+    topDown.toggleFixedCamera = true;
+    advance(fixedStep, topDown);
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    drawFrame(width, height);
+    const int exhibitionFloor = readGreen(width / 3, height / 3);
+
+    InputActions switchLevel;
+    switchLevel.switchLevel = true;
+    advance(fixedStep, switchLevel);
+    const auto courtyard = world_.snapshot();
+    if (levelName_ != "courtyard" || courtyard.generation != exhibition.generation + 1 ||
+        courtyard.boxes.size() == exhibition.boxes.size() || player_.position().z != 2.0f ||
+        world_.transform(ObjectId::Crate).center.x != 1.8f ||
+        world_.definition().objective != static_cast<ObjectId>(15) || world_.definition().guards.empty()) {
+        throw std::runtime_error("M9 test failed: courtyard data did not replace the exhibition");
+    }
+    advance(fixedStep, topDown);
+    drawFrame(width, height);
+    if (readGreen(width / 3, height / 3) == exhibitionFloor) {
+        throw std::runtime_error("M9 test failed: courtyard did not render its own floor");
+    }
+    const auto crateHit = collision_.castSegment({1.8f, 0.55f, -2.7f}, {1.8f, 0.55f, -4.7f},
+                                                 CollisionMask::Solid);
+    if (!crateHit || crateHit->object != ObjectId::Crate) {
+        throw std::runtime_error("M9 test failed: courtyard collider was not installed");
+    }
+
+    advance(fixedStep, switchLevel);
+    auto crate = exhibitionCrate;
+    auto lamp = exhibitionLamp;
+    crate.center.x += 1.0f;
+    lamp.center.x -= 2.0f;
+    world_.setTransform(ObjectId::Crate, crate);
+    world_.setTransform(ObjectId::LampHead, lamp);
+    world_.toggleLight();
+    const auto modified = world_.snapshot();
+    InputActions reset;
+    reset.resetScene = true;
+    advance(fixedStep, reset);
+    const auto restored = world_.snapshot();
+    if (levelName_ != "exhibition" || restored.generation != modified.generation + 1 ||
+        world_.transform(ObjectId::Crate).center.x != exhibitionCrate.center.x ||
+        restored.light.position.x != exhibitionLamp.center.x || !restored.light.enabled ||
+        player_.position().z != 0.0f || world_.definition().objective != ObjectId::DisplayBase) {
+        throw std::runtime_error("M9 test failed: reload did not restore exhibition state");
+    }
+    std::printf("Loaded and rendered exhibition and courtyard; reload restored the lamp and crate\n");
 }
 }

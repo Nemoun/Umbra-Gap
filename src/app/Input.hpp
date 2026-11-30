@@ -14,6 +14,7 @@ struct InputActions {
     bool moveCrate = false;
     bool interact = false;
     bool resetScene = false;
+    bool switchLevel = false;
     bool toggleLight = false;
     bool toggleFixedCamera = false;
     bool toggleShadowDepth = false;
@@ -33,6 +34,7 @@ private:
     bool moveCrateHeld_ = false;
     bool interactHeld_ = false;
     bool resetSceneHeld_ = false;
+    bool switchLevelHeld_ = false;
     bool toggleLightHeld_ = false;
     bool toggleFixedCameraHeld_ = false;
     bool toggleShadowDepthHeld_ = false;

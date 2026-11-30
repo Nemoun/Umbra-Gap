@@ -1,0 +1,21 @@
+file(READ "${LEVEL}" valid)
+
+function(expect_error name contents diagnostic)
+    set(path "${CMAKE_CURRENT_BINARY_DIR}/${name}.json")
+    file(WRITE "${path}" "${contents}")
+    execute_process(COMMAND "${APP}" --validate-level "${path}" exhibition
+                    RESULT_VARIABLE status ERROR_VARIABLE error)
+    string(FIND "${error}" "${diagnostic}" found)
+    if(NOT status EQUAL 1 OR found EQUAL -1)
+        message(FATAL_ERROR "Expected ${diagnostic}, got exit ${status}: ${error}")
+    endif()
+    message(STATUS "${error}")
+endfunction()
+
+string(JSON duplicate SET "${valid}" levels exhibition entities 1 id 1)
+expect_error(duplicate_id "${duplicate}" "[exhibition].levels.exhibition.entities[1].id: duplicate ID")
+string(JSON exhibit SET "${valid}" levels exhibition objective exhibit 999)
+expect_error(invalid_exhibit "${exhibit}" "[exhibition].levels.exhibition.objective.exhibit: expected a reference")
+string(JSON route SET "${valid}" levels exhibition guards 0 waypoints "[]")
+expect_error(empty_route "${route}" "[exhibition].levels.exhibition.guards[0].waypoints")
+expect_error(malformed_json "{" "[exhibition]: JSON:")

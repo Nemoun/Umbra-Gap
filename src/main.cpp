@@ -1,10 +1,21 @@
 #include "app/Application.hpp"
+#include "scene/LevelLoader.hpp"
 
 #include <cstdio>
 #include <exception>
 #include <string_view>
 
 int main(int argc, char** argv) {
+    if (argc == 4 && std::string_view(argv[1]) == "--validate-level") {
+        try {
+            umbra::loadLevel(argv[2], argv[3]);
+            std::printf("Level %s is valid\n", argv[3]);
+            return 0;
+        } catch (const std::exception& error) {
+            std::fprintf(stderr, "Umbra Gap: %s\n", error.what());
+            return 1;
+        }
+    }
     auto mode = umbra::RunMode::Interactive;
     if (argc == 2 && std::string_view(argv[1]) == "--smoke-test") {
         mode = umbra::RunMode::SmokeTest;
@@ -22,8 +33,10 @@ int main(int argc, char** argv) {
         mode = umbra::RunMode::Milestone7Test;
     } else if (argc == 2 && std::string_view(argv[1]) == "--m8-test") {
         mode = umbra::RunMode::Milestone8Test;
+    } else if (argc == 2 && std::string_view(argv[1]) == "--m9-test") {
+        mode = umbra::RunMode::Milestone9Test;
     } else if (argc != 1) {
-        std::fprintf(stderr, "Usage: umbra_gap [--smoke-test | --m2-test | --m3-test | --m4-test | --m5-test | --m6-test | --m7-test | --m8-test]\n");
+        std::fprintf(stderr, "Usage: umbra_gap [--smoke-test | --m2-test through --m9-test | --validate-level FILE AREA]\n");
         return 2;
     }
     try {

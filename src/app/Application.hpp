@@ -11,7 +11,7 @@
 namespace umbra {
 enum class RunMode {
     Interactive, SmokeTest, Milestone2Test, Milestone3Test, Milestone4Test, Milestone5Test,
-    Milestone6Test, Milestone7Test, Milestone8Test
+    Milestone6Test, Milestone7Test, Milestone8Test, Milestone9Test
 };
 
 class Application {
@@ -30,9 +30,13 @@ private:
     void verifyMilestone6();
     void verifyMilestone7();
     void verifyMilestone8();
+    void verifyMilestone9();
+    void resetPlayer();
     void updateExposureTitle(double now);
 
     RunMode mode_;
+    std::filesystem::path assetRoot_;
+    std::string levelName_ = "exhibition";
     Window window_;
     Renderer renderer_;
     ThirdPersonCamera camera_;
@@ -44,6 +48,7 @@ private:
     bool moveCratePending_ = false;
     bool interactPending_ = false;
     bool resetScenePending_ = false;
+    bool switchLevelPending_ = false;
     bool toggleLightPending_ = false;
     bool fixedCamera_ = false;
     bool showShadowDepth_ = false;

@@ -19,6 +19,8 @@ add_executable(umbra_gap
     src/render/ShadowPass.cpp
     src/render/SpotlightUniforms.cpp
     src/scene/World.cpp)
+target_sources(umbra_gap PRIVATE src/scene/LevelLoader.cpp)
+target_include_directories(umbra_gap SYSTEM PRIVATE third_party)
 target_compile_features(umbra_gap PRIVATE cxx_std_17)
 set_target_properties(umbra_gap PROPERTIES CXX_EXTENSIONS OFF)
 target_link_libraries(umbra_gap PRIVATE umbra_glew glfw_local opengl32)
@@ -36,6 +38,7 @@ add_custom_target(umbra_runtime ALL
 install(TARGETS umbra_gap RUNTIME DESTINATION .)
 install(FILES "$<TARGET_FILE:glfw_local>" DESTINATION .)
 install(DIRECTORY assets DESTINATION . PATTERN ".gitkeep" EXCLUDE)
+install(FILES third_party/nlohmann/LICENSE.MIT DESTINATION licenses RENAME nlohmann-json.txt)
 
 include(CTest)
 if(BUILD_TESTING)

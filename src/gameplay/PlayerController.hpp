@@ -5,6 +5,7 @@
 namespace umbra {
 class PlayerController {
 public:
+    void spawn(Vec3 position, float yaw) { position_ = position; yaw_ = yaw; crouching_ = false; }
     void step(Vec3 direction, bool sprint, bool crouch, float seconds, const CollisionWorld& collision);
     Capsule capsule() const;
     void translateAlongTrack(float dx) { position_.x += dx; }

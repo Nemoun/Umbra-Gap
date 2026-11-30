@@ -14,6 +14,7 @@ struct CameraView {
 
 class ThirdPersonCamera {
 public:
+    void face(float yaw) { yaw_ = yaw; }
     void orbit(float deltaX, float deltaY);
     Vec3 horizontalForward() const;
     CameraView view(Vec3 target, const CollisionWorld& collision) const;

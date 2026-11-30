@@ -2,6 +2,7 @@
 
 #include "../scene/SceneSnapshot.hpp"
 
+#include <array>
 #include <optional>
 
 namespace umbra {

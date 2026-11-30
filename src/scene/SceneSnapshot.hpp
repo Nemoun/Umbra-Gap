@@ -2,8 +2,8 @@
 
 #include "../math/Vec3.hpp"
 
-#include <array>
 #include <cstdint>
+#include <vector>
 
 namespace umbra {
 enum class ObjectId : std::uint32_t {
@@ -50,7 +50,7 @@ struct SceneBox {
     float opacity = 1.0f;
 };
 
-using SceneBoxes = std::array<SceneBox, 10>;
+using SceneBoxes = std::vector<SceneBox>;
 
 struct SceneLight {
     ObjectId source;

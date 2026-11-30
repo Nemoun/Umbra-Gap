@@ -1,0 +1,49 @@
+{
+  "levels": {
+    "exhibition": {
+      "entities": [
+        {"id":1,"position":[0,-0.15,-3],"halfSize":[8,0.15,10],"brightness":0.47,"collision":"opaque"},
+        {"id":2,"position":[-2.2,0.55,-3],"halfSize":[0.55,0.55,0.55],"brightness":0.8,"collision":"opaque"},
+        {"id":3,"position":[0,1.75,-5.5],"halfSize":[0.12,1.75,0.12],"brightness":0.52,"collision":"opaque"},
+        {"id":4,"position":[0,3.5,-5.2],"halfSize":[0.32,0.18,0.38],"brightness":1,"collision":"opaque"},
+        {"id":5,"position":[-5.5,1.4,-6],"halfSize":[1.6,1.4,0.06],"brightness":0.56,"collision":"opaque"},
+        {"id":6,"position":[4.4,0.35,-4.8],"halfSize":[0.75,0.35,0.55],"brightness":0.35,"collision":"opaque","exhibit":true},
+        {"id":7,"position":[4.4,1.25,-4.8],"halfSize":[0.75,0.55,0.55],"brightness":0.85,"collision":"glass"},
+        {"id":8,"position":[-0.79,0.45,-3],"halfSize":[0.06,0.45,0.6],"brightness":0.66,"collision":"opaque"},
+        {"id":9,"position":[-2.13,0.012,-1.55],"halfSize":[0.035,0.012,0.36],"brightness":1,"collision":"none"},
+        {"id":10,"position":[-1.7,0.012,-1.55],"halfSize":[0.035,0.012,0.36],"brightness":1,"collision":"none"}
+      ],
+      "lights": [
+        {"source":4,"direction":[0,-0.8,0.6],"innerAngle":41.25296124941927,"outerAngle":54.43099053742821,"range":16,"intensity":2.5,"enabled":true}
+      ],
+      "playerSpawn": {"position":[0,0,0],"yaw":180},
+      "objective": {"exhibit":6},
+      "exit": {"position":[-1.915,0.6,-1.55],"halfSize":[0.215,0.6,0.36]},
+      "guards": [
+        {"id":100,"waypoints":[[4,0,-7],[0,0,-7]]}
+      ]
+    },
+    "courtyard": {
+      "entities": [
+        {"id":1,"position":[0,-0.2,-4],"halfSize":[7,0.2,9],"brightness":0.64,"collision":"opaque"},
+        {"id":2,"position":[1.8,0.55,-3.7],"halfSize":[0.55,0.55,0.55],"brightness":0.8,"collision":"opaque"},
+        {"id":3,"position":[0,1.75,-6.5],"halfSize":[0.12,1.75,0.12],"brightness":0.52,"collision":"opaque"},
+        {"id":4,"position":[0,3.5,-6.2],"halfSize":[0.32,0.18,0.38],"brightness":1,"collision":"opaque"},
+        {"id":11,"position":[-3.2,1.25,-5],"halfSize":[0.38,1.25,0.38],"brightness":0.56,"collision":"opaque"},
+        {"id":12,"position":[3.2,1.25,-5],"halfSize":[0.38,1.25,0.38],"brightness":0.56,"collision":"opaque"},
+        {"id":13,"position":[-3.2,1.25,-8],"halfSize":[0.38,1.25,0.38],"brightness":0.56,"collision":"opaque"},
+        {"id":14,"position":[3.2,1.25,-8],"halfSize":[0.38,1.25,0.38],"brightness":0.56,"collision":"opaque"},
+        {"id":15,"position":[-2,0.5,-8],"halfSize":[0.45,0.5,0.45],"brightness":0.76,"collision":"opaque","exhibit":true}
+      ],
+      "lights": [
+        {"source":4,"direction":[0,-0.8,0.6],"innerAngle":41.25296124941927,"outerAngle":54.43099053742821,"range":16,"intensity":3,"enabled":true}
+      ],
+      "playerSpawn": {"position":[0,0,2],"yaw":180},
+      "objective": {"exhibit":15},
+      "exit": {"position":[0,0.6,-10],"halfSize":[1,0.6,0.5]},
+      "guards": [
+        {"id":101,"waypoints":[[-2,0,-6],[2,0,-6]]}
+      ]
+    }
+  }
+}

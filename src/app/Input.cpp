@@ -33,6 +33,7 @@ InputActions Input::sample() {
     actions.moveCrate = pressed(GLFW_KEY_B, moveCrateHeld_);
     actions.interact = pressed(GLFW_KEY_E, interactHeld_);
     actions.resetScene = pressed(GLFW_KEY_R, resetSceneHeld_);
+    actions.switchLevel = pressed(GLFW_KEY_F4, switchLevelHeld_);
     actions.toggleLight = pressed(GLFW_KEY_L, toggleLightHeld_);
     actions.toggleFixedCamera = pressed(GLFW_KEY_C, toggleFixedCameraHeld_);
     actions.toggleShadowDepth = pressed(GLFW_KEY_F2, toggleShadowDepthHeld_);
