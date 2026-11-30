@@ -13,7 +13,10 @@ enum class ObjectId : std::uint32_t {
     LampHead = 4,
     ThinWall = 5,
     DisplayBase = 6,
-    DisplayGlass = 7
+    DisplayGlass = 7,
+    CrateStop = 8,
+    ExitLaneLeft = 9,
+    ExitLaneRight = 10
 };
 
 struct Transform {
@@ -23,6 +26,7 @@ struct Transform {
 };
 
 enum class CollisionMask : std::uint8_t {
+    None = 0,
     Solid = 1,
     Camera = 2,
     Sight = 4,
@@ -46,7 +50,7 @@ struct SceneBox {
     float opacity = 1.0f;
 };
 
-using SceneBoxes = std::array<SceneBox, 7>;
+using SceneBoxes = std::array<SceneBox, 10>;
 
 struct SceneLight {
     ObjectId source;

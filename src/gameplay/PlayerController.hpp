@@ -7,6 +7,7 @@ class PlayerController {
 public:
     void step(Vec3 direction, bool sprint, bool crouch, float seconds, const CollisionWorld& collision);
     Capsule capsule() const;
+    void translateAlongTrack(float dx) { position_.x += dx; }
     Vec3 position() const { return position_; }
     float yaw() const { return yaw_; }
 

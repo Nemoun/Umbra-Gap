@@ -22,6 +22,8 @@ public:
     bool overlaps(const Capsule& capsule) const;
     // Slide a non-overlapping capsule at its current height.
     Vec3 moveCapsule(Capsule capsule, Vec3 displacement) const;
+    float limitCapsuleTrack(const Capsule& capsule, float dx) const;
+    float limitBoxTrack(ObjectId id, float dx, std::optional<ObjectId> linked = std::nullopt) const;
     std::optional<SegmentHit> castSegment(Vec3 start, Vec3 end, CollisionMask mask,
                                          float padding = 0.0f,
                                          std::optional<ObjectId> ignored = std::nullopt) const;

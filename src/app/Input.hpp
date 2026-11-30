@@ -12,6 +12,7 @@ struct InputActions {
     bool crouch = false;
     bool quit = false;
     bool moveCrate = false;
+    bool interact = false;
     bool resetScene = false;
     bool toggleLight = false;
     bool toggleFixedCamera = false;
@@ -30,6 +31,7 @@ private:
     double cursorY_ = 0.0;
     bool hasCursorSample_ = false;
     bool moveCrateHeld_ = false;
+    bool interactHeld_ = false;
     bool resetSceneHeld_ = false;
     bool toggleLightHeld_ = false;
     bool toggleFixedCameraHeld_ = false;

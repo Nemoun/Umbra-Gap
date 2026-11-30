@@ -79,6 +79,10 @@ void Application::run() {
         verifyMilestone7();
         return;
     }
+    if (mode_ == RunMode::Milestone8Test) {
+        verifyMilestone8();
+        return;
+    }
 
     Input input(window);
     double lastTime = glfwGetTime();
@@ -108,6 +112,7 @@ void Application::run() {
 
 void Application::advance(double elapsed, const InputActions& actions) {
     moveCratePending_ = moveCratePending_ != actions.moveCrate;
+    interactPending_ = interactPending_ != actions.interact;
     resetScenePending_ = resetScenePending_ || actions.resetScene;
     toggleLightPending_ = toggleLightPending_ != actions.toggleLight;
     fixedCamera_ = fixedCamera_ != actions.toggleFixedCamera;
@@ -116,7 +121,7 @@ void Application::advance(double elapsed, const InputActions& actions) {
         showExposure_ = !showExposure_;
         nextExposureTitleUpdate_ = 0.0;
         if (!showExposure_) {
-            glfwSetWindowTitle(window_.handle(), "Umbra Gap");
+            updateExposureTitle(0.0);
         }
     }
     camera_.orbit(actions.lookX, actions.lookY);
@@ -133,12 +138,25 @@ void Application::advance(double elapsed, const InputActions& actions) {
             accumulator_ = 0.0;
             resetScenePending_ = false;
             moveCratePending_ = false;
+            interactPending_ = false;
+            grab_ = {};
+            if (!showExposure_) {
+                updateExposureTitle(0.0);
+            }
             toggleLightPending_ = false;
             fixedCamera_ = false;
             showShadowDepth_ = false;
             break;
         }
-        if (moveCratePending_) {
+        if (interactPending_) {
+            grab_.toggle(world_, collision_, player_.position());
+            interactPending_ = false;
+            nextExposureTitleUpdate_ = 0.0;
+            if (!showExposure_) {
+                updateExposureTitle(0.0);
+            }
+        }
+        if (moveCratePending_ && !grab_.held()) {
             Transform crate = world_.transform(ObjectId::Crate);
             crate.center.x = -crate.center.x;
             world_.setTransform(ObjectId::Crate, crate);
@@ -146,19 +164,24 @@ void Application::advance(double elapsed, const InputActions& actions) {
                 crate.center.x = -crate.center.x;
                 world_.setTransform(ObjectId::Crate, crate);
             }
-            moveCratePending_ = false;
         }
+        moveCratePending_ = false;
         if (toggleLightPending_) {
             world_.toggleLight();
             toggleLightPending_ = false;
         }
-        const Vec3 heading = camera_.horizontalForward();
+        const Vec3 heading = fixedCamera_ ? Vec3{0.0f, 0.0f, -1.0f} : camera_.horizontalForward();
         const Vec3 direction{
             heading.x * actions.forward - heading.z * actions.strafe,
             0.0f,
             heading.z * actions.forward + heading.x * actions.strafe
         };
-        player_.step(direction, actions.sprint, actions.crouch, static_cast<float>(fixedStep), collision_);
+        if (grab_.held()) {
+            grab_.move(world_, collision_, player_, std::clamp(direction.x, -1.0f, 1.0f),
+                       static_cast<float>(fixedStep));
+        } else {
+            player_.step(direction, actions.sprint, actions.crouch, static_cast<float>(fixedStep), collision_);
+        }
         accumulator_ = std::max(0.0, accumulator_ - fixedStep);
     }
 }
@@ -182,14 +205,24 @@ void Application::drawFrame(int width, int height, bool useLighting) {
 }
 
 void Application::updateExposureTitle(double now) {
-    if (!showExposure_ || now < nextExposureTitleUpdate_) {
+    const auto held = grab_.held();
+    const char* baseTitle = !held ? "Umbra Gap" :
+        (*held == ObjectId::Crate ? "Umbra Gap | Crate held (E to release)" :
+                                  "Umbra Gap | Lamp held (E to release)");
+    if (!showExposure_) {
+        if (now == 0.0) {
+            glfwSetWindowTitle(window_.handle(), baseTitle);
+        }
+        return;
+    }
+    if (now < nextExposureTitleUpdate_) {
         return;
     }
 
     char title[220];
     const auto& exposure = playerExposure_.selected();
-    int written = std::snprintf(title, sizeof(title), "Umbra Gap | %s %.3f (H %.2f T %.2f F %.2f)",
-                                playerExposure_.usesGpu() ? "GPU" : "CPU",
+    int written = std::snprintf(title, sizeof(title), "%s | %s %.3f (H %.2f T %.2f F %.2f)",
+                                baseTitle, playerExposure_.usesGpu() ? "GPU" : "CPU",
                                 exposure.total(), exposure.points[0], exposure.points[1], exposure.points[2]);
     if (const auto& comparison = playerExposure_.comparison();
         comparison && written >= 0 && static_cast<std::size_t>(written) < sizeof(title)) {
@@ -622,5 +655,114 @@ void Application::verifyMilestone7() {
     world_.setTransform(ObjectId::LampHead, lamp);
     compare();
     std::printf("Timeout used CPU as the lamp moved: 0.000 -> %.3f -> 0.000; fresh GPU recovered\n", restored);
+}
+
+void Application::verifyMilestone8() {
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    const auto step = [&](float x, float forward, int frames) {
+        InputActions move;
+        move.strafe = x;
+        move.forward = forward;
+        for (int i = 0; i < frames; ++i) {
+            advance(fixedStep, move);
+        }
+    };
+    InputActions topDown;
+    topDown.toggleFixedCamera = true;
+    InputActions interact;
+    interact.interact = true;
+    InputActions reset;
+    reset.resetScene = true;
+    const auto sampleLane = [&] {
+        drawFrame(width, height);
+        const float pixelsPerMeter = height * 1.73f / 20.0f;
+        const int x = width / 2 + static_cast<int>(-1.915f * pixelsPerMeter);
+        return std::array<int, 3>{
+            readGreen(x, height / 2 + static_cast<int>((-2.0f + 1.78f) * pixelsPerMeter)),
+            readGreen(x, height / 2 + static_cast<int>((-2.0f + 1.55f) * pixelsPerMeter)),
+            readGreen(x, height / 2 + static_cast<int>((-2.0f + 1.32f) * pixelsPerMeter))
+        };
+    };
+    advance(fixedStep, topDown);
+    const auto initial = sampleLane();
+    InputActions light;
+    light.toggleLight = true;
+    advance(fixedStep, light);
+    const auto ambient = sampleLane();
+    advance(fixedStep, light);
+    advance(fixedStep, interact);
+    if (grab_.held()) {
+        throw std::runtime_error("M8 test failed: grabbed an object out of reach");
+    }
+
+    step(-1.0f, 0.0f, 44);
+    step(0.0f, 1.0f, 38);
+    const Vec3 beforePush = player_.position();
+    const float crateStart = world_.transform(ObjectId::Crate).center.x;
+    advance(fixedStep / 2.0, interact);
+    advance(fixedStep / 2.0, {});
+    if (grab_.held() != ObjectId::Crate) {
+        throw std::runtime_error("M8 test failed: could not grab crate");
+    }
+    step(1.0f, 0.0f, 45);
+    const Vec3 stopped = player_.position();
+    const float crateStop = world_.transform(ObjectId::Crate).center.x;
+    step(1.0f, 0.0f, 15);
+    if (std::abs(crateStop + 1.401f) > 0.005f ||
+        std::abs((stopped.x - beforePush.x) - (crateStop - crateStart)) > 0.001f ||
+        std::abs(stopped.z - beforePush.z) > 0.001f ||
+        player_.position().x != stopped.x || world_.transform(ObjectId::Crate).center.x != crateStop) {
+        throw std::runtime_error("M8 test failed: crate and player did not stop together");
+    }
+    step(-1.0f, 0.0f, 10);
+    const float pulled = world_.transform(ObjectId::Crate).center.x;
+    if (pulled > crateStop - 0.25f ||
+        std::abs((player_.position().x - stopped.x) - (pulled - crateStop)) > 0.001f) {
+        throw std::runtime_error("M8 test failed: could not pull the crate away from the stop");
+    }
+    step(1.0f, 0.0f, 15);
+    advance(fixedStep, interact);
+    step(0.0f, -1.0f, 30);
+    if (grab_.held() || player_.position().z < stopped.z + 1.0f ||
+        std::abs(world_.transform(ObjectId::Crate).center.x - crateStop) > 0.001f) {
+        throw std::runtime_error("M8 test failed: player could not move freely after release");
+    }
+    const auto crateLane = sampleLane();
+
+    advance(fixedStep, reset);
+    advance(fixedStep, topDown);
+    step(0.0f, 1.0f, 87);
+    const Vec3 beforeLamp = player_.position();
+    advance(fixedStep, interact);
+    if (grab_.held() != ObjectId::LampStand) {
+        throw std::runtime_error("M8 test failed: could not grab lamp stand");
+    }
+    step(-1.0f, 0.0f, 125);
+    const float standX = world_.transform(ObjectId::LampStand).center.x;
+    if (std::abs(standX + 3.2f) > 0.001f ||
+        std::abs(player_.position().x - beforeLamp.x - standX) > 0.001f ||
+        std::abs(world_.snapshot().light.position.x - standX) > 0.001f ||
+        world_.transform(ObjectId::Crate).center.x != crateStart) {
+        throw std::runtime_error("M8 test failed: lamp stand, light and player did not move together");
+    }
+    const auto lampLane = sampleLane();
+    for (std::size_t i = 0; i < initial.size(); ++i) {
+        std::printf("Exit lane %zu green: initial %d, crate %d, lamp %d, ambient %d\n",
+                    i + 1, initial[i], crateLane[i], lampLane[i], ambient[i]);
+    }
+    for (std::size_t i = 0; i < initial.size(); ++i) {
+        if (initial[i] < ambient[i] + 8 || std::abs(crateLane[i] - ambient[i]) > 2 ||
+            std::abs(lampLane[i] - ambient[i]) > 2) {
+            throw std::runtime_error("M8 test failed: both routes must shade all marked exit lane samples");
+        }
+    }
+    advance(fixedStep, reset);
+    if (grab_.held() || world_.transform(ObjectId::Crate).center.x != crateStart ||
+        world_.snapshot().light.position.x != 0.0f) {
+        throw std::runtime_error("M8 test failed: reset did not restore interaction state");
+    }
+    std::printf("Crate stopped at x %.3f with player at x %.3f; lamp rail ended at x %.3f\n",
+                crateStop, stopped.x, standX);
 }
 }

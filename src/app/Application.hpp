@@ -3,6 +3,7 @@
 #include "Input.hpp"
 #include "ThirdPersonCamera.hpp"
 #include "Window.hpp"
+#include "../gameplay/GrabInteraction.hpp"
 #include "../gameplay/PlayerController.hpp"
 #include "../render/Renderer.hpp"
 #include "../scene/World.hpp"
@@ -10,7 +11,7 @@
 namespace umbra {
 enum class RunMode {
     Interactive, SmokeTest, Milestone2Test, Milestone3Test, Milestone4Test, Milestone5Test,
-    Milestone6Test, Milestone7Test
+    Milestone6Test, Milestone7Test, Milestone8Test
 };
 
 class Application {
@@ -28,6 +29,7 @@ private:
     void verifyMilestone5();
     void verifyMilestone6();
     void verifyMilestone7();
+    void verifyMilestone8();
     void updateExposureTitle(double now);
 
     RunMode mode_;
@@ -37,8 +39,10 @@ private:
     PlayerController player_;
     World world_;
     CollisionWorld collision_{world_.boxes()};
+    GrabInteraction grab_;
     double accumulator_ = 0.0;
     bool moveCratePending_ = false;
+    bool interactPending_ = false;
     bool resetScenePending_ = false;
     bool toggleLightPending_ = false;
     bool fixedCamera_ = false;

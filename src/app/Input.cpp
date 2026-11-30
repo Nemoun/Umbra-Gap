@@ -31,6 +31,7 @@ InputActions Input::sample() {
         return justPressed;
     };
     actions.moveCrate = pressed(GLFW_KEY_B, moveCrateHeld_);
+    actions.interact = pressed(GLFW_KEY_E, interactHeld_);
     actions.resetScene = pressed(GLFW_KEY_R, resetSceneHeld_);
     actions.toggleLight = pressed(GLFW_KEY_L, toggleLightHeld_);
     actions.toggleFixedCamera = pressed(GLFW_KEY_C, toggleFixedCameraHeld_);

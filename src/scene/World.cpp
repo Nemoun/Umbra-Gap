@@ -13,7 +13,12 @@ constexpr SceneBoxes initialBoxes{{
     {ObjectId::ThinWall, {{-5.5f, 1.40f, -6.0f}, {1.60f, 1.40f, 0.06f}}, 0.56f},
     {ObjectId::DisplayBase, {{4.4f, 0.35f, -4.8f}, {0.75f, 0.35f, 0.55f}}, 0.35f},
     {ObjectId::DisplayGlass, {{4.4f, 1.25f, -4.8f}, {0.75f, 0.55f, 0.55f}}, 0.85f,
-     CollisionMask::Solid | CollisionMask::Camera, 0.32f}
+     CollisionMask::Solid | CollisionMask::Camera, 0.32f},
+    {ObjectId::CrateStop, {{-0.79f, 0.45f, -3.0f}, {0.06f, 0.45f, 0.60f}}, 0.66f},
+    {ObjectId::ExitLaneLeft, {{-2.13f, 0.012f, -1.55f}, {0.035f, 0.012f, 0.36f}}, 1.0f,
+     CollisionMask::None},
+    {ObjectId::ExitLaneRight, {{-1.70f, 0.012f, -1.55f}, {0.035f, 0.012f, 0.36f}}, 1.0f,
+     CollisionMask::None}
 }};
 }
 
