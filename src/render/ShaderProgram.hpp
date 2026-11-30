@@ -6,7 +6,8 @@ namespace umbra {
 class ShaderProgram {
 public:
     ShaderProgram(const std::filesystem::path& vertexPath,
-                  const std::filesystem::path& fragmentPath);
+                  const std::filesystem::path& fragmentPath,
+                  const std::filesystem::path& fragmentCommonPath = {});
     ~ShaderProgram();
     ShaderProgram(const ShaderProgram&) = delete;
     ShaderProgram& operator=(const ShaderProgram&) = delete;

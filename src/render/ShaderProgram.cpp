@@ -27,8 +27,18 @@ std::string readSource(const std::filesystem::path& path) {
     return source.str();
 }
 
-void compile(GLuint shader, const std::filesystem::path& path) {
-    const std::string source = readSource(path);
+void compile(GLuint shader, const std::filesystem::path& path,
+             const std::filesystem::path& commonPath = {}) {
+    std::string source = readSource(path);
+    std::string sourceLabel = path.u8string();
+    if (!commonPath.empty()) {
+        const auto versionEnd = source.find('\n');
+        if (source.compare(0, 8, "#version") != 0 || versionEnd == std::string::npos) {
+            throw std::runtime_error("Expected #version before shared GLSL: " + sourceLabel);
+        }
+        source.insert(versionEnd + 1, "#line 1 1\n" + readSource(commonPath) + "\n#line 2 0\n");
+        sourceLabel += " (source 1: " + commonPath.u8string() + ")";
+    }
     const char* text = source.c_str();
     glShaderSource(shader, 1, &text, nullptr);
     glCompileShader(shader);
@@ -42,17 +52,18 @@ void compile(GLuint shader, const std::filesystem::path& path) {
         GLsizei written = 0;
         glGetShaderInfoLog(shader, static_cast<GLsizei>(log.size()), &written, log.data());
         log.resize(written);
-        throw std::runtime_error("Shader compilation failed: " + path.u8string() + "\n" + log);
+        throw std::runtime_error("Shader compilation failed: " + sourceLabel + "\n" + log);
     }
 }
 }
 
 ShaderProgram::ShaderProgram(const std::filesystem::path& vertexPath,
-                             const std::filesystem::path& fragmentPath) {
+                             const std::filesystem::path& fragmentPath,
+                             const std::filesystem::path& fragmentCommonPath) {
     const Shader vertex{glCreateShader(GL_VERTEX_SHADER)};
     const Shader fragment{glCreateShader(GL_FRAGMENT_SHADER)};
     compile(vertex.handle, vertexPath);
-    compile(fragment.handle, fragmentPath);
+    compile(fragment.handle, fragmentPath, fragmentCommonPath);
 
     handle_ = glCreateProgram();
     glAttachShader(handle_, vertex.handle);

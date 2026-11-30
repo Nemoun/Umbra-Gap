@@ -8,7 +8,9 @@
 #include "../scene/World.hpp"
 
 namespace umbra {
-enum class RunMode { Interactive, SmokeTest, Milestone2Test, Milestone3Test, Milestone4Test };
+enum class RunMode {
+    Interactive, SmokeTest, Milestone2Test, Milestone3Test, Milestone4Test, Milestone5Test
+};
 
 class Application {
 public:
@@ -22,6 +24,8 @@ private:
     void verifyMilestone2();
     void verifyMilestone3();
     void verifyMilestone4();
+    void verifyMilestone5();
+    void updateExposureTitle(double now);
 
     RunMode mode_;
     Window window_;
@@ -35,5 +39,8 @@ private:
     bool toggleLightPending_ = false;
     bool fixedCamera_ = false;
     bool showShadowDepth_ = false;
+    bool showExposure_ = false;
+    double nextExposureTitleUpdate_ = 0.0;
+    std::optional<LightProbeResult> latestExposure_;
 };
 }

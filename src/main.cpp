@@ -14,8 +14,10 @@ int main(int argc, char** argv) {
         mode = umbra::RunMode::Milestone3Test;
     } else if (argc == 2 && std::string_view(argv[1]) == "--m4-test") {
         mode = umbra::RunMode::Milestone4Test;
+    } else if (argc == 2 && std::string_view(argv[1]) == "--m5-test") {
+        mode = umbra::RunMode::Milestone5Test;
     } else if (argc != 1) {
-        std::fprintf(stderr, "Usage: umbra_gap [--smoke-test | --m2-test | --m3-test | --m4-test]\n");
+        std::fprintf(stderr, "Usage: umbra_gap [--smoke-test | --m2-test | --m3-test | --m4-test | --m5-test]\n");
         return 2;
     }
     try {

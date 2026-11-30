@@ -67,6 +67,10 @@ void Application::run() {
         verifyMilestone4();
         return;
     }
+    if (mode_ == RunMode::Milestone5Test) {
+        verifyMilestone5();
+        return;
+    }
 
     Input input(window);
     double lastTime = glfwGetTime();
@@ -89,6 +93,7 @@ void Application::run() {
         advance(now - lastTime, actions);
         lastTime = now;
         drawFrame(width, height);
+        updateExposureTitle(now);
         glfwSwapBuffers(window);
     }
 }
@@ -99,6 +104,13 @@ void Application::advance(double elapsed, const InputActions& actions) {
     toggleLightPending_ = toggleLightPending_ != actions.toggleLight;
     fixedCamera_ = fixedCamera_ != actions.toggleFixedCamera;
     showShadowDepth_ = showShadowDepth_ != actions.toggleShadowDepth;
+    if (actions.toggleExposure) {
+        showExposure_ = !showExposure_;
+        nextExposureTitleUpdate_ = 0.0;
+        if (!showExposure_) {
+            glfwSetWindowTitle(window_.handle(), "Umbra Gap");
+        }
+    }
     camera_.orbit(actions.lookX, actions.lookY);
 
     accumulator_ += std::min(elapsed, maxFrameTime);
@@ -106,6 +118,8 @@ void Application::advance(double elapsed, const InputActions& actions) {
     while (accumulator_ + 1e-9 >= fixedStep) {
         if (resetScenePending_) {
             world_.reset();
+            latestExposure_.reset();
+            nextExposureTitleUpdate_ = 0.0;
             player_ = {};
             camera_ = {};
             accumulator_ = 0.0;
@@ -146,12 +160,36 @@ void Application::drawFrame(int width, int height, bool useLighting) {
                            {0.34f, halfHeight, 0.29f}, player_.yaw()};
     const SceneSnapshot scene = world_.snapshot();
     if (useLighting) {
+        const auto ready = renderer_.pollLightProbes(scene);
+        if (ready && (!latestExposure_ || ready->frame > latestExposure_->frame)) {
+            latestExposure_ = ready;
+        }
         renderer_.drawLitScene(width, height, view, scene, player, showShadowDepth_);
         return;
     }
     renderer_.beginFrame(width, height, view);
     renderer_.drawScene(scene);
     renderer_.drawBox(player.center, player.halfSize, player.yaw);
+}
+
+void Application::updateExposureTitle(double now) {
+    if (!showExposure_ || now < nextExposureTitleUpdate_) {
+        return;
+    }
+
+    char title[192] = "Umbra Gap | Exposure pending";
+    if (latestExposure_) {
+        const auto& result = *latestExposure_;
+        const auto& exposure = result.exposures.front();
+        std::snprintf(title, sizeof(title),
+                      "Umbra Gap | Head %.2f  Torso %.2f  Feet %.2f  Total %.2f | Frame %llu  Scene %llu  Delay %llu",
+                      exposure.points[0], exposure.points[1], exposure.points[2], exposure.total(),
+                      static_cast<unsigned long long>(result.frame),
+                      static_cast<unsigned long long>(result.generation),
+                      static_cast<unsigned long long>(result.latencyFrames));
+    }
+    glfwSetWindowTitle(window_.handle(), title);
+    nextExposureTitleUpdate_ = now + 0.2;
 }
 
 void Application::drawTestCube(int width, int height) const {
@@ -313,5 +351,76 @@ void Application::verifyMilestone4() {
     if (enabledDepth < 32 || disabledDepth != 0) {
         throw std::runtime_error("Spotlight test failed: depth view did not show and clear the shadow map");
     }
+}
+
+void Application::verifyMilestone5() {
+    constexpr std::array<Transform, 3> players{{
+        {{-2.4f, 0.70f, -5.0f}, {0.34f, 0.70f, 0.29f}},
+        {{ 0.0f, 0.70f, -5.0f}, {0.34f, 0.70f, 0.29f}},
+        {{ 2.4f, 0.70f, -5.0f}, {0.34f, 0.70f, 0.29f}}
+    }};
+    world_.setTransform(ObjectId::LampHead, {{0.0f, 3.5f, 0.0f}, {0.32f, 0.18f, 0.38f}});
+    world_.setTransform(ObjectId::Crate, {{0.0f, 1.075f, -2.5f}, {0.45f, 1.075f, 0.16f}});
+    world_.setTransform(ObjectId::LampStand, {{1.2f, 1.5f, -2.5f}, {0.45f, 1.5f, 0.16f}});
+    const auto capture = [&](const SceneSnapshot& scene) {
+        if (!renderer_.captureLightProbes(scene, players.data(), static_cast<int>(players.size()))) {
+            throw std::runtime_error("Light probe test failed: no free readback slot");
+        }
+    };
+
+    auto scene = world_.snapshot();
+    scene.light.direction = {0.0f, -0.45f, -0.89f};
+    capture(scene);
+    if (renderer_.pollLightProbes(scene)) {
+        throw std::runtime_error("Light probe test failed: returned a result for the submitting frame");
+    }
+
+    // Make the fence ready deterministically in the test. Gameplay polls without waiting.
+    glFinish();
+    const auto result = renderer_.pollLightProbes(world_.snapshot());
+    if (!result || result->frame != scene.frame || result->generation != scene.generation ||
+        result->latencyFrames != 1 || result->count != static_cast<int>(players.size())) {
+        throw std::runtime_error("Light probe test failed: missing or mismatched readback");
+    }
+
+    const auto& lit = result->exposures[0];
+    const auto& partial = result->exposures[1];
+    const auto& dark = result->exposures[2];
+    for (const auto& exposure : result->exposures) {
+        std::printf("Frame %llu, scene %llu: head %.3f, torso %.3f, feet %.3f, total %.3f\n",
+                    static_cast<unsigned long long>(result->frame),
+                    static_cast<unsigned long long>(result->generation),
+                    exposure.points[0], exposure.points[1], exposure.points[2], exposure.total());
+    }
+    const auto litPoint = [](float value) { return value > 0.03f && value <= 1.0f; };
+    const auto darkPoint = [](float value) { return value >= 0.0f && value < 0.005f; };
+    if (!std::all_of(lit.points.begin(), lit.points.end(), litPoint) ||
+        !litPoint(partial.points[0]) || !darkPoint(partial.points[1]) || !darkPoint(partial.points[2]) ||
+        !std::all_of(dark.points.begin(), dark.points.end(), darkPoint) ||
+        !(lit.total() > partial.total() && partial.total() > dark.total())) {
+        throw std::runtime_error("Light probe test failed: expected lit, partially covered and dark players");
+    }
+
+    capture(world_.snapshot());
+    capture(world_.snapshot());
+    glFinish();
+    InputActions reset;
+    reset.resetScene = true;
+    advance(fixedStep, reset);
+    const auto restarted = world_.snapshot();
+    if (restarted.generation == scene.generation || renderer_.pollLightProbes(restarted)) {
+        throw std::runtime_error("Light probe test failed: old readback survived scene reset");
+    }
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    drawFrame(width, height);
+    glFinish();
+    drawFrame(width, height);
+    if (!latestExposure_ || latestExposure_->generation != restarted.generation ||
+        latestExposure_->frame != restarted.frame + 1 || latestExposure_->count != 1) {
+        throw std::runtime_error("Light probe test failed: gameplay did not receive a new-scene result");
+    }
+    std::printf("Scene reset discarded both pending results; new result arrived after %llu frame\n",
+                static_cast<unsigned long long>(latestExposure_->latencyFrames));
 }
 }
