@@ -15,7 +15,7 @@ namespace umbra {
 enum class RunMode {
     Interactive, SmokeTest, Milestone2Test, Milestone3Test, Milestone4Test, Milestone5Test,
     Milestone6Test, Milestone7Test, Milestone8Test, Milestone9Test, Milestone10Test, Milestone11Test,
-    Milestone12Test
+    Milestone12Test, Milestone13Test
 };
 
 class Application {
@@ -39,9 +39,13 @@ private:
     void verifyMilestone10();
     void verifyMilestone11();
     void verifyMilestone12();
+    void verifyMilestone13();
     Transform playerTransform() const;
     void updateGuards(const StepSounds& sounds);
     bool canCollectExhibit() const;
+    bool usesSession() const;
+    SceneOverlay sceneOverlay(const SceneSnapshot& scene, const Transform& player) const;
+    void drawDebugPanel(int width, int height);
     void drawSessionPanel(int width, int height);
     void resetPlayer();
     void updateExposureTitle(double now);
@@ -52,6 +56,7 @@ private:
     Window window_;
     Renderer renderer_;
     SessionPanel panel_{assetRoot_};
+    SessionPanel debugPanel_{assetRoot_};
     GameSession session_;
     ThirdPersonCamera camera_;
     PlayerController player_;
@@ -71,6 +76,8 @@ private:
     bool fixedCamera_ = false;
     bool showShadowDepth_ = false;
     bool showExposure_ = false;
+    bool showDebug_ = false;
+    std::optional<std::size_t> guardView_;
     double nextExposureTitleUpdate_ = 0.0;
     PlayerExposure playerExposure_;
 };

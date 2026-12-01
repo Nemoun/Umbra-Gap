@@ -19,6 +19,13 @@ constexpr double maxFrameTime = 0.25;
 constexpr CameraView fixedSceneView{{0.0f, 10.0f, -2.0f}, {1.0f, 0.0f, 0.0f},
                                     {0.0f, 0.0f, -1.0f}, {0.0f, -1.0f, 0.0f}};
 
+const char* areaName(const std::string& level, float z) {
+    if (level == "museum") {
+        return z > 6.8f ? "Courtyard" : z > 1.5f ? "Vestibule" : "Exhibition";
+    }
+    return level == "courtyard" ? "Courtyard" : "Exhibition";
+}
+
 int readGreen(int x, int y) {
     std::array<unsigned char, 4> pixel{};
     glReadPixels(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.data());
@@ -43,8 +50,9 @@ std::filesystem::path assetDirectory() {
 }
 
 Application::Application(RunMode mode)
-    : mode_(mode), assetRoot_(assetDirectory()), window_(mode != RunMode::Interactive),
-      renderer_(assetRoot_), session_(mode == RunMode::Interactive || mode == RunMode::Milestone12Test),
+    : mode_(mode), assetRoot_(assetDirectory()),
+      levelName_(mode == RunMode::Interactive || mode == RunMode::Milestone13Test ? "museum" : "exhibition"),
+      window_(mode != RunMode::Interactive), renderer_(assetRoot_), session_(usesSession()),
       world_(loadLevel(assetRoot_ / "levels/museum.json", levelName_)) {
     resetPlayer();
     updateExposureTitle(0.0);
@@ -56,6 +64,7 @@ void Application::resetPlayer() {
     camera_ = {};
     camera_.face(3.14159265358979323846f - spawn.yaw);
     guards_.clear();
+    guardView_.reset();
     for (const auto& route : world_.definition().guards) {
         guards_.emplace_back(route);
     }
@@ -116,6 +125,10 @@ void Application::run() {
         verifyMilestone12();
         return;
     }
+    if (mode_ == RunMode::Milestone13Test) {
+        verifyMilestone13();
+        return;
+    }
 
     Input input(window);
     double lastTime = glfwGetTime();
@@ -140,6 +153,7 @@ void Application::run() {
         lastTime = now;
         drawFrame(width, height);
         drawSessionPanel(width, height);
+        drawDebugPanel(width, height);
         updateExposureTitle(now);
         glfwSwapBuffers(window);
     }
@@ -173,9 +187,16 @@ void Application::advance(double elapsed, const InputActions& actions) {
         !(actions.confirm && (state == SessionState::Failed || state == SessionState::Escaped))) {
         return;
     }
+    if (actions.toggleDebug) {
+        showDebug_ = !showDebug_;
+    }
+    if (actions.guardView && !guards_.empty()) {
+        const std::size_t next = guardView_ ? *guardView_ + 1 : 0;
+        guardView_ = next < guards_.size() ? std::optional<std::size_t>{next} : std::nullopt;
+    }
     moveCratePending_ = moveCratePending_ != actions.moveCrate;
-    interactPending_ = interactPending_ != actions.interact;
-    decoyPending_ = decoyPending_ || actions.throwDecoy;
+    interactPending_ = !guardView_ && (interactPending_ != actions.interact);
+    decoyPending_ = !guardView_ && (decoyPending_ || actions.throwDecoy);
     resetScenePending_ = resetScenePending_ || actions.resetScene || !session_.playing();
     switchLevelPending_ = switchLevelPending_ != actions.switchLevel;
     toggleLightPending_ = toggleLightPending_ != actions.toggleLight;
@@ -198,8 +219,15 @@ void Application::advance(double elapsed, const InputActions& actions) {
     // Allow for roundoff when frame intervals add up to an exact simulation step.
     while (accumulator_ + 1e-9 >= fixedStep) {
         if (resetScenePending_ || switchLevelPending_) {
-            const std::string next = switchLevelPending_ && levelName_ == "exhibition" ? "courtyard" :
-                                     switchLevelPending_ ? "exhibition" : levelName_;
+            std::string next = levelName_;
+            if (switchLevelPending_) {
+                if (mode_ == RunMode::Interactive || mode_ == RunMode::Milestone13Test) {
+                    next = levelName_ == "museum" ? "courtyard" :
+                           levelName_ == "courtyard" ? "exhibition" : "museum";
+                } else {
+                    next = levelName_ == "exhibition" ? "courtyard" : "exhibition";
+                }
+            }
             resetScenePending_ = false;
             switchLevelPending_ = false;
             try {
@@ -258,7 +286,7 @@ void Application::advance(double elapsed, const InputActions& actions) {
             toggleLightPending_ = false;
         }
         const Vec3 heading = fixedCamera_ ? Vec3{0.0f, 0.0f, -1.0f} : camera_.horizontalForward();
-        const Vec3 direction{
+        const Vec3 direction = guardView_ ? Vec3{} : Vec3{
             heading.x * actions.forward - heading.z * actions.strafe,
             0.0f,
             heading.z * actions.forward + heading.x * actions.strafe
@@ -307,13 +335,18 @@ void Application::updateGuards(const StepSounds& sounds) {
             detectedBy = guard.id();
         }
     }
-    if (mode_ == RunMode::Interactive || mode_ == RunMode::Milestone12Test) {
+    if (usesSession()) {
         session_.step(fixedStep, player.center, world_.definition().exit, newAlerts, detectedBy);
     }
 }
 
+bool Application::usesSession() const {
+    return mode_ == RunMode::Interactive || mode_ == RunMode::Milestone12Test ||
+           mode_ == RunMode::Milestone13Test;
+}
+
 bool Application::canCollectExhibit() const {
-    if (session_.carrying() || (mode_ != RunMode::Interactive && mode_ != RunMode::Milestone12Test)) {
+    if (session_.carrying() || !usesSession()) {
         return false;
     }
     const ObjectId exhibit = world_.definition().objective;
@@ -326,19 +359,89 @@ bool Application::canCollectExhibit() const {
     return !hit || hit->object == exhibit;
 }
 
+SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transform& player) const {
+    SceneOverlay overlay;
+    const auto line = [&](Vec3 a, Vec3 b, float thickness) {
+        const float dx = b.x - a.x;
+        const float dz = b.z - a.z;
+        overlay.markers.push_back({{(a.x + b.x) * 0.5f, a.y, (a.z + b.z) * 0.5f},
+                                   {thickness, thickness, std::hypot(dx, dz) * 0.5f},
+                                   std::atan2(dx, dz)});
+    };
+    if (guardView_) {
+        overlay.viewingGuard = guards_[*guardView_].id();
+    }
+    if (usesSession() && session_.playing() && !guardView_) {
+        const auto held = grab_.held();
+        const auto target = held ? held : grab_.target(world_, collision_, player_.position());
+        if (target) {
+            const Transform body = world_.transform(*target);
+            const Vec3 p{body.center.x, 0.035f, body.center.z + body.halfSize.z + 0.12f};
+            if (held) {
+                const Vec3 a{p.x - 0.90f, p.y, p.z};
+                const Vec3 b{p.x + 0.90f, p.y, p.z};
+                line(a, b, 0.025f);
+                for (const float z : {-0.19f, 0.19f}) {
+                    line(a, {a.x + 0.22f, p.y, p.z + z}, 0.025f);
+                    line(b, {b.x - 0.22f, p.y, p.z + z}, 0.025f);
+                }
+            } else if (!canCollectExhibit()) {
+                overlay.markers.push_back({p, {0.22f, 0.035f, 0.08f}});
+            }
+        }
+    }
+    if (showDebug_) {
+        const auto lamp = scene.light.position;
+        overlay.markers.push_back({{lamp.x, lamp.y + 0.35f, lamp.z}, {0.12f, 0.12f, 0.12f}, 0.785f});
+        for (Vec3 point : playerProbePoints(player, scene.light.position)) {
+            overlay.markers.push_back({point, {0.07f, 0.07f, 0.07f}});
+        }
+        const float range = GuardAI::visionRange(playerExposure_.selected().total());
+        for (const auto& guard : guards_) {
+            if (guard.id() == overlay.viewingGuard) {
+                continue;
+            }
+            const Vec3 eye = guard.eye();
+            const auto edge = [&](float offset) {
+                return Vec3{eye.x + range * std::sin(guard.yaw() + offset), eye.y,
+                            eye.z + range * std::cos(guard.yaw() + offset)};
+            };
+            constexpr int slices = 10;
+            constexpr float half = GuardAI::visionHalfAngle;
+            line(eye, edge(-half), 0.015f);
+            line(eye, edge(half), 0.015f);
+            for (int i = 0; i < slices; ++i) {
+                line(edge(-half + 2.0f * half * i / slices),
+                     edge(-half + 2.0f * half * (i + 1) / slices), 0.015f);
+            }
+        }
+    }
+    return overlay;
+}
+
 void Application::drawFrame(int width, int height, bool useLighting) {
     const Transform player = playerTransform();
-    const CameraView view = fixedCamera_ ? fixedSceneView :
+    CameraView view = fixedCamera_ ? fixedSceneView :
         camera_.view({player.center.x, player.center.y + 0.10f, player.center.z}, collision_);
+    if (fixedCamera_ && levelName_ == "museum" && player.center.z > 1.5f) {
+        view.eye.z = std::max(-2.0f, player.center.z - 2.5f);
+    }
+    if (guardView_) {
+        const auto& guard = guards_[*guardView_];
+        const float sinYaw = std::sin(guard.yaw());
+        const float cosYaw = std::cos(guard.yaw());
+        view = {guard.eye(), {-cosYaw, 0.0f, sinYaw}, {0.0f, 1.0f, 0.0f},
+                {sinYaw, 0.0f, cosYaw}};
+    }
     const SceneSnapshot scene = world_.snapshot();
     if (useLighting) {
         playerExposure_.update(scene, player, renderer_.pollLightProbes(scene));
-        const bool showObjectives = mode_ == RunMode::Interactive || mode_ == RunMode::Milestone12Test;
+        const bool showObjectives = usesSession();
         const auto exhibit = showObjectives && !session_.carrying()
             ? std::optional<Transform>{world_.transform(world_.definition().objective)} : std::nullopt;
         const auto exit = showObjectives ? std::optional<Transform>{world_.definition().exit} : std::nullopt;
         renderer_.drawLitScene(width, height, view, scene, player, showShadowDepth_, guards_,
-                               noises_.decoyPosition(), exhibit, exit);
+                               noises_.decoyPosition(), exhibit, exit, sceneOverlay(scene, player));
         return;
     }
     renderer_.beginFrame(width, height, view);
@@ -352,33 +455,88 @@ void Application::drawSessionPanel(int width, int height) {
     switch (session_.state()) {
     case SessionState::Title:
         panel_.draw(width, height, "UMBRA GAP", "Take the exhibit. Reach the exit.",
-                    "Enter  Start     Esc or X  Quit", true);
+                    "Enter  Start     Esc or X  Quit", PanelPosition::Center);
         break;
     case SessionState::Paused:
-        panel_.draw(width, height, "Paused", result, "Esc  Resume     R  Restart     X  Quit", true);
+        panel_.draw(width, height, "Paused", result, "Esc  Resume     R  Restart     X  Quit", PanelPosition::Center);
         break;
     case SessionState::Failed:
         panel_.draw(width, height, "Detected", "Spotted by guard " + std::to_string(*session_.detectedBy()),
-                    "Enter or R  Retry     X  Quit", true);
+                    "Enter or R  Retry     X  Quit", PanelPosition::Center);
         break;
     case SessionState::Escaped:
-        panel_.draw(width, height, "Escaped with the exhibit", result, "Enter or R  Play again     X  Quit", true);
+        panel_.draw(width, height, "Escaped with the exhibit", result, "Enter or R  Play again     X  Quit",
+                    PanelPosition::Center);
         break;
     case SessionState::Playing: {
+        const Vec3 feet = player_.position();
+        const bool outsideHall = levelName_ == "museum" && feet.z > 1.5f;
         const char* goal = session_.missingExhibit() ? "You still need the exhibit" :
-            session_.carrying() ? "Reach the exit" : "Take the exhibit";
-        const char* detail = canCollectExhibit() && !grab_.held() ? "E  Take exhibit" :
-            session_.carrying() ? "Look for the exit marker on the floor." : "Look for the exhibit in the display.";
-        panel_.draw(width, height, goal, detail, "Esc  Pause", false);
+            session_.carrying() ? "Reach the exit" : outsideHall ? "Reach the exhibition" : "Take the exhibit";
+        const auto held = grab_.held();
+        const auto target = grab_.target(world_, collision_, feet);
+        std::string detail;
+        if (guardView_) {
+            detail = "Guard " + std::to_string(guards_[*guardView_].id()) + " view  |  Tab  Next view";
+        } else if (held) {
+            detail = "Move along the arrows  |  E  Release";
+        } else if (canCollectExhibit()) {
+            detail = "E  Take exhibit";
+        } else if (target) {
+            detail = *target == ObjectId::Crate ? "E  Grab crate" : "E  Grab lamp stand";
+        } else if (outsideHall) {
+            detail = feet.z > 6.8f ? "Enter the doorway between the pillars." :
+                     feet.z > 4.35f ? "Turn right to pass the partition." : "Go through the next doorway.";
+        } else if (session_.carrying()) {
+            detail = "Look for the exit markers on the floor.";
+        } else if (session_.missingExhibit()) {
+            detail = "The exhibit is in the glass case.";
+        } else {
+            detail = "Use the crate or lamp to shade the marked lane.";
+        }
+        float alert = 0.0f;
+        for (const auto& guard : guards_) {
+            alert = std::max(alert, guard.alert());
+        }
+        const float exposure = playerExposure_.selected().total();
+        char meters[96];
+        std::snprintf(meters, sizeof(meters), "Light %.0f%%                    Alert %.0f%%",
+                      exposure * 100.0f, alert * 100.0f);
+        panel_.draw(width, height, goal, detail, meters, PanelPosition::TopLeft, exposure, alert);
         break;
     }
     }
 }
 
+void Application::drawDebugPanel(int width, int height) {
+    if (!showDebug_ || !session_.playing()) {
+        return;
+    }
+    const auto light = world_.light();
+    const auto& exposure = playerExposure_.selected();
+    char detail[96];
+    char samples[96];
+    std::snprintf(detail, sizeof(detail), "Lamp %s  (%.1f, %.1f, %.1f)  |  Guard range %.1f m",
+                  light.enabled ? "on" : "off", light.position.x, light.position.y, light.position.z,
+                  GuardAI::visionRange(exposure.total()));
+    std::snprintf(samples, sizeof(samples), "%s  Head %.2f   Torso %.2f   Feet %.2f",
+                  playerExposure_.usesGpu() ? "GPU" : "CPU", exposure.points[0], exposure.points[1], exposure.points[2]);
+    std::string heading = "F1  Hide debug";
+    if (!guards_.empty()) {
+        const auto focused = guardView_ ? &guards_[*guardView_] :
+            &*std::max_element(guards_.begin(), guards_.end(), [](const auto& a, const auto& b) {
+                return a.alert() < b.alert();
+            });
+        heading = "Guard " + std::to_string(focused->id()) + "  |  Alert " +
+                  std::to_string(std::lround(focused->alert() * 100.0f)) + "%";
+    }
+    debugPanel_.draw(width, height, heading, detail, samples, PanelPosition::BottomRight);
+}
+
 void Application::updateExposureTitle(double now) {
     const auto held = grab_.held();
     std::string baseTitle = "Umbra Gap | ";
-    baseTitle += levelName_ == "exhibition" ? "Exhibition" : "Courtyard";
+    baseTitle += areaName(levelName_, player_.position().z);
     if (held) {
         baseTitle += *held == ObjectId::Crate ? " | Crate held (E to release)" : " | Lamp held (E to release)";
     }
@@ -1334,6 +1492,159 @@ void Application::verifyMilestone12() {
     }
     std::printf("Title rendered; early exit blocked; pause froze state; exhibition escaped in %.2f s; "
                 "detection and three restarts verified\n", finishTime);
+}
+
+void Application::verifyMilestone13() {
+    const auto act = [&](const InputActions& actions) { advance(fixedStep, actions); };
+    const auto walk = [&](float x, float forward, int ticks, bool crouch = false) {
+        InputActions move;
+        move.strafe = x;
+        move.forward = forward;
+        move.crouch = crouch;
+        for (int i = 0; i < ticks; ++i) {
+            act(move);
+        }
+    };
+    InputActions start;
+    start.confirm = true;
+    InputActions reset;
+    reset.resetScene = true;
+    InputActions interact;
+    interact.interact = true;
+    InputActions top;
+    top.toggleFixedCamera = true;
+    InputActions diagnostic;
+    diagnostic.toggleDebug = true;
+    InputActions tab;
+    tab.guardView = true;
+    const auto enterHall = [&] {
+        const auto before = world_.snapshot();
+        walk(0, 1, 136);
+        if (player_.position().z > 5.3f || player_.position().z < 5.1f) {
+            throw std::runtime_error("M13 test failed: could not enter vestibule");
+        }
+        walk(1, 0, 67);
+        walk(0, 1, 104);
+        const auto after = world_.snapshot();
+        if (std::abs(player_.position().z) > 0.02f || std::abs(player_.position().x - 3.35f) > 0.02f ||
+            levelName_ != "museum" || before.generation != after.generation || session_.elapsed() < 5.0) {
+            throw std::runtime_error("M13 test failed: hall traversal changed session or hit a wall");
+        }
+    };
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    const auto lane = [&] {
+        drawFrame(width, height);
+        const float scale = height * 1.73f / 20.0f;
+        const int x = width / 2 + static_cast<int>(-1.915f * scale);
+        return std::array<int, 3>{readGreen(x, height / 2 + static_cast<int>(-0.22f * scale)),
+                                  readGreen(x, height / 2 + static_cast<int>(-0.45f * scale)),
+                                  readGreen(x, height / 2 + static_cast<int>(-0.68f * scale))};
+    };
+    const auto guardSeesLane = [&] {
+        const Transform crouched{{-1.915f, 0.40f, -1.55f}, {0.26f, 0.40f, 0.22f}};
+        const auto light = world_.light();
+        const float exposure = sampleCpuExposure(light, collision_,
+            playerProbePoints(crouched, light.position)).total();
+        GuardAI guard(world_.definition().guards.front());
+        guard.step(static_cast<float>(fixedStep), crouched, exposure, collision_, true);
+        return guard.seesPlayer();
+    };
+    act(start);
+    enterHall();
+    act(top);
+    const auto bright = lane();
+    if (!guardSeesLane()) {
+        throw std::runtime_error("M13 test failed: marked lane did not expose the player while lit");
+    }
+    walk(-1, 0, 111);
+    walk(0, 1, 38, true);
+    walk(0, 1, 38, true);
+    if (grab_.target(world_, collision_, player_.position()) != ObjectId::Crate) {
+        throw std::runtime_error("M13 test failed: crate prompt target missing");
+    }
+    act(interact);
+    if (grab_.held() != ObjectId::Crate || sceneOverlay(world_.snapshot(), playerTransform()).markers.size() != 5) {
+        throw std::runtime_error("M13 test failed: held crate arrows missing");
+    }
+    walk(1, 0, 45);
+    act(interact);
+    walk(0, -1, 38);
+    const auto crateShade = lane();
+    if (guardSeesLane()) {
+        throw std::runtime_error("M13 test failed: crate shadow did not protect the crouched player");
+    }
+    act(top);
+    walk(1, 0, 116);
+    walk(0, 1, 140, true);
+    act(interact);
+    if (!session_.carrying()) {
+        throw std::runtime_error("M13 test failed: could not collect the exhibit after crossing areas");
+    }
+    walk(0, -1, 140, true);
+    walk(-1, 0, 126);
+    walk(0, 1, 62, true);
+    if (session_.state() != SessionState::Escaped || showDebug_) {
+        throw std::runtime_error("M13 test failed: continuous run did not escape with debugging hidden");
+    }
+
+    act(reset);
+    enterHall();
+    act(top);
+    walk(-1, 0, 67);
+    walk(0, 1, 174, true);
+    act(interact);
+    if (grab_.held() != ObjectId::LampStand) {
+        throw std::runtime_error("M13 test failed: lamp stand could not be reached from the courtyard");
+    }
+    walk(-1, 0, 125);
+    act(interact);
+    walk(0, -1, 174, true);
+    const auto lampShade = lane();
+    for (std::size_t i = 0; i < bright.size(); ++i) {
+        if (bright[i] < crateShade[i] + 8 || bright[i] < lampShade[i] + 8 ||
+            std::abs(crateShade[i] - lampShade[i]) > 2) {
+            throw std::runtime_error("M13 test failed: both routes must shade the marked lane");
+        }
+    }
+    if (guardSeesLane()) {
+        throw std::runtime_error("M13 test failed: redirected shadow did not protect the crouched player");
+    }
+
+    act(diagnostic);
+    const auto overlays = sceneOverlay(world_.snapshot(), playerTransform());
+    const float probeOffset = overlays.markers.at(1).center.y - overlays.markers.at(3).center.y;
+    if (!showDebug_ || overlays.markers.size() < 25 || probeOffset < 0.1f) {
+        throw std::runtime_error("M13 test failed: debug light, probes, or guard cone missing");
+    }
+    drawFrame(width, height);
+    drawSessionPanel(width, height);
+    const int debugX = width - 12 - 460 + 2;
+    const int beforeDebug = readGreen(debugX, 28);
+    drawDebugPanel(width, height);
+    if (readGreen(debugX, 28) < beforeDebug + 30) {
+        throw std::runtime_error("M13 test failed: F1 panel not visible at the bottom right");
+    }
+    const Vec3 position = player_.position();
+    act(tab);
+    drawFrame(width, height);
+    walk(1, 0, 30);
+    if (guardView_ != 0 || player_.position().x != position.x ||
+        sceneOverlay(world_.snapshot(), playerTransform()).viewingGuard != guards_[0].id()) {
+        throw std::runtime_error("M13 test failed: guard view did not preserve player position");
+    }
+    act(tab);
+    if (guardView_ != 1) {
+        throw std::runtime_error("M13 test failed: Tab skipped the courtyard guard");
+    }
+    act(tab);
+    act(diagnostic);
+    if (guardView_ || showDebug_) {
+        throw std::runtime_error("M13 test failed: debug controls could not return to normal play");
+    }
+    std::printf("Single-session museum route escaped; lane green bright/crate/lamp %d/%d/%d; "
+                "interaction markers, debug geometry and both guard views verified\n",
+                bright[1], crateShade[1], lampShade[1]);
 }
 
 }

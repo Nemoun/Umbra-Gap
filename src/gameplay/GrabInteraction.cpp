@@ -12,9 +12,13 @@ void GrabInteraction::toggle(const World& world, const CollisionWorld& collision
         held_.reset();
         return;
     }
+    held_ = target(world, collision, feet);
+}
 
+std::optional<ObjectId> GrabInteraction::target(const World& world, const CollisionWorld& collision, Vec3 feet) const {
     const Vec3 hand{feet.x, feet.y + 0.60f, feet.z};
     float nearest = 1.50f;
+    std::optional<ObjectId> result;
     for (const ObjectId id : {ObjectId::Crate, ObjectId::LampStand}) {
         Vec3 target = world.transform(id).center;
         target.y = hand.y;
@@ -24,10 +28,11 @@ void GrabInteraction::toggle(const World& world, const CollisionWorld& collision
         }
         const auto hit = collision.castSegment(hand, target, CollisionMask::Solid);
         if (hit && hit->object == id) {
-            held_ = id;
+            result = id;
             nearest = distance;
         }
     }
+    return result;
 }
 
 void GrabInteraction::move(World& world, const CollisionWorld& collision, PlayerController& player,

@@ -48,6 +48,8 @@ InputActions Input::sample() {
     actions.toggleFixedCamera = pressed(GLFW_KEY_C, toggleFixedCameraHeld_);
     actions.toggleShadowDepth = pressed(GLFW_KEY_F2, toggleShadowDepthHeld_);
     actions.toggleExposure = pressed(GLFW_KEY_F3, toggleExposureHeld_);
+    actions.toggleDebug = pressed(GLFW_KEY_F1, toggleDebugHeld_);
+    actions.guardView = pressed(GLFW_KEY_TAB, guardViewHeld_);
 
     double x, y;
     glfwGetCursorPos(window_, &x, &y);

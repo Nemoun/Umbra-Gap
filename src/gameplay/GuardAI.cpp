@@ -132,11 +132,11 @@ void GuardAI::step(float seconds, const Transform& player, float exposure,
         moveForActivity(seconds, collision);
     }
     const float light = std::clamp(exposure, 0.0f, 1.0f);
-    const float range = 2.0f + 10.0f * light;
-    const Vec3 eye{position_.x, position_.y + 1.55f, position_.z};
+    const float range = visionRange(light);
+    const Vec3 eye = this->eye();
     const float forwardX = std::sin(yaw_);
     const float forwardZ = std::cos(yaw_);
-    constexpr float coneCos = 0.6427876f; // 50 degrees half-angle.
+    const float coneCos = std::cos(visionHalfAngle);
     seesPlayer_ = false;
     for (const float height : {0.70f, 0.0f, -0.76f}) {
         const Vec3 point{player.center.x, player.center.y + height * player.halfSize.y, player.center.z};
@@ -154,5 +154,9 @@ void GuardAI::step(float seconds, const Transform& player, float exposure,
     if (!holdPatrol && !seesPlayer_ && !detected_) {
         hear(sounds);
     }
+}
+
+float GuardAI::visionRange(float exposure) {
+    return 2.0f + 10.0f * std::clamp(exposure, 0.0f, 1.0f);
 }
 }

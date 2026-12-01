@@ -9,6 +9,9 @@ enum class GuardActivity { Patrol, Investigate, Search, Return };
 
 class GuardAI {
 public:
+    static constexpr float visionHalfAngle = 0.872664626f;
+    static float visionRange(float exposure);
+    Vec3 eye() const { return {position_.x, position_.y + 1.55f, position_.z}; }
     explicit GuardAI(const GuardRoute& route);
     void step(float seconds, const Transform& player, float exposure,
               const CollisionWorld& collision, bool holdPatrol, const StepSounds& sounds = {});

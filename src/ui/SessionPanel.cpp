@@ -63,6 +63,7 @@ SessionPanel::SessionPanel(const std::filesystem::path& assetRoot)
     SetTextColor(bitmap.dc, RGB(255, 255, 255));
 
     const int sampler = shader_.uniformLocation("uText");
+    meters_ = shader_.uniformLocation("uMeters");
     shader_.bind();
     glUniform1i(sampler, 0);
     glGenVertexArrays(1, &vertexArray_);
@@ -81,7 +82,9 @@ SessionPanel::~SessionPanel() {
 }
 
 void SessionPanel::draw(int width, int height, const std::string& heading,
-                        const std::string& detail, const std::string& controls, bool centered) {
+                        const std::string& detail, const std::string& controls, PanelPosition position,
+                        float exposure, float alert) {
+    const bool centered = position == PanelPosition::Center;
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture_);
     const std::string text = heading + '\n' + detail + '\n' + controls;
@@ -99,13 +102,17 @@ void SessionPanel::draw(int width, int height, const std::string& heading,
 
     const int w = std::min(centered ? panelWidth : 460, std::max(1, width - 24));
     const int h = std::clamp(w * panelHeight / panelWidth, 1, height);
-    const int x = centered ? (width - w) / 2 : std::min(12, width - w);
-    const int y = centered ? (height - h) / 2 : std::max(0, height - h - 12);
+    const int margin = std::min(12, width - w);
+    const int x = centered ? (width - w) / 2 :
+        position == PanelPosition::BottomRight ? width - w - margin : margin;
+    const int y = centered ? (height - h) / 2 :
+        position == PanelPosition::BottomRight ? std::min(12, height - h) : std::max(0, height - h - 12);
     glViewport(x, y, w, h);
     glDisable(GL_DEPTH_TEST);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     shader_.bind();
+    glUniform2f(meters_, exposure, alert);
     glBindVertexArray(vertexArray_);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glDisable(GL_BLEND);

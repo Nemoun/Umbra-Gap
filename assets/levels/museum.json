@@ -1,5 +1,51 @@
 {
   "levels": {
+    "museum": {
+      "entities": [
+        {"id":1,"position":[0,-0.15,0.6],"halfSize":[8,0.15,14.4],"brightness":0.47,"collision":"opaque"},
+        {"id":2,"position":[-2.2,0.55,-3],"halfSize":[0.55,0.55,0.55],"brightness":0.8,"collision":"opaque"},
+        {"id":3,"position":[0,1.75,-5.5],"halfSize":[0.12,1.75,0.12],"brightness":0.52,"collision":"opaque"},
+        {"id":4,"position":[0,3.5,-5.2],"halfSize":[0.32,0.18,0.38],"brightness":1,"collision":"opaque"},
+        {"id":5,"position":[-5.5,1.4,-6],"halfSize":[1.6,1.4,0.06],"brightness":0.56,"collision":"opaque"},
+        {"id":6,"position":[4.4,0.35,-4.8],"halfSize":[0.75,0.35,0.55],"brightness":0.35,"collision":"opaque","exhibit":true},
+        {"id":7,"position":[4.4,1.25,-4.8],"halfSize":[0.75,0.55,0.55],"brightness":0.85,"collision":"glass"},
+        {"id":8,"position":[-0.79,0.45,-3],"halfSize":[0.06,0.45,0.6],"brightness":0.66,"collision":"opaque"},
+        {"id":9,"position":[-2.13,0.012,-1.55],"halfSize":[0.035,0.012,0.36],"brightness":1,"collision":"none"},
+        {"id":10,"position":[-1.7,0.012,-1.55],"halfSize":[0.035,0.012,0.36],"brightness":1,"collision":"none"},
+        {"id":20,"position":[-7.8,1.4,-5.6],"halfSize":[0.15,1.4,7.2],"brightness":0.51,"collision":"opaque"},
+        {"id":21,"position":[7.8,1.4,-5.6],"halfSize":[0.15,1.4,7.2],"brightness":0.51,"collision":"opaque"},
+        {"id":22,"position":[0,1.4,-12.8],"halfSize":[7.8,1.4,0.15],"brightness":0.51,"collision":"opaque"},
+        {"id":23,"position":[-2.8,1.4,1.5],"halfSize":[5,1.4,0.15],"brightness":0.62,"collision":"opaque"},
+        {"id":24,"position":[6.15,1.4,1.5],"halfSize":[1.65,1.4,0.15],"brightness":0.62,"collision":"opaque"},
+        {"id":25,"position":[-1.5,1.4,4.15],"halfSize":[0.15,1.4,2.65],"brightness":0.68,"collision":"opaque"},
+        {"id":26,"position":[4.5,1.4,4.15],"halfSize":[0.15,1.4,2.65],"brightness":0.68,"collision":"opaque"},
+        {"id":27,"position":[-0.05,1.4,4.2],"halfSize":[1.45,1.4,0.12],"brightness":0.73,"collision":"opaque"},
+        {"id":28,"position":[3.35,2.55,1.5],"halfSize":[1.15,0.25,0.18],"brightness":0.84,"collision":"opaque"},
+        {"id":29,"position":[-4.5,1.4,6.8],"halfSize":[3.3,1.4,0.15],"brightness":0.62,"collision":"opaque"},
+        {"id":30,"position":[4.5,1.4,6.8],"halfSize":[3.3,1.4,0.15],"brightness":0.62,"collision":"opaque"},
+        {"id":31,"position":[0,2.55,6.8],"halfSize":[1.2,0.25,0.18],"brightness":0.84,"collision":"opaque"},
+        {"id":32,"position":[-7.8,1.1,10.7],"halfSize":[0.15,1.1,3.9],"brightness":0.58,"collision":"opaque"},
+        {"id":33,"position":[7.8,1.1,10.7],"halfSize":[0.15,1.1,3.9],"brightness":0.58,"collision":"opaque"},
+        {"id":34,"position":[0,1.1,14.6],"halfSize":[7.8,1.1,0.15],"brightness":0.58,"collision":"opaque"},
+        {"id":35,"position":[-3.8,1.25,11.8],"halfSize":[0.4,1.25,0.4],"brightness":0.7,"collision":"opaque"},
+        {"id":36,"position":[3.8,1.25,11.8],"halfSize":[0.4,1.25,0.4],"brightness":0.7,"collision":"opaque"},
+        {"id":37,"position":[-4.5,1.25,8.1],"halfSize":[0.4,1.25,0.4],"brightness":0.7,"collision":"opaque"},
+        {"id":38,"position":[4.5,1.25,8.1],"halfSize":[0.4,1.25,0.4],"brightness":0.7,"collision":"opaque"},
+        {"id":39,"position":[-0.86,0.013,6.9],"halfSize":[0.1,0.013,0.65],"brightness":1,"collision":"none"},
+        {"id":40,"position":[0.86,0.013,6.9],"halfSize":[0.1,0.013,0.65],"brightness":1,"collision":"none"},
+        {"id":41,"position":[3.35,0.013,1.5],"halfSize":[0.85,0.013,0.18],"brightness":1,"collision":"none"}
+      ],
+      "lights": [
+        {"source":4,"direction":[0,-0.8,0.6],"innerAngle":41.25296124941927,"outerAngle":54.43099053742821,"range":16,"intensity":2.5,"enabled":true}
+      ],
+      "playerSpawn": {"position":[0,0,12],"yaw":180},
+      "objective": {"exhibit":6},
+      "exit": {"position":[-1.915,0.6,-1.55],"halfSize":[0.215,0.6,0.36]},
+      "guards": [
+        {"id":100,"waypoints":[[-5.2,0,-1.55],[-4.4,0,-1.55]]},
+        {"id":101,"waypoints":[[-6,0,10],[-2.8,0,10]]}
+      ]
+    },
     "exhibition": {
       "entities": [
         {"id":1,"position":[0,-0.15,-3],"halfSize":[8,0.15,10],"brightness":0.47,"collision":"opaque"},
