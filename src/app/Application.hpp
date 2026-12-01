@@ -12,7 +12,7 @@
 namespace umbra {
 enum class RunMode {
     Interactive, SmokeTest, Milestone2Test, Milestone3Test, Milestone4Test, Milestone5Test,
-    Milestone6Test, Milestone7Test, Milestone8Test, Milestone9Test, Milestone10Test
+    Milestone6Test, Milestone7Test, Milestone8Test, Milestone9Test, Milestone10Test, Milestone11Test
 };
 
 class Application {
@@ -33,8 +33,9 @@ private:
     void verifyMilestone8();
     void verifyMilestone9();
     void verifyMilestone10();
+    void verifyMilestone11();
     Transform playerTransform() const;
-    void updateGuards();
+    void updateGuards(const StepSounds& sounds);
     void resetPlayer();
     void updateExposureTitle(double now);
 
@@ -48,11 +49,13 @@ private:
     World world_;
     CollisionWorld collision_{world_.boxes()};
     GrabInteraction grab_;
+    NoiseActions noises_;
     std::vector<GuardAI> guards_;
     bool holdPatrol_ = false;
     double accumulator_ = 0.0;
     bool moveCratePending_ = false;
     bool interactPending_ = false;
+    bool decoyPending_ = false;
     bool resetScenePending_ = false;
     bool switchLevelPending_ = false;
     bool toggleLightPending_ = false;

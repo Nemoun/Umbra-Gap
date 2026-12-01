@@ -107,6 +107,10 @@ void Application::run() {
         verifyMilestone10();
         return;
     }
+    if (mode_ == RunMode::Milestone11Test) {
+        verifyMilestone11();
+        return;
+    }
 
     Input input(window);
     double lastTime = glfwGetTime();
@@ -137,6 +141,7 @@ void Application::run() {
 void Application::advance(double elapsed, const InputActions& actions) {
     moveCratePending_ = moveCratePending_ != actions.moveCrate;
     interactPending_ = interactPending_ != actions.interact;
+    decoyPending_ = decoyPending_ || actions.throwDecoy;
     resetScenePending_ = resetScenePending_ || actions.resetScene;
     switchLevelPending_ = switchLevelPending_ != actions.switchLevel;
     toggleLightPending_ = toggleLightPending_ != actions.toggleLight;
@@ -180,6 +185,8 @@ void Application::advance(double elapsed, const InputActions& actions) {
             accumulator_ = 0.0;
             moveCratePending_ = false;
             interactPending_ = false;
+            decoyPending_ = false;
+            noises_ = {};
             grab_ = {};
             if (!showExposure_) {
                 updateExposureTitle(0.0);
@@ -217,13 +224,20 @@ void Application::advance(double elapsed, const InputActions& actions) {
             0.0f,
             heading.z * actions.forward + heading.x * actions.strafe
         };
+        const Vec3 before = player_.position();
+        if (decoyPending_ && !grab_.held()) {
+            noises_.throwDecoy(before, heading);
+        }
+        decoyPending_ = false;
         if (grab_.held()) {
             grab_.move(world_, collision_, player_, std::clamp(direction.x, -1.0f, 1.0f),
                        static_cast<float>(fixedStep));
         } else {
             player_.step(direction, actions.sprint, actions.crouch, static_cast<float>(fixedStep), collision_);
         }
-        updateGuards();
+        const StepSounds sounds{noises_.stepDecoy(static_cast<float>(fixedStep), collision_),
+            noises_.footsteps(before, player_.position(), actions.sprint && !grab_.held(), player_.crouching())};
+        updateGuards(sounds);
         accumulator_ = std::max(0.0, accumulator_ - fixedStep);
     }
 }
@@ -234,7 +248,7 @@ Transform Application::playerTransform() const {
     return {{feet.x, feet.y + halfHeight, feet.z}, {0.26f, halfHeight, 0.22f}, player_.yaw()};
 }
 
-void Application::updateGuards() {
+void Application::updateGuards(const StepSounds& sounds) {
     if (guards_.empty()) {
         return;
     }
@@ -244,7 +258,7 @@ void Application::updateGuards() {
         ? playerExposure_.selected().total()
         : sampleCpuExposure(light, collision_, playerProbePoints(player, light.position)).total();
     for (auto& guard : guards_) {
-        guard.step(static_cast<float>(fixedStep), player, exposure, collision_, holdPatrol_);
+        guard.step(static_cast<float>(fixedStep), player, exposure, collision_, holdPatrol_, sounds);
     }
 }
 
@@ -255,7 +269,7 @@ void Application::drawFrame(int width, int height, bool useLighting) {
     const SceneSnapshot scene = world_.snapshot();
     if (useLighting) {
         playerExposure_.update(scene, player, renderer_.pollLightProbes(scene));
-        renderer_.drawLitScene(width, height, view, scene, player, showShadowDepth_, guards_);
+        renderer_.drawLitScene(width, height, view, scene, player, showShadowDepth_, guards_, noises_.decoyPosition());
         return;
     }
     renderer_.beginFrame(width, height, view);
@@ -276,11 +290,21 @@ void Application::updateExposureTitle(double now) {
     if (!guards_.empty()) {
         float alert = 0.0f;
         bool detected = false;
+        GuardActivity activity = GuardActivity::Patrol;
         for (const auto& guard : guards_) {
             alert = std::max(alert, guard.alert());
             detected = detected || guard.detected();
+            if (guard.activity() != GuardActivity::Patrol) {
+                activity = guard.activity();
+            }
         }
         baseTitle += detected ? " | Detected" : " | Alert " + std::to_string(std::lround(100.0f * alert)) + "%";
+        switch (activity) {
+        case GuardActivity::Patrol: baseTitle += " | Patrol"; break;
+        case GuardActivity::Investigate: baseTitle += " | Investigating"; break;
+        case GuardActivity::Search: baseTitle += " | Searching"; break;
+        case GuardActivity::Return: baseTitle += " | Returning"; break;
+        }
     }
     if (holdPatrol_) {
         baseTitle += " | Patrol held (F5)";
@@ -998,6 +1022,101 @@ void Application::verifyMilestone10() {
     std::printf("Patrol replay matched; lit alert 100%%; rear and occluded alert 0%%; reload cleared detection\n");
     std::printf("Lamp off: alert 0%% at 3 m, %.1f%% at 1.5 m, then 0%% after retreat\n",
                 nearDarkAlert * 100.0f);
+}
+
+void Application::verifyMilestone11() {
+    InputActions courtyard;
+    courtyard.switchLevel = true;
+    advance(fixedStep, courtyard);
+    InputActions reset;
+    reset.resetScene = true;
+    InputActions light;
+    light.toggleLight = true;
+    InputActions forward;
+    forward.forward = 1.0f;
+    forward.crouch = true;
+    advance(fixedStep, light);
+    for (int i = 0; i < 30; ++i) {
+        advance(fixedStep, forward);
+    }
+    if (guards_.front().activity() != GuardActivity::Patrol) {
+        throw std::runtime_error("M11 test failed: distant crouch steps interrupted patrol");
+    }
+
+    advance(fixedStep, reset);
+    advance(fixedStep, light);
+    forward.crouch = false;
+    forward.sprint = true;
+    for (int i = 0; i < 12; ++i) {
+        advance(fixedStep, forward);
+    }
+    const Vec3 listener = guards_.front().position();
+    const Vec3 runner = player_.position();
+    if (guards_.front().activity() != GuardActivity::Investigate || guards_.front().alert() != 0.0f ||
+        std::hypot(listener.x - runner.x, listener.z - runner.z) <= 4.0f) {
+        throw std::runtime_error("M11 test failed: sprint did not trigger sound-only investigation");
+    }
+
+    advance(fixedStep, reset);
+    InputActions topDown;
+    topDown.toggleFixedCamera = true;
+    topDown.toggleLight = true;
+    advance(fixedStep, topDown);
+    InputActions strafe;
+    strafe.strafe = 1.0f;
+    for (int i = 0; i < 24; ++i) {
+        advance(fixedStep, strafe);
+    }
+    InputActions decoy;
+    decoy.throwDecoy = true;
+    advance(fixedStep / 2.0, decoy);
+    advance(fixedStep / 2.0, {});
+    if (!noises_.decoyPosition() || guards_.front().activity() != GuardActivity::Patrol) {
+        throw std::runtime_error("M11 test failed: decoy should fly before emitting sound");
+    }
+    for (int i = 0; i < 60 && guards_.front().activity() == GuardActivity::Patrol; ++i) {
+        advance(fixedStep, {});
+    }
+    const auto landing = noises_.decoyPosition();
+    if (!landing || std::abs(landing->y) > 0.01f || guards_.front().activity() != GuardActivity::Investigate) {
+        throw std::runtime_error("M11 test failed: guard did not react to decoy landing");
+    }
+
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    drawFrame(width, height);
+    const float pixelScale = height * 1.73f / (2.0f * (10.0f - landing->y - 0.18f));
+    const int markerGreen = readGreen(width / 2 + static_cast<int>(landing->x * pixelScale),
+                                     height / 2 + static_cast<int>((-2.0f - landing->z) * pixelScale));
+    if (markerGreen < 169 || markerGreen > 178) {
+        throw std::runtime_error("M11 test failed: landing marker missing from the courtyard");
+    }
+    for (int i = 0; i < 150 && guards_.front().activity() == GuardActivity::Investigate; ++i) {
+        advance(fixedStep, {});
+    }
+    const Vec3 search = guards_.front().position();
+    const float arrival = std::hypot(search.x - landing->x, search.z - landing->z);
+    if (guards_.front().activity() != GuardActivity::Search || arrival > 0.32f) {
+        throw std::runtime_error("M11 test failed: guard did not reach the decoy");
+    }
+    for (int i = 0; i < 170; ++i) {
+        advance(fixedStep, {});
+    }
+    if (guards_.front().activity() != GuardActivity::Search) {
+        throw std::runtime_error("M11 test failed: search ended before three seconds");
+    }
+    for (int i = 0; i < 160 && guards_.front().activity() != GuardActivity::Patrol; ++i) {
+        advance(fixedStep, {});
+    }
+    if (guards_.front().activity() != GuardActivity::Patrol || guards_.front().alert() != 0.0f) {
+        throw std::runtime_error("M11 test failed: guard did not resume patrol without visual contact");
+    }
+    advance(fixedStep, reset);
+    if (noises_.decoyPosition() || guards_.front().activity() != GuardActivity::Patrol) {
+        throw std::runtime_error("M11 test failed: reload did not clear noise state");
+    }
+    std::printf("Crouch passed quietly; sprint triggered investigation. Decoy reached within %.3f m; guard searched and returned with 0%% alert\n",
+                arrival);
 }
 
 }

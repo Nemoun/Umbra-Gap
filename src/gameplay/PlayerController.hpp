@@ -8,6 +8,7 @@ public:
     void spawn(Vec3 position, float yaw) { position_ = position; yaw_ = yaw; crouching_ = false; }
     void step(Vec3 direction, bool sprint, bool crouch, float seconds, const CollisionWorld& collision);
     Capsule capsule() const;
+    bool crouching() const { return crouching_; }
     void translateAlongTrack(float dx) { position_.x += dx; }
     Vec3 position() const { return position_; }
     float yaw() const { return yaw_; }

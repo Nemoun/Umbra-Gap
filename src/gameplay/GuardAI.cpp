@@ -4,8 +4,15 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace umbra {
+namespace {
+float groundDistance(Vec3 a, Vec3 b) {
+    return std::hypot(a.x - b.x, a.z - b.z);
+}
+}
+
 GuardAI::GuardAI(const GuardRoute& route) : route_(route), position_(route.waypoints.front()) {
     for (const Vec3 point : route_.waypoints) {
         if (point.x != position_.x || point.z != position_.z) {
@@ -35,10 +42,94 @@ void GuardAI::patrol(float distance) {
     }
 }
 
-void GuardAI::step(float seconds, const Transform& player, float exposure,
-                   const CollisionWorld& collision, bool holdPatrol) {
-    if (!holdPatrol) {
+bool GuardAI::walkTo(Vec3 goal, float distance, float arrival, const CollisionWorld& collision) {
+    const float remaining = groundDistance(goal, position_);
+    if (remaining <= arrival) {
+        return true;
+    }
+    const float x = goal.x - position_.x;
+    const float z = goal.z - position_.z;
+    yaw_ = std::atan2(x, z);
+    const float scale = std::min(distance, remaining) / remaining;
+    position_ = collision.moveCapsule({position_, 0.28f, 1.7f}, {x * scale, 0.0f, z * scale});
+    return groundDistance(goal, position_) <= arrival;
+}
+
+void GuardAI::startReturn(const CollisionWorld& collision) {
+    float closest = std::numeric_limits<float>::infinity();
+    soundTarget_ = patrolOrigin_;
+    for (std::size_t i = 0; i < route_.waypoints.size(); ++i) {
+        const Vec3 point = route_.waypoints[i];
+        const float distance = groundDistance(point, position_);
+        if (distance >= closest) {
+            continue;
+        }
+        const Vec3 end = collision.moveCapsule({position_, 0.28f, 1.7f},
+                                               {point.x - position_.x, 0.0f, point.z - position_.z});
+        if (groundDistance(end, point) < 0.06f) {
+            closest = distance;
+            soundTarget_ = point;
+            next_ = (i + 1) % route_.waypoints.size();
+        }
+    }
+    activity_ = GuardActivity::Return;
+}
+
+void GuardAI::moveForActivity(float seconds, const CollisionWorld& collision) {
+    if (activity_ == GuardActivity::Patrol) {
         patrol(1.1f * seconds);
+        return;
+    }
+    if (seesPlayer_) {
+        return;
+    }
+    switch (activity_) {
+    case GuardActivity::Investigate:
+        activityTime_ += seconds;
+        if (walkTo(soundTarget_, 1.65f * seconds, 0.32f, collision) || activityTime_ >= 7.0f) {
+            activity_ = GuardActivity::Search;
+            activityTime_ = 0.0f;
+        }
+        break;
+    case GuardActivity::Search:
+        activityTime_ += seconds;
+        yaw_ = std::remainder(yaw_ + 2.0943951f * seconds, 6.2831853f);
+        if (activityTime_ >= 3.0f && alert_ < 0.25f) {
+            startReturn(collision);
+        }
+        break;
+    case GuardActivity::Return:
+        if (walkTo(soundTarget_, 1.4f * seconds, 0.03f, collision)) {
+            activity_ = GuardActivity::Patrol;
+            investigatingDecoy_ = false;
+        }
+        break;
+    case GuardActivity::Patrol:
+        break;
+    }
+}
+
+void GuardAI::hear(const StepSounds& sounds) {
+    for (const auto& sound : sounds) {
+        if (!sound || groundDistance(sound->position, position_) > sound->radius ||
+            (investigatingDecoy_ && activity_ != GuardActivity::Return && !sound->decoy)) {
+            continue;
+        }
+        if (activity_ == GuardActivity::Patrol) {
+            patrolOrigin_ = position_;
+        }
+        soundTarget_ = sound->position;
+        investigatingDecoy_ = sound->decoy;
+        activity_ = GuardActivity::Investigate;
+        activityTime_ = 0.0f;
+        return;
+    }
+}
+
+void GuardAI::step(float seconds, const Transform& player, float exposure,
+                   const CollisionWorld& collision, bool holdPatrol, const StepSounds& sounds) {
+    if (!holdPatrol) {
+        moveForActivity(seconds, collision);
     }
     const float light = std::clamp(exposure, 0.0f, 1.0f);
     const float range = 2.0f + 10.0f * light;
@@ -60,5 +151,8 @@ void GuardAI::step(float seconds, const Transform& player, float exposure,
     const float rate = seesPlayer_ ? 0.25f + 0.55f * light : -0.35f;
     alert_ = std::clamp(alert_ + rate * seconds, 0.0f, 1.0f);
     detected_ = detected_ || alert_ >= 1.0f;
+    if (!holdPatrol && !seesPlayer_ && !detected_) {
+        hear(sounds);
+    }
 }
 }

@@ -12,6 +12,7 @@ add_executable(umbra_gap
     src/gameplay/PlayerController.cpp
     src/gameplay/GrabInteraction.cpp
     src/gameplay/GuardAI.cpp
+    src/gameplay/NoiseActions.cpp
     src/gameplay/LightExposure.cpp
     src/physics/CollisionWorld.cpp
     src/render/LightProbePass.cpp

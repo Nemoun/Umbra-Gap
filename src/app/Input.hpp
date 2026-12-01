@@ -13,6 +13,7 @@ struct InputActions {
     bool quit = false;
     bool moveCrate = false;
     bool interact = false;
+    bool throwDecoy = false;
     bool resetScene = false;
     bool switchLevel = false;
     bool holdPatrol = false;
@@ -34,6 +35,7 @@ private:
     bool hasCursorSample_ = false;
     bool moveCrateHeld_ = false;
     bool interactHeld_ = false;
+    bool throwDecoyHeld_ = false;
     bool resetSceneHeld_ = false;
     bool switchLevelHeld_ = false;
     bool holdPatrolHeld_ = false;

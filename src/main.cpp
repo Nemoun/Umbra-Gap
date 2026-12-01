@@ -37,8 +37,10 @@ int main(int argc, char** argv) {
         mode = umbra::RunMode::Milestone9Test;
     } else if (argc == 2 && std::string_view(argv[1]) == "--m10-test") {
         mode = umbra::RunMode::Milestone10Test;
+    } else if (argc == 2 && std::string_view(argv[1]) == "--m11-test") {
+        mode = umbra::RunMode::Milestone11Test;
     } else if (argc != 1) {
-        std::fprintf(stderr, "Usage: umbra_gap [--smoke-test | --m2-test through --m10-test | --validate-level FILE AREA]\n");
+        std::fprintf(stderr, "Usage: umbra_gap [--smoke-test | --m2-test through --m11-test | --validate-level FILE AREA]\n");
         return 2;
     }
     try {

@@ -306,7 +306,7 @@ std::optional<LightProbeResult> Renderer::pollLightProbes(const SceneSnapshot& s
 
 void Renderer::drawLitScene(int width, int height, const CameraView& view, const SceneSnapshot& scene,
                             const Transform& player, bool showDepth,
-                            const std::vector<GuardAI>& guards) {
+                            const std::vector<GuardAI>& guards, std::optional<Vec3> decoy) {
     const SceneLight& light = scene.light;
     const Spotlight spotlight = makeSpotlight(light);
     if (light.enabled || showDepth) {
@@ -341,6 +341,9 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         drawBox(player.center, player.halfSize, player.yaw);
     }
     glUniform1i(useLightingLocation_, GL_FALSE);
+    if (decoy) {
+        drawBox({decoy->x, decoy->y + 0.09f, decoy->z}, {0.11f, 0.09f, 0.11f});
+    }
     for (const auto& guard : guards) {
         const Vec3 feet = guard.position();
         drawBox({feet.x, feet.y + 0.85f, feet.z}, {0.33f, 0.85f, 0.27f}, guard.yaw(), 0.80f);

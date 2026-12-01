@@ -1,23 +1,30 @@
 #pragma once
 
+#include "NoiseActions.hpp"
 #include "../scene/LevelLoader.hpp"
 
 namespace umbra {
 class CollisionWorld;
+enum class GuardActivity { Patrol, Investigate, Search, Return };
 
 class GuardAI {
 public:
     explicit GuardAI(const GuardRoute& route);
     void step(float seconds, const Transform& player, float exposure,
-              const CollisionWorld& collision, bool holdPatrol);
+              const CollisionWorld& collision, bool holdPatrol, const StepSounds& sounds = {});
     Vec3 position() const { return position_; }
     float yaw() const { return yaw_; }
     float alert() const { return alert_; }
     bool seesPlayer() const { return seesPlayer_; }
     bool detected() const { return detected_; }
+    GuardActivity activity() const { return activity_; }
 
 private:
     void patrol(float distance);
+    void moveForActivity(float seconds, const CollisionWorld& collision);
+    void hear(const StepSounds& sounds);
+    bool walkTo(Vec3 goal, float distance, float arrival, const CollisionWorld& collision);
+    void startReturn(const CollisionWorld& collision);
     GuardRoute route_;
     Vec3 position_;
     std::size_t next_ = 0;
@@ -25,5 +32,10 @@ private:
     float alert_ = 0.0f;
     bool seesPlayer_ = false;
     bool detected_ = false;
+    GuardActivity activity_ = GuardActivity::Patrol;
+    Vec3 soundTarget_;
+    Vec3 patrolOrigin_;
+    bool investigatingDecoy_ = false;
+    float activityTime_ = 0.0f;
 };
 }

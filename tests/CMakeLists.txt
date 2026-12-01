@@ -24,3 +24,5 @@ add_test(NAME m9_level_validation
 set_tests_properties(m9_level_validation PROPERTIES TIMEOUT 20)
 add_test(NAME m10_guard_perception COMMAND umbra_gap --m10-test)
 set_tests_properties(m10_guard_perception PROPERTIES TIMEOUT 20)
+add_test(NAME m11_guard_hearing COMMAND umbra_gap --m11-test)
+set_tests_properties(m11_guard_hearing PROPERTIES TIMEOUT 20)
