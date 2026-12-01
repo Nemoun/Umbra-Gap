@@ -2,6 +2,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <stdexcept>
@@ -112,6 +113,17 @@ LevelDefinition decodeLevel(const Field& level) {
         const auto mask = collisionMask(entity.at("collision"));
         definition.boxes.push_back({static_cast<ObjectId>(id), transform(entity), brightness, mask,
                                     mask == (CollisionMask::Solid | CollisionMask::Camera) ? 0.32f : 1.0f});
+        if (entity.has("coverTrack")) {
+            const auto track = entity.at("coverTrack");
+            const float minX = track.at("minX").number();
+            const float maxX = track.at("maxX").number();
+            const auto& box = definition.boxes.back();
+            if (minX >= maxX || box.transform.center.x < minX || box.transform.center.x > maxX ||
+                !matchesMask(mask, CollisionMask::Solid) || !matchesMask(mask, CollisionMask::Sight)) {
+                track.fail("expected a valid horizontal track for a solid, sight-blocking box");
+            }
+            definition.coverTracks.push_back({box.id, minX, maxX});
+        }
         if (entity.has("exhibit") && entity.at("exhibit").boolean()) {
             exhibits.insert(id);
         }
@@ -172,6 +184,48 @@ LevelDefinition decodeLevel(const Field& level) {
             guardRoute.waypoints.push_back(route.at(j).vector());
         }
         definition.guards.push_back(std::move(guardRoute));
+    }
+    std::unordered_set<std::uint32_t> monitorIds;
+    if (level.has("monitors")) {
+        const auto monitors = level.at("monitors");
+        for (std::size_t i = 0; i < monitors.size(); ++i) {
+            const auto field = monitors.at(i);
+            const auto id = field.at("id").id();
+            if (!ids.insert(id).second) {
+                field.at("id").fail("duplicate ID");
+            }
+            const auto direction = field.at("direction").vector();
+            const float length = std::hypot(direction.x, direction.y, direction.z);
+            if (!(length > 0.0f) || !std::isfinite(length)) {
+                field.at("direction").fail("expected a nonzero direction");
+            }
+            const float angle = field.at("halfAngle").number();
+            const float range = field.at("range").number();
+            if (angle <= 0.0f || angle >= 90.0f) field.at("halfAngle").fail("expected 0 < angle < 90 degrees");
+            if (range <= 0.0f) field.at("range").fail("expected a positive distance");
+            monitorIds.insert(id);
+            definition.monitors.push_back({id, field.at("position").vector(),
+                {direction.x / length, direction.y / length, direction.z / length},
+                angle * radians, range, field.at("enabled").boolean()});
+        }
+    }
+    if (level.has("switches")) {
+        const auto switches = level.at("switches");
+        std::unordered_set<std::uint32_t> switchEntities;
+        for (std::size_t i = 0; i < switches.size(); ++i) {
+            const auto field = switches.at(i);
+            const auto entity = static_cast<ObjectId>(field.at("entity").id());
+            const auto monitor = field.at("monitor").id();
+            const float seconds = field.at("seconds").number();
+            const auto box = std::find_if(definition.boxes.begin(), definition.boxes.end(),
+                [entity](const SceneBox& entry) { return entry.id == entity; });
+            if (box == definition.boxes.end() || !switchEntities.insert(static_cast<std::uint32_t>(entity)).second) {
+                field.at("entity").fail("expected a unique switch entity reference");
+            }
+            if (monitorIds.count(monitor) == 0) field.at("monitor").fail("unknown monitor");
+            if (seconds <= 0.0f) field.at("seconds").fail("expected a positive shutdown time");
+            definition.switches.push_back({entity, monitor, seconds});
+        }
     }
     return definition;
 }

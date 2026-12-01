@@ -169,6 +169,7 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       viewProjectionLocation_(shader_.uniformLocation("uViewProjection")),
       depthViewProjectionLocation_(depthShader_.uniformLocation("uViewProjection")),
       brightnessLocation_(shader_.uniformLocation("uBrightness")),
+      tintLocation_(shader_.uniformLocation("uTint")),
       opacityLocation_(shader_.uniformLocation("uOpacity")),
       useLightingLocation_(shader_.uniformLocation("uUseLighting")),
       debugDepthRangeLocation_(debugShader_.uniformLocation("uDepthRange")) {
@@ -215,8 +216,9 @@ void Renderer::beginFrame(int width, int height, const CameraView& view) const {
     glBindVertexArray(vertexArray_);
 }
 
-void Renderer::drawBox(Vec3 center, Vec3 halfSize, float yaw, float brightness) const {
+void Renderer::drawBox(Vec3 center, Vec3 halfSize, float yaw, float brightness, Vec3 tint) const {
     glUniform1f(brightnessLocation_, brightness);
+    setVector(tintLocation_, tint);
     drawGeometry({center, halfSize, yaw}, boxUniforms_);
 }
 
@@ -373,6 +375,15 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     }
     for (const auto& marker : overlay.markers) {
         drawBox(marker.center, marker.halfSize, marker.yaw);
+    }
+    for (const auto& scan : overlay.scans) {
+        drawBox(scan.center, scan.halfSize, scan.yaw, 1.0f, {1.7f, 0.48f, 0.20f});
+    }
+    for (const auto& point : overlay.exposedPoints) {
+        drawBox(point.center, point.halfSize, point.yaw, 1.0f, {1.7f, 0.4f, 0.2f});
+    }
+    for (const auto& point : overlay.blockedPoints) {
+        drawBox(point.center, point.halfSize, point.yaw, 1.0f, {0.4f, 1.4f, 0.6f});
     }
     glUniform1i(useLightingLocation_, GL_TRUE);
     drawGlass(scene);

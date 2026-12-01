@@ -6,6 +6,7 @@
 #include "../gameplay/GrabInteraction.hpp"
 #include "../gameplay/GameSession.hpp"
 #include "../gameplay/GuardAI.hpp"
+#include "../gameplay/Monitor.hpp"
 #include "../gameplay/PlayerController.hpp"
 #include "../render/Renderer.hpp"
 #include "../scene/World.hpp"
@@ -15,7 +16,7 @@ namespace umbra {
 enum class RunMode {
     Interactive, SmokeTest, Milestone2Test, Milestone3Test, Milestone4Test, Milestone5Test,
     Milestone6Test, Milestone7Test, Milestone8Test, Milestone9Test, Milestone10Test, Milestone11Test,
-    Milestone12Test, Milestone13Test
+    Milestone12Test, Milestone13Test, Milestone14Test
 };
 
 class Application {
@@ -40,10 +41,14 @@ private:
     void verifyMilestone11();
     void verifyMilestone12();
     void verifyMilestone13();
+    void verifyMilestone14();
     Transform playerTransform() const;
     void updateGuards(const StepSounds& sounds);
     bool canCollectExhibit() const;
     bool usesSession() const;
+    std::optional<std::size_t> switchTarget() const;
+    Monitor& monitorFor(const MonitorSwitch& device);
+    const Monitor& monitorFor(const MonitorSwitch& device) const;
     SceneOverlay sceneOverlay(const SceneSnapshot& scene, const Transform& player) const;
     void drawDebugPanel(int width, int height);
     void drawSessionPanel(int width, int height);
@@ -65,6 +70,7 @@ private:
     GrabInteraction grab_;
     NoiseActions noises_;
     std::vector<GuardAI> guards_;
+    std::vector<Monitor> monitors_;
     bool holdPatrol_ = false;
     double accumulator_ = 0.0;
     bool moveCratePending_ = false;

@@ -16,6 +16,27 @@ struct GuardRoute {
     std::vector<Vec3> waypoints;
 };
 
+struct MonitorDefinition {
+    std::uint32_t id;
+    Vec3 position;
+    Vec3 direction;
+    float halfAngle;
+    float range;
+    bool enabled;
+};
+
+struct MonitorSwitch {
+    ObjectId entity;
+    std::uint32_t monitor;
+    float seconds;
+};
+
+struct CoverTrack {
+    ObjectId entity;
+    float minX;
+    float maxX;
+};
+
 struct LevelDefinition {
     SceneBoxes boxes;
     SceneLight light;
@@ -23,6 +44,9 @@ struct LevelDefinition {
     ObjectId objective;
     Transform exit;
     std::vector<GuardRoute> guards;
+    std::vector<MonitorDefinition> monitors;
+    std::vector<MonitorSwitch> switches;
+    std::vector<CoverTrack> coverTracks;
 };
 
 LevelDefinition loadLevel(const std::filesystem::path& path, const std::string& name);

@@ -51,7 +51,8 @@ std::filesystem::path assetDirectory() {
 
 Application::Application(RunMode mode)
     : mode_(mode), assetRoot_(assetDirectory()),
-      levelName_(mode == RunMode::Interactive || mode == RunMode::Milestone13Test ? "museum" : "exhibition"),
+      levelName_(mode == RunMode::Interactive || mode == RunMode::Milestone13Test ||
+                 mode == RunMode::Milestone14Test ? "museum" : "exhibition"),
       window_(mode != RunMode::Interactive), renderer_(assetRoot_), session_(usesSession()),
       world_(loadLevel(assetRoot_ / "levels/museum.json", levelName_)) {
     resetPlayer();
@@ -67,6 +68,10 @@ void Application::resetPlayer() {
     guardView_.reset();
     for (const auto& route : world_.definition().guards) {
         guards_.emplace_back(route);
+    }
+    monitors_.clear();
+    for (const auto& monitor : world_.definition().monitors) {
+        monitors_.emplace_back(monitor);
     }
 }
 
@@ -127,6 +132,10 @@ void Application::run() {
     }
     if (mode_ == RunMode::Milestone13Test) {
         verifyMilestone13();
+        return;
+    }
+    if (mode_ == RunMode::Milestone14Test) {
+        verifyMilestone14();
         return;
     }
 
@@ -221,7 +230,8 @@ void Application::advance(double elapsed, const InputActions& actions) {
         if (resetScenePending_ || switchLevelPending_) {
             std::string next = levelName_;
             if (switchLevelPending_) {
-                if (mode_ == RunMode::Interactive || mode_ == RunMode::Milestone13Test) {
+                if (mode_ == RunMode::Interactive || mode_ == RunMode::Milestone13Test ||
+                    mode_ == RunMode::Milestone14Test) {
                     next = levelName_ == "museum" ? "courtyard" :
                            levelName_ == "courtyard" ? "exhibition" : "museum";
                 } else {
@@ -260,7 +270,11 @@ void Application::advance(double elapsed, const InputActions& actions) {
             break;
         }
         if (interactPending_) {
-            if (!grab_.held() && canCollectExhibit()) {
+            const auto device = grab_.held() ? std::nullopt : switchTarget();
+            if (device) {
+                const auto& config = world_.definition().switches[*device];
+                monitorFor(config).suspend(config.seconds);
+            } else if (!grab_.held() && canCollectExhibit()) {
                 session_.collect();
             } else {
                 grab_.toggle(world_, collision_, player_.position());
@@ -326,13 +340,21 @@ void Application::updateGuards(const StepSounds& sounds) {
         ? playerExposure_.selected().total()
         : sampleCpuExposure(light, collision_, playerProbePoints(player, light.position)).total();
     int newAlerts = 0;
-    std::optional<std::uint32_t> detectedBy;
+    std::optional<DetectionSource> detectedBy;
     for (auto& guard : guards_) {
         const float previousAlert = guard.alert();
         guard.step(static_cast<float>(fixedStep), player, exposure, collision_, holdPatrol_, sounds);
         newAlerts += previousAlert < 0.60f && guard.alert() >= 0.60f;
         if (guard.detected() && !detectedBy) {
-            detectedBy = guard.id();
+            detectedBy = DetectionSource{DetectionKind::Guard, guard.id()};
+        }
+    }
+    for (auto& monitor : monitors_) {
+        const float previousAlert = monitor.alert();
+        monitor.step(static_cast<float>(fixedStep), player, collision_);
+        newAlerts += previousAlert < 0.60f && monitor.alert() >= 0.60f;
+        if (monitor.alert() >= 1.0f && !detectedBy) {
+            detectedBy = DetectionSource{DetectionKind::Monitor, monitor.definition().id};
         }
     }
     if (usesSession()) {
@@ -342,7 +364,38 @@ void Application::updateGuards(const StepSounds& sounds) {
 
 bool Application::usesSession() const {
     return mode_ == RunMode::Interactive || mode_ == RunMode::Milestone12Test ||
-           mode_ == RunMode::Milestone13Test;
+           mode_ == RunMode::Milestone13Test || mode_ == RunMode::Milestone14Test;
+}
+
+std::optional<std::size_t> Application::switchTarget() const {
+    const Vec3 hand = playerTransform().center;
+    const auto& switches = world_.definition().switches;
+    float nearest = 1.40f;
+    std::optional<std::size_t> result;
+    for (std::size_t i = 0; i < switches.size(); ++i) {
+        const auto position = world_.transform(switches[i].entity).center;
+        const float distance = std::hypot(hand.x - position.x, hand.y - position.y, hand.z - position.z);
+        if (distance <= nearest) {
+            const auto hit = collision_.castSegment(hand, position, CollisionMask::Sight);
+            if (!hit || hit->object == switches[i].entity) {
+                nearest = distance;
+                result = i;
+            }
+        }
+    }
+    return result;
+}
+
+const Monitor& Application::monitorFor(const MonitorSwitch& device) const {
+    return *std::find_if(monitors_.begin(), monitors_.end(), [&](const Monitor& monitor) {
+        return monitor.definition().id == device.monitor;
+    });
+}
+
+Monitor& Application::monitorFor(const MonitorSwitch& device) {
+    return *std::find_if(monitors_.begin(), monitors_.end(), [&](const Monitor& monitor) {
+        return monitor.definition().id == device.monitor;
+    });
 }
 
 bool Application::canCollectExhibit() const {
@@ -368,6 +421,31 @@ SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transfo
                                    {thickness, thickness, std::hypot(dx, dz) * 0.5f},
                                    std::atan2(dx, dz)});
     };
+    for (const auto& monitor : monitors_) {
+        const auto& device = monitor.definition();
+        if (monitor.active()) {
+            overlay.scans.push_back({device.position, {0.17f, 0.13f, 0.19f}});
+            overlay.scans.insert(overlay.scans.end(), monitor.footprint().begin(), monitor.footprint().end());
+        } else {
+            overlay.markers.push_back({device.position, {0.14f, 0.11f, 0.16f}});
+        }
+        if (showDebug_) {
+            const auto locations = monitor.samplePoints(player);
+            for (std::size_t i = 0; i < locations.size(); ++i) {
+                if (monitor.points()[i] == ScanPoint::Outside) {
+                    continue;
+                }
+                auto point = locations[i];
+                const float dx = device.position.x - point.x;
+                const float dz = device.position.z - point.z;
+                const float scale = 0.34f / std::max(0.34f, std::hypot(dx, dz));
+                point.x += dx * scale;
+                point.z += dz * scale;
+                auto& markers = monitor.points()[i] == ScanPoint::Visible ? overlay.exposedPoints : overlay.blockedPoints;
+                markers.push_back({point, {0.07f, 0.07f, 0.07f}});
+            }
+        }
+    }
     if (guardView_) {
         overlay.viewingGuard = guards_[*guardView_].id();
     }
@@ -421,8 +499,13 @@ SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transfo
 
 void Application::drawFrame(int width, int height, bool useLighting) {
     const Transform player = playerTransform();
+    const bool extractionLane = !monitors_.empty() && player.center.z < -7.4f;
     CameraView view = fixedCamera_ ? fixedSceneView :
-        camera_.view({player.center.x, player.center.y + 0.10f, player.center.z}, collision_);
+        camera_.view({player.center.x, player.center.y + 0.10f, player.center.z}, collision_,
+                     extractionLane ? 1.47f : 0.0f);
+    if (fixedCamera_ && extractionLane) {
+        view.eye.z = -8.7f;
+    }
     if (fixedCamera_ && levelName_ == "museum" && player.center.z > 1.5f) {
         view.eye.z = std::max(-2.0f, player.center.z - 2.5f);
     }
@@ -460,10 +543,13 @@ void Application::drawSessionPanel(int width, int height) {
     case SessionState::Paused:
         panel_.draw(width, height, "Paused", result, "Esc  Resume     R  Restart     X  Quit", PanelPosition::Center);
         break;
-    case SessionState::Failed:
-        panel_.draw(width, height, "Detected", "Spotted by guard " + std::to_string(*session_.detectedBy()),
+    case SessionState::Failed: {
+        const auto detector = *session_.detectedBy();
+        const std::string source = detector.kind == DetectionKind::Monitor ? "monitor " : "guard ";
+        panel_.draw(width, height, "Detected", "Spotted by " + source + std::to_string(detector.id),
                     "Enter or R  Retry     X  Quit", PanelPosition::Center);
         break;
+    }
     case SessionState::Escaped:
         panel_.draw(width, height, "Escaped with the exhibit", result, "Enter or R  Play again     X  Quit",
                     PanelPosition::Center);
@@ -475,20 +561,33 @@ void Application::drawSessionPanel(int width, int height) {
             session_.carrying() ? "Reach the exit" : outsideHall ? "Reach the exhibition" : "Take the exhibit";
         const auto held = grab_.held();
         const auto target = grab_.target(world_, collision_, feet);
+        const auto device = switchTarget();
+        float shutdown = 0.0f;
+        for (const auto& monitor : monitors_) {
+            shutdown = std::max(shutdown, monitor.remaining());
+        }
         std::string detail;
         if (guardView_) {
             detail = "Guard " + std::to_string(guards_[*guardView_].id()) + " view  |  Tab  Next view";
         } else if (held) {
             detail = "Move along the arrows  |  E  Release";
+        } else if (device && monitorFor(world_.definition().switches[*device]).active()) {
+            detail = "E  Disable vestibule monitor";
+        } else if (outsideHall && shutdown > 0.0f) {
+            detail = "Monitor offline  |  " + std::to_string(static_cast<int>(std::ceil(shutdown))) +
+                     " s  |  Go through the next doorway";
         } else if (canCollectExhibit()) {
             detail = "E  Take exhibit";
         } else if (target) {
-            detail = *target == ObjectId::Crate ? "E  Grab crate" : "E  Grab lamp stand";
+            detail = *target == ObjectId::LampStand ? "E  Grab lamp stand" :
+                     *target == ObjectId::Crate ? "E  Grab crate" : "E  Grab cover crate";
         } else if (outsideHall) {
             detail = feet.z > 6.8f ? "Enter the doorway between the pillars." :
                      feet.z > 4.35f ? "Turn right to pass the partition." : "Go through the next doorway.";
         } else if (session_.carrying()) {
-            detail = "Look for the exit markers on the floor.";
+            detail = monitors_.empty() ? "Look for the exit markers on the floor." :
+                     feet.z < -7.4f ? "Keep the crate between you and the monitor." :
+                                      "Use the opening beyond the exhibit to reach the exit.";
         } else if (session_.missingExhibit()) {
             detail = "The exhibit is in the glass case.";
         } else {
@@ -498,10 +597,17 @@ void Application::drawSessionPanel(int width, int height) {
         for (const auto& guard : guards_) {
             alert = std::max(alert, guard.alert());
         }
+        const char* alertName = "Guard";
+        for (const auto& monitor : monitors_) {
+            if (monitor.alert() > alert) {
+                alertName = "Monitor";
+                alert = monitor.alert();
+            }
+        }
         const float exposure = playerExposure_.selected().total();
         char meters[96];
-        std::snprintf(meters, sizeof(meters), "Light %.0f%%                    Alert %.0f%%",
-                      exposure * 100.0f, alert * 100.0f);
+        std::snprintf(meters, sizeof(meters), "Light %.0f%%                    %s alert %.0f%%",
+                      exposure * 100.0f, alertName, alert * 100.0f);
         panel_.draw(width, height, goal, detail, meters, PanelPosition::TopLeft, exposure, alert);
         break;
     }
@@ -514,8 +620,39 @@ void Application::drawDebugPanel(int width, int height) {
     }
     const auto light = world_.light();
     const auto& exposure = playerExposure_.selected();
+    const Vec3 player = player_.position();
+    const Monitor* nearby = nullptr;
+    float nearest = 5.0f;
+    for (const auto& monitor : monitors_) {
+        const auto position = monitor.definition().position;
+        const float distance = std::hypot(player.x - position.x, player.z - position.z);
+        if (distance < nearest) {
+            nearest = distance;
+            nearby = &monitor;
+        }
+    }
     char detail[96];
     char samples[96];
+    if (nearby && !guardView_) {
+        const auto& config = nearby->definition();
+        const auto label = [](ScanPoint point) {
+            switch (point) {
+            case ScanPoint::Visible: return "seen";
+            case ScanPoint::Blocked: return "blocked";
+            case ScanPoint::Outside: return "outside";
+            }
+            return "";
+        };
+        std::snprintf(detail, sizeof(detail), "%s  |  Range %.1f m  |  Timer %.1f s",
+                      nearby->active() ? "Scanning" : "Offline", config.range, nearby->remaining());
+        const auto points = nearby->points();
+        std::snprintf(samples, sizeof(samples), "Head %s  |  Torso %s  |  Feet %s",
+                      label(points[0]), label(points[1]), label(points[2]));
+        const std::string heading = "Monitor " + std::to_string(config.id) + "  |  Alert " +
+                                    std::to_string(std::lround(nearby->alert() * 100.0f)) + "%";
+        debugPanel_.draw(width, height, heading, detail, samples, PanelPosition::BottomRight);
+        return;
+    }
     std::snprintf(detail, sizeof(detail), "Lamp %s  (%.1f, %.1f, %.1f)  |  Guard range %.1f m",
                   light.enabled ? "on" : "off", light.position.x, light.position.y, light.position.z,
                   GuardAI::visionRange(exposure.total()));
@@ -538,14 +675,14 @@ void Application::updateExposureTitle(double now) {
     std::string baseTitle = "Umbra Gap | ";
     baseTitle += areaName(levelName_, player_.position().z);
     if (held) {
-        baseTitle += *held == ObjectId::Crate ? " | Crate held (E to release)" : " | Lamp held (E to release)";
+        baseTitle += *held == ObjectId::LampStand ? " | Lamp held (E to release)" : " | Crate held (E to release)";
     }
     if (now < nextExposureTitleUpdate_) {
         return;
     }
     if (!guards_.empty()) {
         float alert = 0.0f;
-        bool detected = false;
+        bool detected = session_.state() == SessionState::Failed;
         GuardActivity activity = GuardActivity::Patrol;
         for (const auto& guard : guards_) {
             alert = std::max(alert, guard.alert());
@@ -553,6 +690,9 @@ void Application::updateExposureTitle(double now) {
             if (guard.activity() != GuardActivity::Patrol) {
                 activity = guard.activity();
             }
+        }
+        for (const auto& monitor : monitors_) {
+            alert = std::max(alert, monitor.alert());
         }
         baseTitle += detected ? " | Detected" : " | Alert " + std::to_string(std::lround(100.0f * alert)) + "%";
         switch (activity) {
@@ -1473,7 +1613,8 @@ void Application::verifyMilestone12() {
     advance(fixedStep, courtyard);
     walk(0.0f, 1.0f, 60);
     walk(0.0f, 0.0f, 300);
-    if (session_.state() != SessionState::Failed || session_.detectedBy() != 101u || session_.alerts() != 1 ||
+    if (session_.state() != SessionState::Failed || !session_.detectedBy() ||
+        session_.detectedBy()->kind != DetectionKind::Guard || session_.detectedBy()->id != 101u || session_.alerts() != 1 ||
         !shouldQuit(quit)) {
         throw std::runtime_error("M12 test failed: detection did not record guard and alert");
     }
@@ -1486,7 +1627,7 @@ void Application::verifyMilestone12() {
     GameSession simultaneous(false);
     simultaneous.collect();
     const auto& exit = world_.definition().exit;
-    simultaneous.step(fixedStep, exit.center, exit, 1, 101u);
+    simultaneous.step(fixedStep, exit.center, exit, 1, DetectionSource{DetectionKind::Guard, 101u});
     if (simultaneous.state() != SessionState::Failed) {
         throw std::runtime_error("M12 test failed: extraction overrode detection on the same step");
     }
@@ -1524,6 +1665,7 @@ void Application::verifyMilestone13() {
             throw std::runtime_error("M13 test failed: could not enter vestibule");
         }
         walk(1, 0, 67);
+        act(interact);
         walk(0, 1, 104);
         const auto after = world_.snapshot();
         if (std::abs(player_.position().z) > 0.02f || std::abs(player_.position().x - 3.35f) > 0.02f ||
@@ -1564,7 +1706,7 @@ void Application::verifyMilestone13() {
         throw std::runtime_error("M13 test failed: crate prompt target missing");
     }
     act(interact);
-    if (grab_.held() != ObjectId::Crate || sceneOverlay(world_.snapshot(), playerTransform()).markers.size() != 5) {
+    if (grab_.held() != ObjectId::Crate || sceneOverlay(world_.snapshot(), playerTransform()).markers.size() < 5) {
         throw std::runtime_error("M13 test failed: held crate arrows missing");
     }
     walk(1, 0, 45);
@@ -1581,9 +1723,12 @@ void Application::verifyMilestone13() {
     if (!session_.carrying()) {
         throw std::runtime_error("M13 test failed: could not collect the exhibit after crossing areas");
     }
-    walk(0, -1, 140, true);
-    walk(-1, 0, 126);
-    walk(0, 1, 62, true);
+    walk(-1, 0, 22);
+    walk(0, 1, 103);
+    act(interact);
+    walk(-1, 0, 230);
+    act(interact);
+    walk(-1, 0, 22);
     if (session_.state() != SessionState::Escaped || showDebug_) {
         throw std::runtime_error("M13 test failed: continuous run did not escape with debugging hidden");
     }
@@ -1645,6 +1790,149 @@ void Application::verifyMilestone13() {
     std::printf("Single-session museum route escaped; lane green bright/crate/lamp %d/%d/%d; "
                 "interaction markers, debug geometry and both guard views verified\n",
                 bright[1], crateShade[1], lampShade[1]);
+}
+
+void Application::verifyMilestone14() {
+    const auto act = [&](const InputActions& actions) { advance(fixedStep, actions); };
+    const auto walk = [&](float x, float forward, int ticks, bool sprint = false) {
+        InputActions move;
+        move.strafe = x;
+        move.forward = forward;
+        move.sprint = sprint;
+        for (int i = 0; i < ticks; ++i) {
+            act(move);
+        }
+    };
+    InputActions start;
+    start.confirm = true;
+    InputActions reset;
+    reset.resetScene = true;
+    InputActions interact;
+    interact.interact = true;
+    InputActions pause;
+    pause.pause = true;
+    InputActions debug;
+    debug.toggleDebug = true;
+    const auto toSwitch = [&] {
+        walk(0, 1, 136);
+        walk(1, 0, 67);
+        if (!switchTarget() || !monitors_.front().active()) {
+            throw std::runtime_error("M14 test failed: cannot reach a safe, active vestibule switch");
+        }
+    };
+    const auto failedBy = [&](std::uint32_t id) {
+        const auto detector = session_.detectedBy();
+        return session_.state() == SessionState::Failed && detector &&
+               detector->kind == DetectionKind::Monitor && detector->id == id;
+    };
+    act(start);
+    toSwitch();
+    walk(0, 1, 104);
+    if (!failedBy(200)) {
+        throw std::runtime_error("M14 test failed: vestibule monitor did not independently detect the player");
+    }
+    act(reset);
+    toSwitch();
+    const auto activeOverlay = sceneOverlay(world_.snapshot(), playerTransform());
+    act(interact);
+    const float offline = monitors_.front().remaining();
+    if (offline < 5.9f || monitors_.front().active() || !monitors_.back().active() ||
+        sceneOverlay(world_.snapshot(), playerTransform()).scans.size() >= activeOverlay.scans.size()) {
+        throw std::runtime_error("M14 test failed: switch did not hide only its own scan");
+    }
+    walk(0, 0, 30);
+    const float beforeRepeat = monitors_.front().remaining();
+    act(interact);
+    if (monitors_.front().remaining() >= beforeRepeat) {
+        throw std::runtime_error("M14 test failed: repeated switch use extended the shutdown");
+    }
+    act(pause);
+    const float paused = monitors_.front().remaining();
+    walk(0, 0, 120);
+    if (monitors_.front().remaining() != paused) {
+        throw std::runtime_error("M14 test failed: paused shutdown timer advanced");
+    }
+    act(pause);
+    walk(0, 0, 360);
+    if (!monitors_.front().active() || !monitors_.back().active()) {
+        throw std::runtime_error("M14 test failed: timer did not restore surveillance");
+    }
+    act(interact);
+    walk(0, 1, 104);
+    if (!session_.playing() || std::abs(player_.position().z) > 0.02f) {
+        throw std::runtime_error("M14 test failed: six seconds did not permit walking to the exhibition");
+    }
+    const auto toRail = [&] {
+        walk(1, 0, 21);
+        walk(0, 1, 70);
+        act(interact);
+        if (!session_.carrying()) {
+            throw std::runtime_error("M14 test failed: could not collect the exhibit");
+        }
+        walk(-1, 0, 22);
+        walk(0, 1, 103);
+        if (!session_.playing() || std::abs(player_.position().z + 8.65f) > 0.03f ||
+            grab_.target(world_, collision_, player_.position()) != static_cast<ObjectId>(54)) {
+            throw std::runtime_error("M14 test failed: cover not reachable from the safe side");
+        }
+    };
+    for (const bool sprint : {false, true}) {
+        toRail();
+        InputActions cutLights;
+        cutLights.toggleLight = true;
+        act(cutLights);
+        // 60% of normal walking speed matches the crate's 1.8 m/s track speed.
+        walk(sprint ? -1.0f : -0.6f, 0, sprint ? 83 : 230, sprint);
+        if (!failedBy(201)) {
+            throw std::runtime_error("M14 test failed: uncovered player bypassed the permanent monitor in darkness");
+        }
+        if (!sprint) {
+            act(reset);
+            toSwitch();
+            act(interact);
+            walk(0, 1, 104);
+        }
+    }
+
+    act(reset);
+    if (!monitors_.front().active() || !monitors_.back().active() || monitors_.front().alert() != 0.0f ||
+        monitors_.back().alert() != 0.0f || world_.transform(static_cast<ObjectId>(54)).center.x != 3.3f) {
+        throw std::runtime_error("M14 test failed: reload leaked monitor or cover state");
+    }
+    toSwitch();
+    act(interact);
+    walk(0, 1, 104);
+    toRail();
+    act(interact);
+    if (grab_.held() != static_cast<ObjectId>(54)) {
+        throw std::runtime_error("M14 test failed: dedicated cover could not be grabbed");
+    }
+    walk(-1, 0, 170);
+    act(debug);
+    const auto protectedOverlay = sceneOverlay(world_.snapshot(), playerTransform());
+    if (!session_.playing() || monitors_.back().alert() != 0.0f ||
+        protectedOverlay.blockedPoints.empty() || !protectedOverlay.exposedPoints.empty()) {
+        throw std::runtime_error("M14 test failed: cover did not block scan points during traversal");
+    }
+    const Transform revealed{{0.0f, 0.70f, -8.65f}, {0.26f, 0.70f, 0.22f}};
+    Monitor peek(monitors_.back().definition());
+    peek.step(static_cast<float>(fixedStep), revealed, collision_);
+    if (peek.alert() <= 0.0f) {
+        throw std::runtime_error("M14 test failed: stepping beyond cover did not restart alert");
+    }
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    drawFrame(width, height);
+    drawSessionPanel(width, height);
+    drawDebugPanel(width, height);
+    walk(-1, 0, 60);
+    act(interact);
+    walk(-1, 0, 22);
+    if (session_.state() != SessionState::Escaped || monitors_.back().alert() != 0.0f) {
+        throw std::runtime_error("M14 test failed: covered route did not permit extraction");
+    }
+    std::printf("Vestibule shutdown: %.2f s. Both monitors detected uncovered players; moving cover kept alert at 0%% and enabled extraction\n",
+                offline);
 }
 
 }

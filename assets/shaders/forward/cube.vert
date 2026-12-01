@@ -9,6 +9,7 @@ uniform mat4 uViewProjection;
 uniform vec3 uCenter;
 uniform vec3 uHalfSize;
 uniform float uBrightness;
+uniform vec3 uTint;
 
 out vec3 vColor;
 out vec3 vWorldPosition;
@@ -24,5 +25,5 @@ void main() {
     vWorldPosition = uCenter + rotateYaw(aPosition * uHalfSize);
     gl_Position = uViewProjection * vec4(vWorldPosition, 1.0);
     vNormal = rotateYaw(aNormal);
-    vColor = aColor * uBrightness;
+    vColor = aColor * uBrightness * uTint;
 }

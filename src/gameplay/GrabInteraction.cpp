@@ -19,18 +19,23 @@ std::optional<ObjectId> GrabInteraction::target(const World& world, const Collis
     const Vec3 hand{feet.x, feet.y + 0.60f, feet.z};
     float nearest = 1.50f;
     std::optional<ObjectId> result;
-    for (const ObjectId id : {ObjectId::Crate, ObjectId::LampStand}) {
+    const auto consider = [&](ObjectId id) {
         Vec3 target = world.transform(id).center;
         target.y = hand.y;
         const float distance = std::hypot(target.x - hand.x, target.z - hand.z);
         if (distance > nearest) {
-            continue;
+            return;
         }
         const auto hit = collision.castSegment(hand, target, CollisionMask::Solid);
         if (hit && hit->object == id) {
             result = id;
             nearest = distance;
         }
+    };
+    consider(ObjectId::Crate);
+    consider(ObjectId::LampStand);
+    for (const auto& track : world.definition().coverTracks) {
+        consider(track.entity);
     }
     return result;
 }
@@ -46,8 +51,17 @@ void GrabInteraction::move(World& world, const CollisionWorld& collision, Player
     const auto linked = lamp ? std::optional<ObjectId>{ObjectId::LampHead} : std::nullopt;
     Transform body = world.transform(id);
     constexpr float trackSpeed = 1.8f;
+    float minX = lamp ? -3.2f : -3.5f;
+    float maxX = lamp ? 0.0f : 3.5f;
+    for (const auto& track : world.definition().coverTracks) {
+        if (track.entity == id) {
+            minX = track.minX;
+            maxX = track.maxX;
+            break;
+        }
+    }
     const float targetX = std::clamp(body.center.x + horizontalIntent * trackSpeed * seconds,
-                                    lamp ? -3.2f : -3.5f, lamp ? 0.0f : 3.5f);
+                                    minX, maxX);
     float dx = collision.limitBoxTrack(id, targetX - body.center.x, linked);
     if (linked) {
         dx = collision.limitBoxTrack(*linked, dx, id);

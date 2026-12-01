@@ -33,14 +33,26 @@
         {"id":38,"position":[4.5,1.25,8.1],"halfSize":[0.4,1.25,0.4],"brightness":0.7,"collision":"opaque"},
         {"id":39,"position":[-0.86,0.013,6.9],"halfSize":[0.1,0.013,0.65],"brightness":1,"collision":"none"},
         {"id":40,"position":[0.86,0.013,6.9],"halfSize":[0.1,0.013,0.65],"brightness":1,"collision":"none"},
-        {"id":41,"position":[3.35,0.013,1.5],"halfSize":[0.85,0.013,0.18],"brightness":1,"collision":"none"}
+        {"id":41,"position":[3.35,0.013,1.5],"halfSize":[0.85,0.013,0.18],"brightness":1,"collision":"none"},
+        {"id":50,"position":[-2.875,1.4,-7.8],"halfSize":[4.925,1.4,0.15],"brightness":0.60,"collision":"opaque"},
+        {"id":51,"position":[6.15,1.4,-7.8],"halfSize":[1.65,1.4,0.15],"brightness":0.60,"collision":"opaque"},
+        {"id":52,"position":[0,1.4,-10.95],"halfSize":[7.8,1.4,0.15],"brightness":0.60,"collision":"opaque"},
+        {"id":53,"position":[0,0.12,-9.24],"halfSize":[7.8,0.12,0.015],"brightness":0.80,"collision":"glass"},
+        {"id":54,"position":[3.3,0.85,-9.75],"halfSize":[0.96,0.85,0.45],"brightness":0.84,"collision":"opaque","coverTrack":{"minX":-3.6,"maxX":3.3}},
+        {"id":55,"position":[3.35,0.55,5.35],"halfSize":[0.19,0.55,0.14],"brightness":1,"collision":"none"},
+        {"id":56,"position":[-4.4,0.013,-8.65],"halfSize":[0.50,0.013,0.12],"brightness":1,"collision":"none"}
       ],
       "lights": [
         {"source":4,"direction":[0,-0.8,0.6],"innerAngle":41.25296124941927,"outerAngle":54.43099053742821,"range":16,"intensity":2.5,"enabled":true}
       ],
       "playerSpawn": {"position":[0,0,12],"yaw":180},
       "objective": {"exhibit":6},
-      "exit": {"position":[-1.915,0.6,-1.55],"halfSize":[0.215,0.6,0.36]},
+      "exit": {"position":[-4.4,0.6,-8.65],"halfSize":[0.40,0.6,0.36]},
+      "monitors": [
+        {"id":200,"position":[3.35,1.65,1.15],"direction":[0,-0.4,1],"halfAngle":55,"range":3.40,"enabled":true},
+        {"id":201,"position":[0,1.40,-10.72],"direction":[0,-0.35,1],"halfAngle":57,"range":3.70,"enabled":true}
+      ],
+      "switches": [{"entity":55,"monitor":200,"seconds":6}],
       "guards": [
         {"id":100,"waypoints":[[-5.2,0,-1.55],[-4.4,0,-1.55]]},
         {"id":101,"waypoints":[[-6,0,10],[-2.8,0,10]]}

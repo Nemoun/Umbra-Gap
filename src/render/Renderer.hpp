@@ -13,6 +13,9 @@ struct Transform;
 
 struct SceneOverlay {
     std::vector<Transform> markers;
+    std::vector<Transform> scans;
+    std::vector<Transform> exposedPoints;
+    std::vector<Transform> blockedPoints;
     std::optional<std::uint32_t> viewingGuard;
 };
 
@@ -24,7 +27,8 @@ public:
     Renderer& operator=(const Renderer&) = delete;
 
     void beginFrame(int width, int height, const CameraView& view) const;
-    void drawBox(Vec3 center, Vec3 halfSize, float yaw = 0.0f, float brightness = 1.0f) const;
+    void drawBox(Vec3 center, Vec3 halfSize, float yaw = 0.0f, float brightness = 1.0f,
+                 Vec3 tint = {1.0f, 1.0f, 1.0f}) const;
     void drawOpaqueScene(const SceneSnapshot& scene) const;
     void drawLitScene(int width, int height, const CameraView& view, const SceneSnapshot& scene,
                       const Transform& player, bool showDepth,
@@ -63,6 +67,7 @@ private:
     int viewProjectionLocation_;
     int depthViewProjectionLocation_;
     int brightnessLocation_;
+    int tintLocation_;
     int opacityLocation_;
     int useLightingLocation_;
     int debugDepthRangeLocation_;

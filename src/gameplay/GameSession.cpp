@@ -16,7 +16,7 @@ void GameSession::togglePause() {
 }
 
 void GameSession::step(double seconds, Vec3 player, const Transform& exit, int newAlerts,
-                       std::optional<std::uint32_t> detectedBy) {
+                       std::optional<DetectionSource> detectedBy) {
     if (!playing()) {
         return;
     }

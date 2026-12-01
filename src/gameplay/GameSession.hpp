@@ -6,6 +6,12 @@
 
 namespace umbra {
 enum class SessionState { Title, Playing, Paused, Failed, Escaped };
+enum class DetectionKind { Guard, Monitor };
+
+struct DetectionSource {
+    DetectionKind kind;
+    std::uint32_t id;
+};
 
 class GameSession {
 public:
@@ -14,7 +20,7 @@ public:
     void togglePause();
     void collect() { carrying_ = true; }
     void step(double seconds, Vec3 player, const Transform& exit, int newAlerts,
-              std::optional<std::uint32_t> detectedBy);
+              std::optional<DetectionSource> detectedBy);
 
     SessionState state() const { return state_; }
     bool playing() const { return state_ == SessionState::Playing; }
@@ -22,7 +28,7 @@ public:
     bool missingExhibit() const { return missingExhibit_; }
     double elapsed() const { return elapsed_; }
     int alerts() const { return alerts_; }
-    std::optional<std::uint32_t> detectedBy() const { return detectedBy_; }
+    std::optional<DetectionSource> detectedBy() const { return detectedBy_; }
 
 private:
     SessionState state_;
@@ -30,6 +36,6 @@ private:
     bool missingExhibit_ = false;
     double elapsed_ = 0.0;
     int alerts_ = 0;
-    std::optional<std::uint32_t> detectedBy_;
+    std::optional<DetectionSource> detectedBy_;
 };
 }
