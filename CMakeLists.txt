@@ -11,6 +11,7 @@ add_executable(umbra_gap
     src/app/Window.cpp
     src/gameplay/PlayerController.cpp
     src/gameplay/GrabInteraction.cpp
+    src/gameplay/GameSession.cpp
     src/gameplay/GuardAI.cpp
     src/gameplay/NoiseActions.cpp
     src/gameplay/LightExposure.cpp
@@ -20,12 +21,13 @@ add_executable(umbra_gap
     src/render/Renderer.cpp
     src/render/ShadowPass.cpp
     src/render/SpotlightUniforms.cpp
-    src/scene/World.cpp)
+    src/scene/World.cpp
+    src/ui/SessionPanel.cpp)
 target_sources(umbra_gap PRIVATE src/scene/LevelLoader.cpp)
 target_include_directories(umbra_gap SYSTEM PRIVATE third_party)
 target_compile_features(umbra_gap PRIVATE cxx_std_17)
 set_target_properties(umbra_gap PROPERTIES CXX_EXTENSIONS OFF)
-target_link_libraries(umbra_gap PRIVATE umbra_glew glfw_local opengl32)
+target_link_libraries(umbra_gap PRIVATE umbra_glew glfw_local opengl32 gdi32)
 # Keep the MinGW runtime inside the executable. GLFW uses its explicit import library.
 target_link_options(umbra_gap PRIVATE -static)
 

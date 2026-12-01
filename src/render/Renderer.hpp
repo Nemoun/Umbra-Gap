@@ -23,7 +23,8 @@ public:
     void drawOpaqueScene(const SceneSnapshot& scene) const;
     void drawLitScene(int width, int height, const CameraView& view, const SceneSnapshot& scene,
                       const Transform& player, bool showDepth,
-                      const std::vector<GuardAI>& guards, std::optional<Vec3> decoy);
+                      const std::vector<GuardAI>& guards, std::optional<Vec3> decoy,
+                      const std::optional<Transform>& exhibit, const std::optional<Transform>& exit);
     bool captureLightProbes(const SceneSnapshot& scene, const Transform* players, int count);
     std::optional<LightProbeResult> pollLightProbes(const SceneSnapshot& scene);
     void verifyDepth(int width, int height) const;

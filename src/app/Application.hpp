@@ -4,15 +4,18 @@
 #include "ThirdPersonCamera.hpp"
 #include "Window.hpp"
 #include "../gameplay/GrabInteraction.hpp"
+#include "../gameplay/GameSession.hpp"
 #include "../gameplay/GuardAI.hpp"
 #include "../gameplay/PlayerController.hpp"
 #include "../render/Renderer.hpp"
 #include "../scene/World.hpp"
+#include "../ui/SessionPanel.hpp"
 
 namespace umbra {
 enum class RunMode {
     Interactive, SmokeTest, Milestone2Test, Milestone3Test, Milestone4Test, Milestone5Test,
-    Milestone6Test, Milestone7Test, Milestone8Test, Milestone9Test, Milestone10Test, Milestone11Test
+    Milestone6Test, Milestone7Test, Milestone8Test, Milestone9Test, Milestone10Test, Milestone11Test,
+    Milestone12Test
 };
 
 class Application {
@@ -22,6 +25,7 @@ public:
 
 private:
     void advance(double elapsed, const InputActions& actions);
+    bool shouldQuit(const InputActions& actions) const;
     void drawFrame(int width, int height, bool useLighting = true);
     void drawTestCube(int width, int height) const;
     void verifyMilestone2();
@@ -34,8 +38,11 @@ private:
     void verifyMilestone9();
     void verifyMilestone10();
     void verifyMilestone11();
+    void verifyMilestone12();
     Transform playerTransform() const;
     void updateGuards(const StepSounds& sounds);
+    bool canCollectExhibit() const;
+    void drawSessionPanel(int width, int height);
     void resetPlayer();
     void updateExposureTitle(double now);
 
@@ -44,6 +51,8 @@ private:
     std::string levelName_ = "exhibition";
     Window window_;
     Renderer renderer_;
+    SessionPanel panel_{assetRoot_};
+    GameSession session_;
     ThirdPersonCamera camera_;
     PlayerController player_;
     World world_;

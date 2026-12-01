@@ -44,7 +44,8 @@ std::filesystem::path assetDirectory() {
 
 Application::Application(RunMode mode)
     : mode_(mode), assetRoot_(assetDirectory()), window_(mode != RunMode::Interactive),
-      renderer_(assetRoot_), world_(loadLevel(assetRoot_ / "levels/museum.json", levelName_)) {
+      renderer_(assetRoot_), session_(mode == RunMode::Interactive || mode == RunMode::Milestone12Test),
+      world_(loadLevel(assetRoot_ / "levels/museum.json", levelName_)) {
     resetPlayer();
     updateExposureTitle(0.0);
 }
@@ -111,13 +112,17 @@ void Application::run() {
         verifyMilestone11();
         return;
     }
+    if (mode_ == RunMode::Milestone12Test) {
+        verifyMilestone12();
+        return;
+    }
 
     Input input(window);
     double lastTime = glfwGetTime();
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
         const InputActions actions = input.sample();
-        if (actions.quit || glfwWindowShouldClose(window)) {
+        if (glfwWindowShouldClose(window) || shouldQuit(actions)) {
             break;
         }
 
@@ -131,18 +136,47 @@ void Application::run() {
 
         const double now = glfwGetTime();
         advance(now - lastTime, actions);
+        input.captureCursor(session_.playing());
         lastTime = now;
         drawFrame(width, height);
+        drawSessionPanel(width, height);
         updateExposureTitle(now);
         glfwSwapBuffers(window);
     }
 }
 
+bool Application::shouldQuit(const InputActions& actions) const {
+    return (session_.state() == SessionState::Title && actions.pause) ||
+           (!session_.playing() && actions.quit);
+}
+
 void Application::advance(double elapsed, const InputActions& actions) {
+    const auto state = session_.state();
+    if (state == SessionState::Title) {
+        if (actions.confirm) {
+            session_.restart();
+        }
+        return;
+    }
+    if (actions.pause && (state == SessionState::Playing || state == SessionState::Paused)) {
+        session_.togglePause();
+        accumulator_ = 0.0;
+        interactPending_ = false;
+        decoyPending_ = false;
+        moveCratePending_ = false;
+        toggleLightPending_ = false;
+        switchLevelPending_ = false;
+        resetScenePending_ = false;
+        return;
+    }
+    if (!session_.playing() && !actions.resetScene &&
+        !(actions.confirm && (state == SessionState::Failed || state == SessionState::Escaped))) {
+        return;
+    }
     moveCratePending_ = moveCratePending_ != actions.moveCrate;
     interactPending_ = interactPending_ != actions.interact;
     decoyPending_ = decoyPending_ || actions.throwDecoy;
-    resetScenePending_ = resetScenePending_ || actions.resetScene;
+    resetScenePending_ = resetScenePending_ || actions.resetScene || !session_.playing();
     switchLevelPending_ = switchLevelPending_ != actions.switchLevel;
     toggleLightPending_ = toggleLightPending_ != actions.toggleLight;
     if (actions.holdPatrol) {
@@ -160,7 +194,7 @@ void Application::advance(double elapsed, const InputActions& actions) {
     }
     camera_.orbit(actions.lookX, actions.lookY);
 
-    accumulator_ += std::min(elapsed, maxFrameTime);
+    accumulator_ += resetScenePending_ ? fixedStep : std::min(elapsed, maxFrameTime);
     // Allow for roundoff when frame intervals add up to an exact simulation step.
     while (accumulator_ + 1e-9 >= fixedStep) {
         if (resetScenePending_ || switchLevelPending_) {
@@ -180,6 +214,7 @@ void Application::advance(double elapsed, const InputActions& actions) {
                 break;
             }
             playerExposure_ = {};
+            session_.restart();
             nextExposureTitleUpdate_ = 0.0;
             resetPlayer();
             accumulator_ = 0.0;
@@ -197,7 +232,11 @@ void Application::advance(double elapsed, const InputActions& actions) {
             break;
         }
         if (interactPending_) {
-            grab_.toggle(world_, collision_, player_.position());
+            if (!grab_.held() && canCollectExhibit()) {
+                session_.collect();
+            } else {
+                grab_.toggle(world_, collision_, player_.position());
+            }
             interactPending_ = false;
             nextExposureTitleUpdate_ = 0.0;
             if (!showExposure_) {
@@ -239,6 +278,10 @@ void Application::advance(double elapsed, const InputActions& actions) {
             noises_.footsteps(before, player_.position(), actions.sprint && !grab_.held(), player_.crouching())};
         updateGuards(sounds);
         accumulator_ = std::max(0.0, accumulator_ - fixedStep);
+        if (!session_.playing()) {
+            accumulator_ = 0.0;
+            break;
+        }
     }
 }
 
@@ -249,17 +292,38 @@ Transform Application::playerTransform() const {
 }
 
 void Application::updateGuards(const StepSounds& sounds) {
-    if (guards_.empty()) {
-        return;
-    }
     const auto player = playerTransform();
     const auto light = world_.light();
     const float exposure = !light.enabled ? 0.0f : playerExposure_.usesGpu()
         ? playerExposure_.selected().total()
         : sampleCpuExposure(light, collision_, playerProbePoints(player, light.position)).total();
+    int newAlerts = 0;
+    std::optional<std::uint32_t> detectedBy;
     for (auto& guard : guards_) {
+        const float previousAlert = guard.alert();
         guard.step(static_cast<float>(fixedStep), player, exposure, collision_, holdPatrol_, sounds);
+        newAlerts += previousAlert < 0.60f && guard.alert() >= 0.60f;
+        if (guard.detected() && !detectedBy) {
+            detectedBy = guard.id();
+        }
     }
+    if (mode_ == RunMode::Interactive || mode_ == RunMode::Milestone12Test) {
+        session_.step(fixedStep, player.center, world_.definition().exit, newAlerts, detectedBy);
+    }
+}
+
+bool Application::canCollectExhibit() const {
+    if (session_.carrying() || (mode_ != RunMode::Interactive && mode_ != RunMode::Milestone12Test)) {
+        return false;
+    }
+    const ObjectId exhibit = world_.definition().objective;
+    const Vec3 target = world_.transform(exhibit).center;
+    const Vec3 player = playerTransform().center;
+    if (std::hypot(target.x - player.x, target.y - player.y, target.z - player.z) > 1.6f) {
+        return false;
+    }
+    const auto hit = collision_.castSegment(player, target, CollisionMask::Sight);
+    return !hit || hit->object == exhibit;
 }
 
 void Application::drawFrame(int width, int height, bool useLighting) {
@@ -269,12 +333,46 @@ void Application::drawFrame(int width, int height, bool useLighting) {
     const SceneSnapshot scene = world_.snapshot();
     if (useLighting) {
         playerExposure_.update(scene, player, renderer_.pollLightProbes(scene));
-        renderer_.drawLitScene(width, height, view, scene, player, showShadowDepth_, guards_, noises_.decoyPosition());
+        const bool showObjectives = mode_ == RunMode::Interactive || mode_ == RunMode::Milestone12Test;
+        const auto exhibit = showObjectives && !session_.carrying()
+            ? std::optional<Transform>{world_.transform(world_.definition().objective)} : std::nullopt;
+        const auto exit = showObjectives ? std::optional<Transform>{world_.definition().exit} : std::nullopt;
+        renderer_.drawLitScene(width, height, view, scene, player, showShadowDepth_, guards_,
+                               noises_.decoyPosition(), exhibit, exit);
         return;
     }
     renderer_.beginFrame(width, height, view);
     renderer_.drawOpaqueScene(scene);
     renderer_.drawBox(player.center, player.halfSize, player.yaw);
+}
+
+void Application::drawSessionPanel(int width, int height) {
+    char result[96];
+    std::snprintf(result, sizeof(result), "Time %.1f s  |  Alerts %d", session_.elapsed(), session_.alerts());
+    switch (session_.state()) {
+    case SessionState::Title:
+        panel_.draw(width, height, "UMBRA GAP", "Take the exhibit. Reach the exit.",
+                    "Enter  Start     Esc or X  Quit", true);
+        break;
+    case SessionState::Paused:
+        panel_.draw(width, height, "Paused", result, "Esc  Resume     R  Restart     X  Quit", true);
+        break;
+    case SessionState::Failed:
+        panel_.draw(width, height, "Detected", "Spotted by guard " + std::to_string(*session_.detectedBy()),
+                    "Enter or R  Retry     X  Quit", true);
+        break;
+    case SessionState::Escaped:
+        panel_.draw(width, height, "Escaped with the exhibit", result, "Enter or R  Play again     X  Quit", true);
+        break;
+    case SessionState::Playing: {
+        const char* goal = session_.missingExhibit() ? "You still need the exhibit" :
+            session_.carrying() ? "Reach the exit" : "Take the exhibit";
+        const char* detail = canCollectExhibit() && !grab_.held() ? "E  Take exhibit" :
+            session_.carrying() ? "Look for the exit marker on the floor." : "Look for the exhibit in the display.";
+        panel_.draw(width, height, goal, detail, "Esc  Pause", false);
+        break;
+    }
+    }
 }
 
 void Application::updateExposureTitle(double now) {
@@ -1117,6 +1215,125 @@ void Application::verifyMilestone11() {
     }
     std::printf("Crouch passed quietly; sprint triggered investigation. Decoy reached within %.3f m; guard searched and returned with 0%% alert\n",
                 arrival);
+}
+
+void Application::verifyMilestone12() {
+    InputActions quit;
+    quit.quit = true;
+    InputActions confirm;
+    confirm.confirm = true;
+    InputActions pause;
+    pause.pause = true;
+    if (!shouldQuit(pause) || !shouldQuit(quit)) {
+        throw std::runtime_error("M12 test failed: title did not accept quit shortcuts");
+    }
+    InputActions interact;
+    interact.interact = true;
+    InputActions reset;
+    reset.resetScene = true;
+    const auto walk = [&](float strafe, float forward, int steps, bool crouch = false) {
+        InputActions actions;
+        actions.strafe = strafe;
+        actions.forward = forward;
+        actions.crouch = crouch;
+        for (int i = 0; i < steps; ++i) {
+            advance(fixedStep, actions);
+        }
+    };
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    drawFrame(width, height);
+    drawSessionPanel(width, height);
+    std::vector<unsigned char> panelPixels(static_cast<std::size_t>(width) * 40 * 4);
+    glReadPixels(0, height / 2, width, 40, GL_RGBA, GL_UNSIGNED_BYTE, panelPixels.data());
+    std::size_t ink = 0;
+    for (std::size_t i = 0; i < panelPixels.size(); i += 4) {
+        ink += panelPixels[i] > 220 && panelPixels[i + 1] > 230 && panelPixels[i + 2] > 230;
+    }
+    walk(0.0f, 1.0f, 60);
+    if (ink < 40 || session_.state() != SessionState::Title || session_.elapsed() != 0.0 ||
+        player_.position().z != 0.0f) {
+        throw std::runtime_error("M12 test failed: title did not render or simulated gameplay");
+    }
+    advance(fixedStep, confirm);
+    if (shouldQuit(pause) || shouldQuit(quit)) {
+        throw std::runtime_error("M12 test failed: play state accepted a menu quit shortcut");
+    }
+    advance(fixedStep, interact);
+    if (session_.carrying()) {
+        throw std::runtime_error("M12 test failed: collected an exhibit from spawn");
+    }
+    walk(-1.0f, 0.0f, 38);
+    walk(0.0f, 1.0f, 31);
+    if (!session_.missingExhibit() || !session_.playing()) {
+        throw std::runtime_error("M12 test failed: exit did not require the exhibit");
+    }
+
+    advance(fixedStep, pause);
+    if (!shouldQuit(quit) || shouldQuit(pause)) {
+        throw std::runtime_error("M12 test failed: pause menu quit or resume shortcut");
+    }
+    const auto pausedTime = session_.elapsed();
+    const auto pausedPlayer = player_.position();
+    const auto pausedGuard = guards_.front().position();
+    const auto pausedAlert = guards_.front().alert();
+    walk(1.0f, 0.0f, 120);
+    if (session_.state() != SessionState::Paused || session_.elapsed() != pausedTime ||
+        player_.position().x != pausedPlayer.x || guards_.front().position().x != pausedGuard.x ||
+        guards_.front().alert() != pausedAlert) {
+        throw std::runtime_error("M12 test failed: pause advanced the simulation");
+    }
+    advance(fixedStep, pause);
+    walk(0.0f, -1.0f, 31);
+    walk(1.0f, 0.0f, 126);
+    walk(0.0f, 1.0f, 140, true);
+    advance(fixedStep, interact);
+    if (!session_.carrying() || !session_.playing() || session_.missingExhibit()) {
+        throw std::runtime_error("M12 test failed: could not take the exhibit in the exhibition");
+    }
+    walk(0.0f, -1.0f, 140, true);
+    walk(-1.0f, 0.0f, 126);
+    walk(0.0f, 1.0f, 31);
+    const auto finishTime = session_.elapsed();
+    walk(0.0f, 1.0f, 60);
+    if (session_.state() != SessionState::Escaped || session_.elapsed() != finishTime || !shouldQuit(quit)) {
+        throw std::runtime_error("M12 test failed: exit did not settle exactly once");
+    }
+
+    const auto verifyReset = [&] {
+        if (!session_.playing() || session_.carrying() || session_.elapsed() != 0.0 || session_.alerts() != 0 ||
+            session_.missingExhibit() || session_.detectedBy() || grab_.held() || noises_.decoyPosition() ||
+            guards_.front().alert() != 0.0f || guards_.front().detected()) {
+            throw std::runtime_error("M12 test failed: restart leaked previous run state");
+        }
+    };
+    advance(fixedStep, confirm);
+    verifyReset();
+    InputActions courtyard;
+    courtyard.switchLevel = true;
+    courtyard.holdPatrol = true;
+    advance(fixedStep, courtyard);
+    walk(0.0f, 1.0f, 60);
+    walk(0.0f, 0.0f, 300);
+    if (session_.state() != SessionState::Failed || session_.detectedBy() != 101u || session_.alerts() != 1 ||
+        !shouldQuit(quit)) {
+        throw std::runtime_error("M12 test failed: detection did not record guard and alert");
+    }
+    advance(fixedStep, confirm);
+    verifyReset();
+    walk(0.0f, 1.0f, 30);
+    advance(fixedStep, reset);
+    verifyReset();
+
+    GameSession simultaneous(false);
+    simultaneous.collect();
+    const auto& exit = world_.definition().exit;
+    simultaneous.step(fixedStep, exit.center, exit, 1, 101u);
+    if (simultaneous.state() != SessionState::Failed) {
+        throw std::runtime_error("M12 test failed: extraction overrode detection on the same step");
+    }
+    std::printf("Title rendered; early exit blocked; pause froze state; exhibition escaped in %.2f s; "
+                "detection and three restarts verified\n", finishTime);
 }
 
 }

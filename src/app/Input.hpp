@@ -10,7 +10,9 @@ struct InputActions {
     float lookY = 0.0f;
     bool sprint = false;
     bool crouch = false;
+    bool pause = false;
     bool quit = false;
+    bool confirm = false;
     bool moveCrate = false;
     bool interact = false;
     bool throwDecoy = false;
@@ -27,12 +29,17 @@ class Input {
 public:
     explicit Input(GLFWwindow* window);
     InputActions sample();
+    void captureCursor(bool captured);
 
 private:
     GLFWwindow* window_;
     double cursorX_ = 0.0;
     double cursorY_ = 0.0;
     bool hasCursorSample_ = false;
+    bool cursorCaptured_ = false;
+    bool pauseHeld_ = false;
+    bool quitHeld_ = false;
+    bool confirmHeld_ = false;
     bool moveCrateHeld_ = false;
     bool interactHeld_ = false;
     bool throwDecoyHeld_ = false;

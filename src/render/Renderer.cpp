@@ -306,7 +306,8 @@ std::optional<LightProbeResult> Renderer::pollLightProbes(const SceneSnapshot& s
 
 void Renderer::drawLitScene(int width, int height, const CameraView& view, const SceneSnapshot& scene,
                             const Transform& player, bool showDepth,
-                            const std::vector<GuardAI>& guards, std::optional<Vec3> decoy) {
+                            const std::vector<GuardAI>& guards, std::optional<Vec3> decoy,
+                            const std::optional<Transform>& exhibit, const std::optional<Transform>& exit) {
     const SceneLight& light = scene.light;
     const Spotlight spotlight = makeSpotlight(light);
     if (light.enabled || showDepth) {
@@ -343,6 +344,21 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     glUniform1i(useLightingLocation_, GL_FALSE);
     if (decoy) {
         drawBox({decoy->x, decoy->y + 0.09f, decoy->z}, {0.11f, 0.09f, 0.11f});
+    }
+    if (exhibit) {
+        const auto p = exhibit->center;
+        drawBox({p.x, p.y + exhibit->halfSize.y + 0.18f, p.z},
+                {0.18f, 0.18f, 0.18f}, 0.78f, 1.0f);
+    }
+    if (exit) {
+        auto marker = exit->center;
+        marker.y -= exit->halfSize.y - 0.015f;
+        const float yaw = exit->yaw;
+        for (const float side : {-1.0f, 1.0f}) {
+            const float offset = side * exit->halfSize.z;
+            drawBox({marker.x + offset * std::sin(yaw), marker.y, marker.z + offset * std::cos(yaw)},
+                    {exit->halfSize.x, 0.015f, 0.035f}, yaw);
+        }
     }
     for (const auto& guard : guards) {
         const Vec3 feet = guard.position();

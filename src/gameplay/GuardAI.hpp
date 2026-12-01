@@ -15,6 +15,7 @@ public:
     Vec3 position() const { return position_; }
     float yaw() const { return yaw_; }
     float alert() const { return alert_; }
+    std::uint32_t id() const { return route_.id; }
     bool seesPlayer() const { return seesPlayer_; }
     bool detected() const { return detected_; }
     GuardActivity activity() const { return activity_; }

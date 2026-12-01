@@ -4,8 +4,14 @@
 #include <GLFW/glfw3.h>
 
 namespace umbra {
-Input::Input(GLFWwindow* window) : window_(window) {
-    glfwSetInputMode(window_, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+Input::Input(GLFWwindow* window) : window_(window) {}
+
+void Input::captureCursor(bool captured) {
+    if (cursorCaptured_ != captured) {
+        glfwSetInputMode(window_, GLFW_CURSOR, captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+        cursorCaptured_ = captured;
+        hasCursorSample_ = false;
+    }
 }
 
 InputActions Input::sample() {
@@ -23,13 +29,15 @@ InputActions Input::sample() {
     actions.forward = static_cast<float>(held(GLFW_KEY_W) - held(GLFW_KEY_S));
     actions.sprint = held(GLFW_KEY_LEFT_SHIFT) || held(GLFW_KEY_RIGHT_SHIFT);
     actions.crouch = held(GLFW_KEY_LEFT_CONTROL) || held(GLFW_KEY_RIGHT_CONTROL);
-    actions.quit = held(GLFW_KEY_ESCAPE);
     const auto pressed = [&held](int key, bool& wasHeld) {
         const bool isHeld = held(key);
         const bool justPressed = isHeld && !wasHeld;
         wasHeld = isHeld;
         return justPressed;
     };
+    actions.pause = pressed(GLFW_KEY_ESCAPE, pauseHeld_);
+    actions.quit = pressed(GLFW_KEY_X, quitHeld_);
+    actions.confirm = pressed(GLFW_KEY_ENTER, confirmHeld_);
     actions.moveCrate = pressed(GLFW_KEY_B, moveCrateHeld_);
     actions.interact = pressed(GLFW_KEY_E, interactHeld_);
     actions.throwDecoy = pressed(GLFW_KEY_Q, throwDecoyHeld_);
