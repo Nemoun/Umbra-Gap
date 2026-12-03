@@ -14,7 +14,8 @@ public:
     VolumetricLightPass& operator=(const VolumetricLightPass&) = delete;
 
     void draw(int width, int height, const CameraView& view, const SceneLights& lights,
-              const ShadowMatrices& matrices, float focal, float nearPlane, float farPlane);
+              const ShadowMatrices& matrices, float focal, float nearPlane, float farPlane,
+              unsigned int sceneDepth = 0, float scatteringScale = 1.0f);
 
 private:
     ShaderProgram shader_;
@@ -24,6 +25,7 @@ private:
     int rayRight_;
     int rayUp_;
     int depthRange_;
+    int scatteringScale_;
     unsigned int depthTexture_ = 0;
     int width_ = 0;
     int height_ = 0;

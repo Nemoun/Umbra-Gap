@@ -9,6 +9,7 @@ uniform vec3 uForward;
 uniform vec3 uRayRight;
 uniform vec3 uRayUp;
 uniform vec2 uDepthRange;
+uniform float uScatteringScale;
 
 // Clip a world-space ray against the six planes of the spotlight's shadow frustum.
 bool clipToLight(vec4 origin, vec4 direction, inout float entry, inout float exit) {
@@ -73,5 +74,5 @@ void main() {
                            * phase * transmission;
         }
     }
-    fragmentColor = vec4(lamp.color * (1.0 - exp(-0.42 * scattering * stride)), 0.0);
+    fragmentColor = vec4(lamp.color * (1.0 - exp(-0.42 * scattering * stride)) * uScatteringScale, 0.0);
 }

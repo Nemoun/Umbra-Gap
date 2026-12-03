@@ -197,6 +197,12 @@ LevelDefinition decodeLevel(const Field& level) {
         SceneLight moon;
         moon.direction = lightDirection(field.at("direction"));
         readLightOutput(field, moon);
+        if (field.has("visualIntensityScale")) {
+            moon.visualIntensityScale = field.at("visualIntensityScale").number();
+            if (moon.visualIntensityScale < 0.0f || moon.visualIntensityScale > 8.0f) {
+                field.at("visualIntensityScale").fail("expected a visual scale in [0, 8]");
+            }
+        }
         moon.directional = true;
         const auto ground = std::find_if(definition.boxes.begin(), definition.boxes.end(),
             [](const SceneBox& box) { return box.id == ObjectId::Ground; })->transform;

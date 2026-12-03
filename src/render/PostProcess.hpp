@@ -1,0 +1,64 @@
+#pragma once
+
+#include "ShaderProgram.hpp"
+#include "../math/Vec3.hpp"
+
+#include <array>
+
+namespace umbra {
+struct CameraView;
+
+struct PostEffects {
+    bool ambientOcclusion = true;
+    bool bloom = true;
+    bool toneMapping = true;
+};
+
+class PostProcess {
+public:
+    explicit PostProcess(const std::filesystem::path& assets);
+    ~PostProcess();
+    PostProcess(const PostProcess&) = delete;
+    PostProcess& operator=(const PostProcess&) = delete;
+
+    void beginScene(int width, int height, Vec3 background);
+    void composite(const CameraView& view, float focal, float nearPlane, float farPlane, bool occlusion);
+    void beginTransparency() const;
+    void present(const PostEffects& effects) const;
+    unsigned int sceneDepth() const { return depth_; }
+
+private:
+    struct Target {
+        unsigned int framebuffer = 0;
+        unsigned int texture = 0;
+    };
+    void resize(int width, int height);
+
+    ShaderProgram occlusion_;
+    ShaderProgram occlusionBlur_;
+    ShaderProgram combine_;
+    ShaderProgram bloomExtract_;
+    ShaderProgram bloomBlur_;
+    ShaderProgram present_;
+    int occlusionProjection_;
+    int occlusionBasis_;
+    int occlusionRange_;
+    int blurOcclusionRange_;
+    int blurOcclusionStep_;
+    int combineRange_;
+    int combineEnabled_;
+    int bloomStep_;
+    int presentBloom_;
+    int presentToneMap_;
+
+    unsigned int sceneFramebuffer_ = 0;
+    unsigned int compositeFramebuffer_ = 0;
+    std::array<unsigned int, 3> sceneColors_{};
+    unsigned int depth_ = 0;
+    unsigned int compositeColor_ = 0;
+    std::array<Target, 2> occlusionTargets_{};
+    std::array<Target, 2> bloomTargets_{};
+    int width_ = 0;
+    int height_ = 0;
+};
+}

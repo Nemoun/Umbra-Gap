@@ -50,6 +50,9 @@ InputActions Input::sample() {
     actions.toggleExposure = pressed(GLFW_KEY_F3, toggleExposureHeld_);
     actions.toggleShadowCaching = pressed(GLFW_KEY_F6, toggleShadowCachingHeld_);
     actions.toggleVolumetricLighting = pressed(GLFW_KEY_F7, toggleVolumetricLightingHeld_);
+    actions.toggleAmbientOcclusion = pressed(GLFW_KEY_F8, toggleAmbientOcclusionHeld_);
+    actions.toggleBloom = pressed(GLFW_KEY_F9, toggleBloomHeld_);
+    actions.toggleToneMapping = pressed(GLFW_KEY_F10, toggleToneMappingHeld_);
     actions.toggleDebug = pressed(GLFW_KEY_F1, toggleDebugHeld_);
     actions.guardView = pressed(GLFW_KEY_TAB, guardViewHeld_);
 

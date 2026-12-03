@@ -1,6 +1,7 @@
 #pragma once
 
 #include "LightProbePass.hpp"
+#include "PostProcess.hpp"
 #include "ShaderProgram.hpp"
 #include "ShadowPass.hpp"
 #include "VolumetricLightPass.hpp"
@@ -45,6 +46,8 @@ public:
     std::optional<LightProbeResult> pollLightProbes(const SceneSnapshot& scene);
     void setShadowCaching(bool enabled) { shadowCaching_ = enabled; }
     void setVolumetricLighting(bool enabled) { volumetricLighting_ = enabled; }
+    void setPostProcessing(bool enabled) { postProcessing_ = enabled; }
+    void setPostEffects(PostEffects effects) { postEffects_ = effects; }
     ShadowStats shadowStats() const { return shadowStats_; }
     std::optional<double> shadowGpuMilliseconds() { return shadowPass_.gpuMilliseconds(); }
     void verifyDepth(int width, int height) const;
@@ -60,6 +63,7 @@ private:
         int rotation;
     };
     void drawGeometry(const Transform& transform, const BoxUniforms& uniforms) const;
+    void prepareGeometry(int width, int height, const CameraView& view, bool hdr) const;
     void drawGlass(const SceneSnapshot& scene) const;
     ShadowMatrices updateShadows(const SceneSnapshot& scene, const Transform* players, int count,
                                  bool showDepth = false);
@@ -78,11 +82,14 @@ private:
     ShadowPass shadowPass_;
     LightProbePass lightProbePass_;
     VolumetricLightPass volumetricPass_;
+    PostProcess postProcess_;
     LightUniforms lightUniforms_;
     std::array<CachedShadow, maxSceneLights> shadowCache_;
     std::uint64_t shadowGeneration_ = 0;
     bool shadowCaching_ = true;
     bool volumetricLighting_ = false;
+    bool postProcessing_ = false;
+    PostEffects postEffects_;
     ShadowStats shadowStats_;
     BoxUniforms boxUniforms_;
     BoxUniforms depthBoxUniforms_;
@@ -92,6 +99,9 @@ private:
     int tintLocation_;
     int opacityLocation_;
     int useLightingLocation_;
+    int hdrLocation_;
+    int separateAmbientLocation_;
+    int emissionLocation_;
     int debugDepthRangeLocation_;
     unsigned int vertexArray_ = 0;
     unsigned int vertexBuffer_ = 0;

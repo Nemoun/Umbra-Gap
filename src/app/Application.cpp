@@ -52,12 +52,15 @@ std::filesystem::path assetDirectory() {
 Application::Application(RunMode mode)
     : mode_(mode), assetRoot_(assetDirectory()),
       levelName_(mode == RunMode::Interactive || mode == RunMode::Milestone13Test ||
-                  mode == RunMode::Milestone14Test || mode == RunMode::Milestone15Test ? "museum" : "exhibition"),
+                  mode == RunMode::Milestone14Test || mode == RunMode::Milestone15Test ||
+                  mode == RunMode::Milestone17Test ? "museum" : "exhibition"),
       window_(mode != RunMode::Interactive), renderer_(assetRoot_), session_(usesSession()),
       world_(loadLevel(assetRoot_ / "levels/museum.json", levelName_)) {
     resetPlayer();
-    volumetricLighting_ = mode == RunMode::Interactive || mode == RunMode::Milestone16Test;
+    const bool usePost = mode == RunMode::Interactive || mode == RunMode::Milestone17Test;
+    volumetricLighting_ = usePost || mode == RunMode::Milestone16Test;
     renderer_.setVolumetricLighting(volumetricLighting_);
+    renderer_.setPostProcessing(usePost);
     updateExposureTitle(0.0);
 }
 
@@ -148,6 +151,10 @@ void Application::run() {
         verifyMilestone16();
         return;
     }
+    if (mode_ == RunMode::Milestone17Test) {
+        verifyMilestone17();
+        return;
+    }
 
     Input input(window);
     double lastTime = glfwGetTime();
@@ -230,6 +237,13 @@ void Application::advance(double elapsed, const InputActions& actions) {
         renderer_.setVolumetricLighting(volumetricLighting_);
         nextExposureTitleUpdate_ = 0.0;
     }
+    if (actions.toggleAmbientOcclusion || actions.toggleBloom || actions.toggleToneMapping) {
+        postEffects_.ambientOcclusion ^= actions.toggleAmbientOcclusion;
+        postEffects_.bloom ^= actions.toggleBloom;
+        postEffects_.toneMapping ^= actions.toggleToneMapping;
+        renderer_.setPostEffects(postEffects_);
+        nextExposureTitleUpdate_ = 0.0;
+    }
     if (actions.toggleShadowCaching) {
         shadowCaching_ = !shadowCaching_;
         renderer_.setShadowCaching(shadowCaching_);
@@ -252,7 +266,8 @@ void Application::advance(double elapsed, const InputActions& actions) {
             std::string next = levelName_;
             if (switchLevelPending_) {
                 if (mode_ == RunMode::Interactive || mode_ == RunMode::Milestone13Test ||
-                    mode_ == RunMode::Milestone14Test || mode_ == RunMode::Milestone15Test) {
+                    mode_ == RunMode::Milestone14Test || mode_ == RunMode::Milestone15Test ||
+                    mode_ == RunMode::Milestone17Test) {
                     next = levelName_ == "museum" ? "courtyard" :
                            levelName_ == "courtyard" ? "exhibition" : "museum";
                 } else {
@@ -398,7 +413,7 @@ void Application::addFlashlights(SceneLights& lights) const {
 bool Application::usesSession() const {
     return mode_ == RunMode::Interactive || mode_ == RunMode::Milestone12Test ||
            mode_ == RunMode::Milestone13Test || mode_ == RunMode::Milestone14Test ||
-           mode_ == RunMode::Milestone15Test;
+           mode_ == RunMode::Milestone15Test || mode_ == RunMode::Milestone17Test;
 }
 
 std::optional<std::size_t> Application::switchTarget() const {
@@ -743,6 +758,9 @@ void Application::updateExposureTitle(double now) {
     if (!volumetricLighting_ && mode_ == RunMode::Interactive) {
         baseTitle += " | Beam off (F7)";
     }
+    if (!postEffects_.ambientOcclusion) baseTitle += " | SSAO off (F8)";
+    if (!postEffects_.bloom) baseTitle += " | Bloom off (F9)";
+    if (!postEffects_.toneMapping) baseTitle += " | Tone map off (F10)";
     if (showShadowStats_ || showDebug_) {
         const auto stats = renderer_.shadowStats();
         char shadows[96];
@@ -2198,6 +2216,131 @@ void Application::verifyMilestone16() {
         wallShadow > 1 || cameraDepth > 1 || lampMoved > 1 || lampOff != 0 || std::abs(resized - clear) > 2) {
         throw std::runtime_error("M16 test failed: unexpected beam brightness after occlusion, movement or resize");
     }
+}
+
+void Application::verifyMilestone17() {
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    InputActions start;
+    start.confirm = true;
+    advance(fixedStep, start);
+    InputActions top;
+    top.toggleFixedCamera = true;
+    top.holdPatrol = true;
+    advance(fixedStep, top);
+    drawFrame(width, height);
+    glFinish();
+    drawFrame(width, height);
+    const auto baseline = playerExposure_.comparison();
+    if (!baseline) throw std::runtime_error("M17 test failed: missing initial gameplay probes");
+    for (const auto effect : {&InputActions::toggleAmbientOcclusion, &InputActions::toggleBloom,
+                              &InputActions::toggleToneMapping}) {
+        InputActions input;
+        input.*effect = true;
+        advance(fixedStep, input);
+        drawFrame(width, height);
+        glFinish();
+        drawFrame(width, height);
+        const auto comparison = playerExposure_.comparison();
+        if (!comparison || baseline->gpu.exposures[0].points != comparison->gpu.exposures[0].points ||
+            baseline->cpu.points != comparison->cpu.points) {
+            throw std::runtime_error("M17 test failed: a visual toggle changed gameplay light probes");
+        }
+    }
+
+    auto scene = world_.snapshot();
+    ++scene.generation;
+    const auto moon = scene.lights[1];
+    auto lamp = scene.lights[0];
+    const Transform player{{-20.0f, 0.7f, 0.0f}, {0.25f, 0.7f, 0.25f}};
+    const CameraView topView{{0.0f, 5.0f, 0.0f}, {1.0f, 0.0f, 0.0f},
+                             {0.0f, 0.0f, -1.0f}, {0.0f, -1.0f, 0.0f}};
+    const CameraView frontView{{0.0f, 1.0f, 4.0f}, {1.0f, 0.0f, 0.0f},
+                               {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, -1.0f}};
+    const auto render = [&](const CameraView& view, PostEffects effects) {
+        renderer_.setPostEffects(effects);
+        ++scene.frame;
+        renderer_.pollLightProbes(scene);
+        renderer_.drawLitScene(width, height, view, scene, player, false, {}, {}, {}, {});
+        glFinish();
+    };
+    const auto greenAtFloor = [&](float x, float z) {
+        const float scale = height * 1.73f / 10.0f;
+        return readGreen(width / 2 + static_cast<int>(x * scale), height / 2 - static_cast<int>(z * scale));
+    };
+    scene.boxes = {{ObjectId::Ground, {{0.0f, -0.15f, 0.0f}, {5.0f, 0.15f, 5.0f}}, 0.60f},
+                   {ObjectId::DisplayBase, {{0.0f, 0.31f, 0.0f}, {0.7f, 0.31f, 0.7f}}, 0.60f}};
+    scene.lights = {};
+    render(topView, {false, false, true});
+    const int contactWithout = greenAtFloor(0.86f, 0.04f);
+    const int openWithout = greenAtFloor(2.5f, 0.0f);
+    render(topView, {true, false, true});
+    const int contactWith = greenAtFloor(0.86f, 0.04f);
+    const int openWith = greenAtFloor(2.5f, 0.0f);
+    if (contactWithout - contactWith < 4 || std::abs(openWithout - openWith) > 1) {
+        std::fprintf(stderr, "Contact %d/%d, open %d/%d\n", contactWithout, contactWith, openWithout, openWith);
+        throw std::runtime_error("M17 test failed: SSAO must darken the contact without dimming open floor");
+    }
+
+    scene.lights[1] = moon;
+    render(topView, {false, false, true});
+    const int moonOpen = greenAtFloor(2.5f, 0.0f);
+    const int moonShadow = greenAtFloor(0.30f, -1.20f);
+    if (moonOpen - moonShadow < 10) {
+        throw std::runtime_error("M17 test failed: moonlit floor and pillar shadow lack contrast");
+    }
+
+    lamp.position = {0.0f, 1.0f, -2.0f};
+    scene.lights = {lamp};
+    scene.boxes = {{ObjectId::LampHead, {{0.0f, 1.0f, -2.0f}, {0.32f, 0.18f, 0.20f}}, 0.75f}};
+    const auto lampSamples = [&] {
+        return std::array<int, 2>{readGreen(width / 2, height / 2), readGreen(width / 2 + 30, height / 2)};
+    };
+    renderer_.setVolumetricLighting(false);
+    render(frontView, {false, false, true});
+    const auto mapped = lampSamples();
+    render(frontView, {false, true, true});
+    const auto bloom = lampSamples();
+    render(frontView, {false, false, false});
+    const auto clipped = lampSamples();
+    if (bloom[1] - mapped[1] < 4 || mapped[0] >= clipped[0] || clipped[0] < 250) {
+        std::fprintf(stderr, "Lamp center %d/%d, halo %d/%d\n", mapped[0], clipped[0], mapped[1], bloom[1]);
+        throw std::runtime_error("M17 test failed: bloom halo or highlight roll-off missing");
+    }
+
+    width = width / 2 + 1;
+    height = height / 2 + 1;
+    render(frontView, {});
+    if (readGreen(width / 2, height / 2) < 220) {
+        throw std::runtime_error("M17 test failed: HDR targets did not follow the render size");
+    }
+
+    lamp.position = {0.0f, 2.0f, 0.0f};
+    lamp.direction = {0.0f, 0.0f, 1.0f};
+    lamp.innerAngle = 0.30f;
+    lamp.outerAngle = 0.50f;
+    scene.lights = {lamp};
+    scene.boxes.clear();
+    const CameraView sideView{{-6.0f, 2.0f, 4.0f}, {0.0f, 0.0f, 1.0f},
+                              {0.0f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f}};
+    const auto beamDifference = [&] {
+        renderer_.setVolumetricLighting(false);
+        render(sideView, {true, false, true});
+        const int baseline = readGreen(width / 2, height / 2);
+        renderer_.setVolumetricLighting(true);
+        render(sideView, {true, false, true});
+        return readGreen(width / 2, height / 2) - baseline;
+    };
+    const int clearBeam = beamDifference();
+    scene.boxes = {{ObjectId::ThinWall, {{-3.5f, 2.0f, 4.0f}, {0.10f, 3.0f, 3.0f}}, 0.60f,
+                    CollisionMask::None}};
+    if (clearBeam < 12 || std::abs(beamDifference()) > 1) {
+        throw std::runtime_error("M17 test failed: the HDR beam ignored the opaque scene depth");
+    }
+    std::printf("SSAO contact %d -> %d (open %d -> %d); moon open/shadow %d/%d; bloom halo %d -> %d; "
+                "lamp highlight clamp/tone map %d/%d. Gameplay probes identical.\n",
+                contactWithout, contactWith, openWithout, openWith, moonOpen, moonShadow,
+                mapped[1], bloom[1], clipped[0], mapped[0]);
 }
 
 }

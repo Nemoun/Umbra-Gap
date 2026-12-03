@@ -13,7 +13,8 @@ VolumetricLightPass::VolumetricLightPass(const std::filesystem::path& assetRoot)
       forward_(shader_.uniformLocation("uForward")),
       rayRight_(shader_.uniformLocation("uRayRight")),
       rayUp_(shader_.uniformLocation("uRayUp")),
-      depthRange_(shader_.uniformLocation("uDepthRange")) {
+      depthRange_(shader_.uniformLocation("uDepthRange")),
+      scatteringScale_(shader_.uniformLocation("uScatteringScale")) {
     shader_.bind();
     glUniform1i(shader_.uniformLocation("uSceneDepth"), 1);
     glGenTextures(1, &depthTexture_);
@@ -30,17 +31,20 @@ VolumetricLightPass::~VolumetricLightPass() {
 }
 
 void VolumetricLightPass::draw(int width, int height, const CameraView& view, const SceneLights& lights,
-                               const ShadowMatrices& matrices, float focal, float nearPlane, float farPlane) {
-    // Copy the opaque depth written into the window before drawing the full-screen triangle.
+                               const ShadowMatrices& matrices, float focal, float nearPlane, float farPlane,
+                               unsigned int sceneDepth, float scatteringScale) {
     glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D, depthTexture_);
-    if (width_ != width || height_ != height) {
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, width, height,
-                     0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
-        width_ = width;
-        height_ = height;
+    glBindTexture(GL_TEXTURE_2D, sceneDepth ? sceneDepth : depthTexture_);
+    if (!sceneDepth) {
+        // The direct-to-window path needs a copy. The HDR path already owns a depth texture.
+        if (width_ != width || height_ != height) {
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, width, height,
+                         0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
+            width_ = width;
+            height_ = height;
+        }
+        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
     }
-    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
 
     shader_.bind();
     uniforms_.upload(lights, matrices);
@@ -50,6 +54,7 @@ void VolumetricLightPass::draw(int width, int height, const CameraView& view, co
     glUniform3f(rayRight_, view.right.x * horizontal, view.right.y * horizontal, view.right.z * horizontal);
     glUniform3f(rayUp_, view.up.x / focal, view.up.y / focal, view.up.z / focal);
     glUniform2f(depthRange_, nearPlane, farPlane);
+    glUniform1f(scatteringScale_, scatteringScale);
     glDisable(GL_DEPTH_TEST);
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, GL_ONE);

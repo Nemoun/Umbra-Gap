@@ -25,6 +25,9 @@ struct InputActions {
     bool toggleExposure = false;
     bool toggleShadowCaching = false;
     bool toggleVolumetricLighting = false;
+    bool toggleAmbientOcclusion = false;
+    bool toggleBloom = false;
+    bool toggleToneMapping = false;
     bool toggleDebug = false;
     bool guardView = false;
 };
@@ -56,6 +59,9 @@ private:
     bool toggleExposureHeld_ = false;
     bool toggleShadowCachingHeld_ = false;
     bool toggleVolumetricLightingHeld_ = false;
+    bool toggleAmbientOcclusionHeld_ = false;
+    bool toggleBloomHeld_ = false;
+    bool toggleToneMappingHeld_ = false;
     bool toggleDebugHeld_ = false;
     bool guardViewHeld_ = false;
 };

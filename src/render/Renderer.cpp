@@ -201,6 +201,7 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       debugShader_(assetRoot / "shaders/shadow/debug.vert", assetRoot / "shaders/shadow/debug.frag"),
       lightProbePass_(assetRoot),
       volumetricPass_(assetRoot),
+      postProcess_(assetRoot),
       lightUniforms_(shader_, true),
       boxUniforms_(shader_),
       depthBoxUniforms_(depthShader_),
@@ -210,6 +211,9 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       tintLocation_(shader_.uniformLocation("uTint")),
       opacityLocation_(shader_.uniformLocation("uOpacity")),
       useLightingLocation_(shader_.uniformLocation("uUseLighting")),
+      hdrLocation_(shader_.uniformLocation("uHdr")),
+      separateAmbientLocation_(shader_.uniformLocation("uSeparateAmbient")),
+      emissionLocation_(shader_.uniformLocation("uEmission")),
       debugDepthRangeLocation_(debugShader_.uniformLocation("uDepthRange")) {
     const int debugDepthLocation = debugShader_.uniformLocation("uShadowDepth");
     debugShader_.bind();
@@ -241,15 +245,21 @@ Renderer::~Renderer() {
 }
 
 void Renderer::beginFrame(int width, int height, const CameraView& view) const {
-    glViewport(0, 0, width, height);
-    glEnable(GL_DEPTH_TEST);
     glClearColor(background[0], background[1], background[2], 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    prepareGeometry(width, height, view, false);
+}
 
+void Renderer::prepareGeometry(int width, int height, const CameraView& view, bool hdr) const {
+    glViewport(0, 0, width, height);
+    glEnable(GL_DEPTH_TEST);
     shader_.bind();
     const auto projection = viewProjection(view, static_cast<float>(width) / height, cameraFocal, cameraNear, cameraFar);
     glUniformMatrix4fv(viewProjectionLocation_, 1, GL_FALSE, projection.data());
     glUniform1i(useLightingLocation_, GL_FALSE);
+    glUniform1i(hdrLocation_, hdr);
+    glUniform1i(separateAmbientLocation_, hdr);
+    glUniform3f(emissionLocation_, 0.0f, 0.0f, 0.0f);
     glUniform1f(opacityLocation_, 1.0f);
     glBindVertexArray(vertexArray_);
 }
@@ -399,9 +409,18 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         return;
     }
 
-    beginFrame(width, height, view);
+    auto visualLights = scene.lights;
+    if (postProcessing_) {
+        postProcess_.beginScene(width, height, {0.009f, 0.018f, 0.035f});
+        prepareGeometry(width, height, view, true);
+        for (auto& visual : visualLights) {
+            visual.intensity *= visual.visualIntensityScale;
+        }
+    } else {
+        beginFrame(width, height, view);
+    }
     glUniform1i(useLightingLocation_, GL_TRUE);
-    lightUniforms_.upload(scene.lights, matrices);
+    lightUniforms_.upload(visualLights, matrices);
     shadowPass_.bindDepthTexture();
     drawOpaqueScene(scene);
     // A retracted camera can sit inside the avatar's silhouette.
@@ -411,6 +430,20 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     if (eyeRadius > playerRadius + nearPlane ||
         std::abs(view.eye.y - player.center.y) > player.halfSize.y + nearPlane) {
         drawBox(player.center, player.halfSize, player.yaw);
+    }
+    if (postProcessing_ && light.enabled && light.intensity > 0.0f) {
+        const auto source = std::find_if(scene.boxes.begin(), scene.boxes.end(),
+            [&](const SceneBox& box) { return box.id == light.source; });
+        if (source != scene.boxes.end()) {
+            const Transform& housing = source->transform;
+            const float offset = housing.halfSize.z + 0.015f;
+            const Vec3 lens{housing.center.x + std::sin(housing.yaw) * offset,
+                            housing.center.y - housing.halfSize.y * 0.18f,
+                            housing.center.z + std::cos(housing.yaw) * offset};
+            glUniform3f(emissionLocation_, light.color.x * 2.6f, light.color.y * 2.6f, light.color.z * 2.6f);
+            drawBox(lens, {housing.halfSize.x * 0.72f, housing.halfSize.y * 0.38f, 0.023f}, housing.yaw);
+            glUniform3f(emissionLocation_, 0.0f, 0.0f, 0.0f);
+        }
     }
     glUniform1i(useLightingLocation_, GL_FALSE);
     if (decoy) {
@@ -441,9 +474,20 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         drawBox({feet.x + 0.36f * std::sin(yaw), feet.y + 1.12f, feet.z + 0.36f * std::cos(yaw)},
                 {0.10f, 0.08f, 0.13f}, yaw, guard.seesPlayer() ? 1.0f : 0.65f);
     }
+    if (postProcessing_) {
+        postProcess_.composite(view, cameraFocal, cameraNear, cameraFar, postEffects_.ambientOcclusion);
+        shadowPass_.bindDepthTexture();
+    }
     if (volumetricLighting_ && light.enabled && light.intensity > 0.0f && !light.directional) {
-        volumetricPass_.draw(width, height, view, scene.lights, matrices, cameraFocal, cameraNear, cameraFar);
+        volumetricPass_.draw(width, height, view, visualLights, matrices, cameraFocal, cameraNear, cameraFar,
+                             postProcessing_ ? postProcess_.sceneDepth() : 0,
+                             postProcessing_ ? 0.26f : 1.0f);
         shader_.bind();
+    }
+    if (postProcessing_) {
+        postProcess_.beginTransparency();
+        shader_.bind();
+        glUniform1i(separateAmbientLocation_, GL_FALSE);
     }
     for (const auto& marker : overlay.markers) {
         drawBox(marker.center, marker.halfSize, marker.yaw);
@@ -459,6 +503,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     }
     glUniform1i(useLightingLocation_, GL_TRUE);
     drawGlass(scene);
+    if (postProcessing_) postProcess_.present(postEffects_);
 }
 
 void Renderer::verifyCratePixels(int occupiedX, int vacantX, int y, float brightness) const {

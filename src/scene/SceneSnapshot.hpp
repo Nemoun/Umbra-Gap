@@ -65,6 +65,7 @@ struct SceneLight {
     bool enabled = false;
     Vec3 color{1.0f, 1.0f, 1.0f};
     bool directional = false;
+    float visualIntensityScale = 1.0f;
 };
 
 inline constexpr int maxSceneLights = 4;
