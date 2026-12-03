@@ -3,6 +3,7 @@
 #include "LightProbePass.hpp"
 #include "ShaderProgram.hpp"
 #include "ShadowPass.hpp"
+#include "VolumetricLightPass.hpp"
 #include "../math/Vec3.hpp"
 
 namespace umbra {
@@ -43,6 +44,7 @@ public:
     bool captureLightProbes(const SceneSnapshot& scene, const Transform* players, int count);
     std::optional<LightProbeResult> pollLightProbes(const SceneSnapshot& scene);
     void setShadowCaching(bool enabled) { shadowCaching_ = enabled; }
+    void setVolumetricLighting(bool enabled) { volumetricLighting_ = enabled; }
     ShadowStats shadowStats() const { return shadowStats_; }
     std::optional<double> shadowGpuMilliseconds() { return shadowPass_.gpuMilliseconds(); }
     void verifyDepth(int width, int height) const;
@@ -75,10 +77,12 @@ private:
     ShaderProgram debugShader_;
     ShadowPass shadowPass_;
     LightProbePass lightProbePass_;
+    VolumetricLightPass volumetricPass_;
     LightUniforms lightUniforms_;
     std::array<CachedShadow, maxSceneLights> shadowCache_;
     std::uint64_t shadowGeneration_ = 0;
     bool shadowCaching_ = true;
+    bool volumetricLighting_ = false;
     ShadowStats shadowStats_;
     BoxUniforms boxUniforms_;
     BoxUniforms depthBoxUniforms_;

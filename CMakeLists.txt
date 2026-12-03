@@ -22,6 +22,7 @@ add_executable(umbra_gap
     src/render/Renderer.cpp
     src/render/ShadowPass.cpp
     src/render/LightUniforms.cpp
+    src/render/VolumetricLightPass.cpp
     src/scene/World.cpp
     src/ui/SessionPanel.cpp)
 target_sources(umbra_gap PRIVATE src/scene/LevelLoader.cpp)

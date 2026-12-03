@@ -21,7 +21,9 @@ void main() {
         float strength = lightStrength(uLights[i], vWorldPosition, lightVector);
         float facing = max(dot(vNormal, lightVector), 0.0);
         if (strength > 0.0 && facing > 0.0) {
-            direct += uLights[i].color * strength * facing * shadowVisibility(i, vWorldPosition, facing);
+            // Bias the surface lookup away from the receiver to reduce grazing-angle self-shadowing.
+            vec3 shadowPosition = vWorldPosition + vNormal * 0.025;
+            direct += uLights[i].color * strength * facing * shadowVisibility(i, shadowPosition, facing);
         }
     }
     fragmentColor = vec4(vColor * (0.28 + direct), uOpacity);

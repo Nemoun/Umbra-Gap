@@ -124,6 +124,9 @@ Vec3 normalized(Vec3 value) {
 }
 
 using Matrix4 = std::array<float, 16>;
+constexpr float cameraFocal = 1.73f;
+constexpr float cameraNear = 0.10f;
+constexpr float cameraFar = 100.0f;
 
 Matrix4 viewProjection(const CameraView& view, float aspect, float focal,
                        float nearPlane, float farPlane) {
@@ -197,6 +200,7 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       depthShader_(assetRoot / "shaders/forward/cube.vert", assetRoot / "shaders/shadow/depth.frag"),
       debugShader_(assetRoot / "shaders/shadow/debug.vert", assetRoot / "shaders/shadow/debug.frag"),
       lightProbePass_(assetRoot),
+      volumetricPass_(assetRoot),
       lightUniforms_(shader_, true),
       boxUniforms_(shader_),
       depthBoxUniforms_(depthShader_),
@@ -243,7 +247,7 @@ void Renderer::beginFrame(int width, int height, const CameraView& view) const {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     shader_.bind();
-    const auto projection = viewProjection(view, static_cast<float>(width) / height, 1.73f, 0.1f, 100.0f);
+    const auto projection = viewProjection(view, static_cast<float>(width) / height, cameraFocal, cameraNear, cameraFar);
     glUniformMatrix4fv(viewProjectionLocation_, 1, GL_FALSE, projection.data());
     glUniform1i(useLightingLocation_, GL_FALSE);
     glUniform1f(opacityLocation_, 1.0f);
@@ -436,6 +440,10 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         const float yaw = guard.yaw();
         drawBox({feet.x + 0.36f * std::sin(yaw), feet.y + 1.12f, feet.z + 0.36f * std::cos(yaw)},
                 {0.10f, 0.08f, 0.13f}, yaw, guard.seesPlayer() ? 1.0f : 0.65f);
+    }
+    if (volumetricLighting_ && light.enabled && light.intensity > 0.0f && !light.directional) {
+        volumetricPass_.draw(width, height, view, scene.lights, matrices, cameraFocal, cameraNear, cameraFar);
+        shader_.bind();
     }
     for (const auto& marker : overlay.markers) {
         drawBox(marker.center, marker.halfSize, marker.yaw);

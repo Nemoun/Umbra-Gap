@@ -8,9 +8,9 @@
 #include <string>
 
 namespace umbra {
-LightUniforms::LightUniforms(const ShaderProgram& program, bool useColor)
-    : shadowDepth_(program.uniformLocation("uShadowDepth")) {
-    for (int i = 0; i < maxSceneLights; ++i) {
+LightUniforms::LightUniforms(const ShaderProgram& program, bool useColor, int count)
+    : shadowDepth_(program.uniformLocation("uShadowDepth")), count_(count) {
+    for (int i = 0; i < count_; ++i) {
         const std::string prefix = "uLights[" + std::to_string(i) + "].";
         const auto uniform = [&](const char* field) { return program.uniformLocation((prefix + field).c_str()); };
         lights_[i] = {uniform("viewProjection"), uniform("position"), uniform("direction"),
@@ -20,7 +20,7 @@ LightUniforms::LightUniforms(const ShaderProgram& program, bool useColor)
 }
 
 void LightUniforms::upload(const SceneLights& lights, const ShadowMatrices& matrices) const {
-    for (int i = 0; i < maxSceneLights; ++i) {
+    for (int i = 0; i < count_; ++i) {
         const auto& light = lights[i];
         const auto& location = lights_[i];
         glUniform1f(location.intensity, light.enabled ? light.intensity : 0.0f);

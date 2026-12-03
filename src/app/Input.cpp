@@ -49,6 +49,7 @@ InputActions Input::sample() {
     actions.toggleShadowDepth = pressed(GLFW_KEY_F2, toggleShadowDepthHeld_);
     actions.toggleExposure = pressed(GLFW_KEY_F3, toggleExposureHeld_);
     actions.toggleShadowCaching = pressed(GLFW_KEY_F6, toggleShadowCachingHeld_);
+    actions.toggleVolumetricLighting = pressed(GLFW_KEY_F7, toggleVolumetricLightingHeld_);
     actions.toggleDebug = pressed(GLFW_KEY_F1, toggleDebugHeld_);
     actions.guardView = pressed(GLFW_KEY_TAB, guardViewHeld_);
 

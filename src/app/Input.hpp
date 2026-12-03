@@ -24,6 +24,7 @@ struct InputActions {
     bool toggleShadowDepth = false;
     bool toggleExposure = false;
     bool toggleShadowCaching = false;
+    bool toggleVolumetricLighting = false;
     bool toggleDebug = false;
     bool guardView = false;
 };
@@ -54,6 +55,7 @@ private:
     bool toggleShadowDepthHeld_ = false;
     bool toggleExposureHeld_ = false;
     bool toggleShadowCachingHeld_ = false;
+    bool toggleVolumetricLightingHeld_ = false;
     bool toggleDebugHeld_ = false;
     bool guardViewHeld_ = false;
 };

@@ -56,6 +56,8 @@ Application::Application(RunMode mode)
       window_(mode != RunMode::Interactive), renderer_(assetRoot_), session_(usesSession()),
       world_(loadLevel(assetRoot_ / "levels/museum.json", levelName_)) {
     resetPlayer();
+    volumetricLighting_ = mode == RunMode::Interactive || mode == RunMode::Milestone16Test;
+    renderer_.setVolumetricLighting(volumetricLighting_);
     updateExposureTitle(0.0);
 }
 
@@ -142,6 +144,10 @@ void Application::run() {
         verifyMilestone15();
         return;
     }
+    if (mode_ == RunMode::Milestone16Test) {
+        verifyMilestone16();
+        return;
+    }
 
     Input input(window);
     double lastTime = glfwGetTime();
@@ -219,6 +225,11 @@ void Application::advance(double elapsed, const InputActions& actions) {
     }
     fixedCamera_ = fixedCamera_ != actions.toggleFixedCamera;
     showShadowDepth_ = showShadowDepth_ != actions.toggleShadowDepth;
+    if (actions.toggleVolumetricLighting) {
+        volumetricLighting_ = !volumetricLighting_;
+        renderer_.setVolumetricLighting(volumetricLighting_);
+        nextExposureTitleUpdate_ = 0.0;
+    }
     if (actions.toggleShadowCaching) {
         shadowCaching_ = !shadowCaching_;
         renderer_.setShadowCaching(shadowCaching_);
@@ -728,6 +739,9 @@ void Application::updateExposureTitle(double now) {
     }
     if (holdPatrol_) {
         baseTitle += " | Patrol held (F5)";
+    }
+    if (!volumetricLighting_ && mode_ == RunMode::Interactive) {
+        baseTitle += " | Beam off (F7)";
     }
     if (showShadowStats_ || showDebug_) {
         const auto stats = renderer_.shadowStats();
@@ -2094,6 +2108,96 @@ void Application::verifyMilestone15() {
                 both[1], spotOnly[1], moonOnly[1]);
     std::printf("Shadow replay (%zu frames): cache off %d redraws / %.3f ms, on %d redraws / %.3f ms GPU\n",
                 route.size(), redraws[0], timings[0], redraws[1], timings[1]);
+}
+
+void Application::verifyMilestone16() {
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    InputActions top;
+    top.toggleFixedCamera = true;
+    advance(fixedStep, top);
+    const auto brightness = [&] {
+        int sum = 0;
+        for (int x = width / 2 - width / 8; x < width / 2 + width / 8; x += 16) {
+            for (int y = height / 2 - height / 8; y < height / 2 + height / 8; y += 16) {
+                sum += readGreen(x, y);
+            }
+        }
+        return sum;
+    };
+    drawFrame(width, height);
+    const int exhibitionWithBeam = brightness();
+    glFinish();
+    InputActions toggle;
+    toggle.toggleVolumetricLighting = true;
+    advance(fixedStep, toggle);
+    drawFrame(width, height);
+    const int exhibitionWithoutBeam = brightness();
+    const auto withBeam = playerExposure_.comparison();
+    glFinish();
+    drawFrame(width, height);
+    const auto withoutBeam = playerExposure_.comparison();
+    if (exhibitionWithBeam <= exhibitionWithoutBeam + 100 || !withBeam || !withoutBeam ||
+        withBeam->gpu.exposures[0].points != withoutBeam->gpu.exposures[0].points) {
+        throw std::runtime_error("M16 test failed: beam toggle must change the exhibition image without changing light probes");
+    }
+
+    auto scene = world_.snapshot();
+    ++scene.generation;
+    scene.boxes.clear();
+    auto lamp = scene.lights[0];
+    lamp.position = {0.0f, 2.0f, 0.0f};
+    lamp.direction = {0.0f, 0.0f, 1.0f};
+    lamp.innerAngle = 0.30f;
+    lamp.outerAngle = 0.50f;
+    scene.lights = {lamp};
+    const CameraView side{{-6.0f, 2.0f, 4.0f}, {0.0f, 0.0f, 1.0f},
+                          {0.0f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f}};
+    const Transform player{{-20.0f, 0.7f, 0.0f}, {0.25f, 0.7f, 0.25f}};
+    const auto beamAtCenter = [&] {
+        const auto sample = [&](bool enabled) {
+            renderer_.setVolumetricLighting(enabled);
+            ++scene.frame;
+            renderer_.pollLightProbes(scene);
+            renderer_.drawLitScene(width, height, side, scene, player, false, {}, {}, {}, {});
+            glFinish();
+            return readGreen(width / 2, height / 2);
+        };
+        const int baseline = sample(false);
+        return sample(true) - baseline;
+    };
+    const int clear = beamAtCenter();
+
+    scene.boxes.push_back({ObjectId::Crate, {{0.0f, 2.0f, 2.0f}, {0.90f, 0.50f, 0.30f}}, 0.75f});
+    const int crateShadow = beamAtCenter();
+    scene.boxes.back().transform.center.x = 4.0f;
+    const int crateMoved = beamAtCenter();
+
+    // A wall spanning the cone blocks the lamp even when viewed from farther down the beam.
+    scene.boxes = {{ObjectId::ThinWall, {{0.0f, 2.0f, 2.0f}, {4.0f, 3.0f, 0.10f}}, 0.60f}};
+    const int wallShadow = beamAtCenter();
+    // This wall faces the camera alone. Its mask isolates the camera depth check from the shadow map.
+    scene.boxes = {{ObjectId::ThinWall, {{-3.5f, 2.0f, 4.0f}, {0.10f, 3.0f, 3.0f}}, 0.60f,
+                    CollisionMask::None}};
+    const int cameraDepth = beamAtCenter();
+    scene.boxes.clear();
+    scene.lights[0].position.z = 6.0f;
+    const int lampMoved = beamAtCenter();
+    scene.lights[0] = lamp;
+    scene.lights[0].enabled = false;
+    const int lampOff = beamAtCenter();
+
+    scene.lights[0] = lamp;
+    width /= 2;
+    height /= 2;
+    const int resized = beamAtCenter();
+    std::printf("Beam green delta: clear %d, box %d, box moved %d, wall shadow %d, camera depth %d, "
+                "lamp moved %d, lamp off %d, resized %d\n",
+                clear, crateShadow, crateMoved, wallShadow, cameraDepth, lampMoved, lampOff, resized);
+    if (clear < 15 || crateShadow > clear - 10 || std::abs(crateMoved - clear) > 2 ||
+        wallShadow > 1 || cameraDepth > 1 || lampMoved > 1 || lampOff != 0 || std::abs(resized - clear) > 2) {
+        throw std::runtime_error("M16 test failed: unexpected beam brightness after occlusion, movement or resize");
+    }
 }
 
 }

@@ -11,7 +11,7 @@ using ShadowMatrices = std::array<ShadowMatrix, maxSceneLights>;
 
 class LightUniforms {
 public:
-    LightUniforms(const ShaderProgram& program, bool useColor);
+    LightUniforms(const ShaderProgram& program, bool useColor, int count = maxSceneLights);
     void upload(const SceneLights& lights, const ShadowMatrices& matrices) const;
 
 private:
@@ -27,5 +27,6 @@ private:
     };
     std::array<Locations, maxSceneLights> lights_;
     int shadowDepth_;
+    int count_;
 };
 }
