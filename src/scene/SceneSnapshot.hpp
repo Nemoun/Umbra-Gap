@@ -68,7 +68,9 @@ struct SceneLight {
     float visualIntensityScale = 1.0f;
 };
 
-inline constexpr int maxSceneLights = 4;
+inline constexpr int maxExposureLights = 4;
+inline constexpr int maxMonitorLights = 2;
+inline constexpr int maxSceneLights = maxExposureLights + maxMonitorLights;
 using SceneLights = std::array<SceneLight, maxSceneLights>;
 
 struct SceneSnapshot {

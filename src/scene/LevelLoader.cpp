@@ -230,7 +230,7 @@ LevelDefinition decodeLevel(const Field& level) {
         }
         if (guard.has("flashlight")) {
             const auto field = guard.at("flashlight");
-            if (++flashlightCount > maxSceneLights - 2) field.fail("too many guard flashlights");
+            if (++flashlightCount > maxExposureLights - 2) field.fail("too many guard flashlights");
             const float pitch = field.at("downAngle").number();
             if (pitch < 0.0f || pitch >= 90.0f) field.at("downAngle").fail("expected 0 <= angle < 90 degrees");
             auto flashlight = readSpotlight(field);
@@ -242,6 +242,7 @@ LevelDefinition decodeLevel(const Field& level) {
     std::unordered_set<std::uint32_t> monitorIds;
     if (level.has("monitors")) {
         const auto monitors = level.at("monitors");
+        if (monitors.size() > maxMonitorLights) monitors.fail("at most two monitors can be rendered per level");
         for (std::size_t i = 0; i < monitors.size(); ++i) {
             const auto field = monitors.at(i);
             const auto id = field.at("id").id();

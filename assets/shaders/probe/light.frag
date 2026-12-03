@@ -1,13 +1,13 @@
 #version 330 core
 
 const int maxProbePoints = 9;
-uniform vec3 uProbePositions[lightCount * maxProbePoints];
+uniform vec3 uProbePositions[exposureLightCount * maxProbePoints];
 out float exposure;
 
 void main() {
     int index = int(gl_FragCoord.y) * 3 + int(gl_FragCoord.x);
     float sum = 0.0;
-    for (int i = 0; i < lightCount; ++i) {
+    for (int i = 0; i < exposureLightCount; ++i) {
         if (uLights[i].intensity <= 0.0) continue;
         vec3 position = uProbePositions[i * maxProbePoints + index];
         vec3 lightVector;

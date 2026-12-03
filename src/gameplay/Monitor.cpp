@@ -4,52 +4,21 @@
 
 #include <algorithm>
 #include <cmath>
-#include <optional>
 
 namespace umbra {
-Monitor::Monitor(MonitorDefinition definition) : definition_(definition) {
-    // Project a slice through standing torso height onto the ground.
-    constexpr int sectors = 48;
-    constexpr int steps = 48;
-    constexpr float markerY = 0.045f;
-    std::array<std::optional<std::array<Vec3, 2>>, sectors> slices{};
-    for (int i = 0; i < sectors; ++i) {
-        const float angle = 6.2831853f * i / sectors;
-        const float dx = std::sin(angle);
-        const float dz = std::cos(angle);
-        for (int j = 0; j <= steps; ++j) {
-            const float distance = definition_.range * j / steps;
-            Vec3 point{definition_.position.x + dx * distance, 0.70f,
-                       definition_.position.z + dz * distance};
-            if (contains(point)) {
-                point.y = markerY;
-                if (!slices[i]) {
-                    slices[i] = std::array<Vec3, 2>{point, point};
-                }
-                (*slices[i])[1] = point;
-            }
-        }
-    }
-    const auto edge = [&](Vec3 a, Vec3 b) {
-        const float dx = b.x - a.x;
-        const float dz = b.z - a.z;
-        const float length = std::hypot(dx, dz);
-        if (length > 0.01f) {
-            footprint_.push_back({{(a.x + b.x) * 0.5f, markerY, (a.z + b.z) * 0.5f},
-                                  {0.026f, 0.015f, length * 0.5f}, std::atan2(dx, dz)});
-        }
-    };
-    for (int i = 0; i < sectors; ++i) {
-        const auto& current = slices[i];
-        const auto& next = slices[(i + 1) % sectors];
-        if (current && next) {
-            edge((*current)[0], (*next)[0]);
-            edge((*current)[1], (*next)[1]);
-        } else if (current || next) {
-            const auto& cap = current ? *current : *next;
-            edge(cap[0], cap[1]);
-        }
-    }
+Monitor::Monitor(MonitorDefinition definition) : definition_(definition) {}
+
+SceneLight Monitor::projection() const {
+    SceneLight light;
+    light.position = definition_.position;
+    light.direction = definition_.direction;
+    light.innerAngle = definition_.halfAngle * 0.94f;
+    light.outerAngle = definition_.halfAngle;
+    light.range = definition_.range;
+    light.intensity = 3.6f;
+    light.enabled = active();
+    light.color = {1.0f, 0.052f, 0.028f};
+    return light;
 }
 
 bool Monitor::contains(Vec3 point) const {
@@ -58,7 +27,11 @@ bool Monitor::contains(Vec3 point) const {
     const Vec3 offset{point.x - p.x, point.y - p.y, point.z - p.z};
     const float distance = std::hypot(offset.x, offset.y, offset.z);
     const float forward = offset.x * d.x + offset.y * d.y + offset.z * d.z;
-    return distance <= definition_.range && forward >= distance * std::cos(definition_.halfAngle);
+    // Leave the dim fringe as an approach margin around the visibly lit area.
+    constexpr float alertRangeScale = 0.89f;
+    constexpr float alertAngleScale = 0.90f;
+    return distance <= definition_.range * alertRangeScale &&
+           forward >= distance * std::cos(definition_.halfAngle * alertAngleScale);
 }
 
 std::array<Vec3, 3> Monitor::samplePoints(const Transform& player) const {

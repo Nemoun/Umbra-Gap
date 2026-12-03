@@ -105,7 +105,8 @@ ProbeExposure sampleCpuExposure(const SceneLight& light, const CollisionWorld& c
 ProbeExposure sampleCpuExposure(const SceneLights& lights, const CollisionWorld& collision,
                                 const Transform& player) {
     ProbeExposure exposure;
-    for (const auto& light : lights) {
+    for (int i = 0; i < maxExposureLights; ++i) {
+        const auto& light = lights[i];
         if (!light.enabled || light.intensity <= 0.0f) continue;
         const auto contribution = sampleCpuExposure(light, collision, lightProbePoints(player, light));
         for (std::size_t i = 0; i < exposure.points.size(); ++i) {

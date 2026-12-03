@@ -46,6 +46,7 @@ InputActions Input::sample() {
     actions.holdPatrol = pressed(GLFW_KEY_F5, holdPatrolHeld_);
     actions.toggleLight = pressed(GLFW_KEY_L, toggleLightHeld_);
     actions.toggleFixedCamera = pressed(GLFW_KEY_C, toggleFixedCameraHeld_);
+    actions.togglePerspective = pressed(GLFW_KEY_V, togglePerspectiveHeld_);
     actions.toggleShadowDepth = pressed(GLFW_KEY_F2, toggleShadowDepthHeld_);
     actions.toggleExposure = pressed(GLFW_KEY_F3, toggleExposureHeld_);
     actions.toggleShadowCaching = pressed(GLFW_KEY_F6, toggleShadowCachingHeld_);

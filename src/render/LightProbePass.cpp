@@ -16,7 +16,7 @@ constexpr auto bufferSize = maxProbeGroups * pointCount * sizeof(float);
 LightProbePass::LightProbePass(const std::filesystem::path& assetRoot)
     : shader_(assetRoot / "shaders/shadow/debug.vert", assetRoot / "shaders/probe/light.frag",
               assetRoot / "shaders/common/lighting.glsl"),
-      lightUniforms_(shader_, false), pointsLocation_(shader_.uniformLocation("uProbePositions[0]")) {
+      lightUniforms_(shader_, false, maxExposureLights), pointsLocation_(shader_.uniformLocation("uProbePositions[0]")) {
     glGenTextures(1, &colorTexture_);
     glBindTexture(GL_TEXTURE_2D, colorTexture_);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_R32F, pointCount, maxProbeGroups, 0, GL_RED, GL_FLOAT, nullptr);
@@ -64,8 +64,8 @@ bool LightProbePass::submit(const SceneSnapshot& scene, const ShadowMatrices& ma
     }
 
     constexpr int lightStride = maxProbeGroups * pointCount * 3;
-    std::array<float, maxSceneLights * lightStride> positions{};
-    for (int light = 0; light < maxSceneLights; ++light) {
+    std::array<float, maxExposureLights * lightStride> positions{};
+    for (int light = 0; light < maxExposureLights; ++light) {
         if (!scene.lights[light].enabled) continue;
         int i = light * lightStride;
         for (int row = 0; row < count; ++row) {
@@ -82,7 +82,7 @@ bool LightProbePass::submit(const SceneSnapshot& scene, const ShadowMatrices& ma
     glDisable(GL_DEPTH_TEST);
     shader_.bind();
     lightUniforms_.upload(scene.lights, matrices);
-    glUniform3fv(pointsLocation_, maxSceneLights * maxProbeGroups * pointCount, positions.data());
+    glUniform3fv(pointsLocation_, maxExposureLights * maxProbeGroups * pointCount, positions.data());
     glDrawArrays(GL_TRIANGLES, 0, 3);
 
     Slot& slot = *available;

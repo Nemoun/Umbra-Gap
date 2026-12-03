@@ -15,7 +15,7 @@ struct Transform;
 
 struct SceneOverlay {
     std::vector<Transform> markers;
-    std::vector<Transform> scans;
+    std::vector<Transform> monitorEmitters;
     std::vector<Transform> exposedPoints;
     std::vector<Transform> blockedPoints;
     std::optional<std::uint32_t> viewingGuard;

@@ -21,6 +21,7 @@ struct InputActions {
     bool holdPatrol = false;
     bool toggleLight = false;
     bool toggleFixedCamera = false;
+    bool togglePerspective = false;
     bool toggleShadowDepth = false;
     bool toggleExposure = false;
     bool toggleShadowCaching = false;
@@ -55,6 +56,7 @@ private:
     bool holdPatrolHeld_ = false;
     bool toggleLightHeld_ = false;
     bool toggleFixedCameraHeld_ = false;
+    bool togglePerspectiveHeld_ = false;
     bool toggleShadowDepthHeld_ = false;
     bool toggleExposureHeld_ = false;
     bool toggleShadowCachingHeld_ = false;

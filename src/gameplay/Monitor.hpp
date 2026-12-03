@@ -17,7 +17,7 @@ public:
     float remaining() const { return remaining_; }
     float alert() const { return alert_; }
     const std::array<ScanPoint, 3>& points() const { return points_; }
-    const std::vector<Transform>& footprint() const { return footprint_; }
+    SceneLight projection() const;
     bool contains(Vec3 point) const;
     std::array<Vec3, 3> samplePoints(const Transform& player) const;
     void suspend(float seconds);
@@ -28,6 +28,5 @@ private:
     float remaining_ = 0.0f;
     float alert_ = 0.0f;
     std::array<ScanPoint, 3> points_{};
-    std::vector<Transform> footprint_;
 };
 }

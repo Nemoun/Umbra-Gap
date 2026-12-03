@@ -48,6 +48,8 @@ private:
     Transform playerTransform() const;
     void updateGuards(const StepSounds& sounds);
     void addFlashlights(SceneLights& lights) const;
+    void addMonitorLights(SceneLights& lights) const;
+    CameraView currentView(const Transform& player) const;
     bool canCollectExhibit() const;
     bool usesSession() const;
     std::optional<std::size_t> switchTarget() const;

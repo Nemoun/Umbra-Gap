@@ -26,11 +26,13 @@ void main() {
     for (int i = 0; i < lightCount; ++i) {
         if (uLights[i].intensity <= 0.0) continue;
         vec3 lightVector;
-        float strength = lightStrength(uLights[i], vWorldPosition, lightVector);
+        bool monitor = i >= exposureLightCount;
+        float strength = monitor ? monitorStrength(uLights[i], vWorldPosition, lightVector)
+                                 : lightStrength(uLights[i], vWorldPosition, lightVector);
         float facing = max(dot(vNormal, lightVector), 0.0);
         if (strength > 0.0 && facing > 0.0) {
             // Bias the surface lookup away from the receiver to reduce grazing-angle self-shadowing.
-            float normalBias = 0.025;
+            float normalBias = monitor ? 0.012 : 0.025;
             if (uHdr && uLights[i].directional) {
                 // The moon's orthographic map covers the whole map, so its PCF taps span more world space.
                 float texelSize = uLights[i].range / float(textureSize(uShadowDepth, 0).x);

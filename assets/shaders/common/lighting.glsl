@@ -1,5 +1,6 @@
 // Keep the layer count in sync with maxSceneLights in SceneSnapshot.hpp.
-const int lightCount = 4;
+const int lightCount = 6;
+const int exposureLightCount = 4;
 struct Light {
     mat4 viewProjection;
     vec3 position;
@@ -47,4 +48,13 @@ float lightStrength(Light light, vec3 worldPosition, out vec3 lightVector) {
     float fade = max(1.0 - distanceToLight / light.range, 0.0);
     float attenuation = fade * fade / (1.0 + 0.09 * distanceToLight * distanceToLight);
     return light.intensity * attenuation * cone;
+}
+
+float monitorStrength(Light light, vec3 point, out vec3 toLight) {
+    vec3 offset = light.position - point;
+    float distanceToLight = length(offset);
+    toLight = offset / max(distanceToLight, 0.0001);
+    float cone = smoothstep(light.coneCosines.x, light.coneCosines.y, dot(-toLight, light.direction));
+    float reach = 1.0 - smoothstep(0.94, 1.0, distanceToLight / light.range);
+    return light.intensity * cone * reach / (1.0 + 0.10 * distanceToLight * distanceToLight);
 }

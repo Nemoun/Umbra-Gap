@@ -8,7 +8,7 @@ namespace umbra {
 VolumetricLightPass::VolumetricLightPass(const std::filesystem::path& assetRoot)
     : shader_(assetRoot / "shaders/shadow/debug.vert", assetRoot / "shaders/post/beam.frag",
               assetRoot / "shaders/common/lighting.glsl"),
-      uniforms_(shader_, true, 1),
+      uniforms_(shader_, true),
       eye_(shader_.uniformLocation("uEye")),
       forward_(shader_.uniformLocation("uForward")),
       rayRight_(shader_.uniformLocation("uRayRight")),

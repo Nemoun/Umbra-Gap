@@ -144,13 +144,14 @@ Matrix4 viewProjection(const CameraView& view, float aspect, float focal,
     };
 }
 
-ShadowMatrix lightProjection(const SceneLight& light) {
+ShadowMatrix lightProjection(const SceneLight& light, bool monitor) {
     const Vec3 forward = normalized(light.direction);
     const Vec3 referenceUp = std::abs(forward.y) > 0.99f ? Vec3{0, 0, 1} : Vec3{0, 1, 0};
     const Vec3 right = normalized(cross(forward, referenceUp));
     const CameraView lightView{light.position, right, cross(right, forward), forward};
     if (!light.directional) {
-        return viewProjection(lightView, 1.0f, 1.0f / std::tan(light.outerAngle), spotlightNearPlane, light.range);
+        const float nearPlane = monitor ? std::min(0.04f, light.range * 0.1f) : spotlightNearPlane;
+        return viewProjection(lightView, 1.0f, 1.0f / std::tan(light.outerAngle), nearPlane, light.range);
     }
 
     // Position is the center of the orthographic volume for a directional light.
@@ -327,10 +328,12 @@ ShadowMatrices Renderer::updateShadows(const SceneSnapshot& scene, const Transfo
             continue;
         }
 
-        matrices[i] = lightProjection(light);
+        const bool monitor = i >= maxExposureLights;
+        matrices[i] = lightProjection(light, monitor);
+        const auto mask = monitor ? CollisionMask::Sight : CollisionMask::Light;
         casters.clear();
         for (const SceneBox& box : scene.boxes) {
-            if (box.id != light.source && matchesMask(box.collision, CollisionMask::Light) &&
+            if (box.id != light.source && matchesMask(box.collision, mask) &&
                 intersectsShadowVolume(matrices[i], box.transform)) {
                 casters.push_back(box.transform);
             }
@@ -427,8 +430,8 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     constexpr float nearPlane = 0.10f;
     const float eyeRadius = std::hypot(view.eye.x - player.center.x, view.eye.z - player.center.z);
     const float playerRadius = std::hypot(player.halfSize.x, player.halfSize.z);
-    if (eyeRadius > playerRadius + nearPlane ||
-        std::abs(view.eye.y - player.center.y) > player.halfSize.y + nearPlane) {
+    if (!view.hidePlayer && (eyeRadius > playerRadius + nearPlane ||
+        std::abs(view.eye.y - player.center.y) > player.halfSize.y + nearPlane)) {
         drawBox(player.center, player.halfSize, player.yaw);
     }
     if (postProcessing_ && light.enabled && light.intensity > 0.0f) {
@@ -478,7 +481,11 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         postProcess_.composite(view, cameraFocal, cameraNear, cameraFar, postEffects_.ambientOcclusion);
         shadowPass_.bindDepthTexture();
     }
-    if (volumetricLighting_ && light.enabled && light.intensity > 0.0f && !light.directional) {
+    const bool lampBeam = light.enabled && light.intensity > 0.0f && !light.directional;
+    const bool monitorBeam = std::any_of(scene.lights.begin() + maxExposureLights, scene.lights.end(),
+                                        [](const SceneLight& monitor) { return monitor.enabled; });
+    if (volumetricLighting_ && (lampBeam || monitorBeam)) {
+        if (!lampBeam) visualLights[0].enabled = false;
         volumetricPass_.draw(width, height, view, visualLights, matrices, cameraFocal, cameraNear, cameraFar,
                              postProcessing_ ? postProcess_.sceneDepth() : 0,
                              postProcessing_ ? 0.26f : 1.0f);
@@ -492,8 +499,8 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     for (const auto& marker : overlay.markers) {
         drawBox(marker.center, marker.halfSize, marker.yaw);
     }
-    for (const auto& scan : overlay.scans) {
-        drawBox(scan.center, scan.halfSize, scan.yaw, 1.0f, {1.7f, 0.48f, 0.20f});
+    for (const auto& emitter : overlay.monitorEmitters) {
+        drawBox(emitter.center, emitter.halfSize, emitter.yaw, 1.0f, {1.35f, 0.23f, 0.18f});
     }
     for (const auto& point : overlay.exposedPoints) {
         drawBox(point.center, point.halfSize, point.yaw, 1.0f, {1.7f, 0.4f, 0.2f});

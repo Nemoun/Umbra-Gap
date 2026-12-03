@@ -67,7 +67,9 @@ Application::Application(RunMode mode)
 void Application::resetPlayer() {
     const auto& spawn = world_.definition().playerSpawn;
     player_.spawn(spawn.position, spawn.yaw);
+    const bool firstPerson = camera_.firstPerson();
     camera_ = {};
+    if (firstPerson) camera_.togglePerspective();
     camera_.face(3.14159265358979323846f - spawn.yaw);
     guards_.clear();
     guardView_.reset();
@@ -231,6 +233,12 @@ void Application::advance(double elapsed, const InputActions& actions) {
         nextExposureTitleUpdate_ = 0.0;
     }
     fixedCamera_ = fixedCamera_ != actions.toggleFixedCamera;
+    if (actions.togglePerspective) {
+        camera_.togglePerspective();
+        fixedCamera_ = false;
+        guardView_.reset();
+        nextExposureTitleUpdate_ = 0.0;
+    }
     showShadowDepth_ = showShadowDepth_ != actions.toggleShadowDepth;
     if (actions.toggleVolumetricLighting) {
         volumetricLighting_ = !volumetricLighting_;
@@ -410,6 +418,12 @@ void Application::addFlashlights(SceneLights& lights) const {
     }
 }
 
+void Application::addMonitorLights(SceneLights& lights) const {
+    for (std::size_t i = 0; i < monitors_.size(); ++i) {
+        lights[maxExposureLights + i] = monitors_[i].projection();
+    }
+}
+
 bool Application::usesSession() const {
     return mode_ == RunMode::Interactive || mode_ == RunMode::Milestone12Test ||
            mode_ == RunMode::Milestone13Test || mode_ == RunMode::Milestone14Test ||
@@ -473,8 +487,7 @@ SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transfo
     for (const auto& monitor : monitors_) {
         const auto& device = monitor.definition();
         if (monitor.active()) {
-            overlay.scans.push_back({device.position, {0.17f, 0.13f, 0.19f}});
-            overlay.scans.insert(overlay.scans.end(), monitor.footprint().begin(), monitor.footprint().end());
+            overlay.monitorEmitters.push_back({device.position, {0.17f, 0.13f, 0.19f}});
         } else {
             overlay.markers.push_back({device.position, {0.14f, 0.11f, 0.16f}});
         }
@@ -546,28 +559,36 @@ SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transfo
     return overlay;
 }
 
-void Application::drawFrame(int width, int height, bool useLighting) {
-    const Transform player = playerTransform();
-    const bool extractionLane = !monitors_.empty() && player.center.z < -7.4f;
-    CameraView view = fixedCamera_ ? fixedSceneView :
-        camera_.view({player.center.x, player.center.y + 0.10f, player.center.z}, collision_,
-                     extractionLane ? 1.47f : 0.0f);
-    if (fixedCamera_ && extractionLane) {
-        view.eye.z = -8.7f;
-    }
-    if (fixedCamera_ && levelName_ == "museum" && player.center.z > 1.5f) {
-        view.eye.z = std::max(-2.0f, player.center.z - 2.5f);
-    }
+CameraView Application::currentView(const Transform& player) const {
     if (guardView_) {
         const auto& guard = guards_[*guardView_];
         const float sinYaw = std::sin(guard.yaw());
         const float cosYaw = std::cos(guard.yaw());
-        view = {guard.eye(), {-cosYaw, 0.0f, sinYaw}, {0.0f, 1.0f, 0.0f},
-                {sinYaw, 0.0f, cosYaw}};
+        return {guard.eye(), {-cosYaw, 0.0f, sinYaw}, {0.0f, 1.0f, 0.0f}, {sinYaw, 0.0f, cosYaw}};
     }
+    if (!fixedCamera_) {
+        if (camera_.firstPerson()) {
+            return camera_.eyeView({player.center.x, player.center.y + player.halfSize.y - 0.10f,
+                                    player.center.z});
+        }
+        return camera_.view({player.center.x, player.center.y + 0.10f, player.center.z}, collision_);
+    }
+    CameraView view = fixedSceneView;
+    if (!monitors_.empty() && player.center.z < -7.4f) {
+        view.eye.z = -8.7f;
+    } else if (levelName_ == "museum" && player.center.z > 1.5f) {
+        view.eye.z = std::max(-2.0f, player.center.z - 2.5f);
+    }
+    return view;
+}
+
+void Application::drawFrame(int width, int height, bool useLighting) {
+    const Transform player = playerTransform();
+    const auto view = currentView(player);
     SceneSnapshot scene = world_.snapshot();
     if (useLighting) {
         addFlashlights(scene.lights);
+        addMonitorLights(scene.lights);
         playerExposure_.update(scene, player, renderer_.pollLightProbes(scene));
         const bool showObjectives = usesSession();
         const auto exhibit = showObjectives && !session_.carrying()
@@ -579,7 +600,7 @@ void Application::drawFrame(int width, int height, bool useLighting) {
     }
     renderer_.beginFrame(width, height, view);
     renderer_.drawOpaqueScene(scene);
-    renderer_.drawBox(player.center, player.halfSize, player.yaw);
+    if (!view.hidePlayer) renderer_.drawBox(player.center, player.halfSize, player.yaw);
 }
 
 void Application::drawSessionPanel(int width, int height) {
@@ -755,6 +776,9 @@ void Application::updateExposureTitle(double now) {
     if (holdPatrol_) {
         baseTitle += " | Patrol held (F5)";
     }
+    if (camera_.firstPerson() && !fixedCamera_ && !guardView_) {
+        baseTitle += " | First person (V)";
+    }
     if (!volumetricLighting_ && mode_ == RunMode::Interactive) {
         baseTitle += " | Beam off (F7)";
     }
@@ -846,6 +870,24 @@ void Application::verifyMilestone2() {
     }
     drawTestCube(width, height);
     renderer_.verifySquareProjection(width, height);
+
+    InputActions perspective;
+    perspective.togglePerspective = true;
+    advance(fixedStep, perspective);
+    const auto standing = currentView(playerTransform());
+    InputActions crouch;
+    crouch.crouch = true;
+    crouch.lookY = -250.0f;
+    advance(fixedStep, crouch);
+    const auto crouched = currentView(playerTransform());
+    advance(fixedStep, perspective);
+    const auto follow = currentView(playerTransform());
+    if (!standing.hidePlayer || !crouched.hidePlayer || follow.hidePlayer ||
+        std::abs(standing.eye.y - crouched.eye.y - 0.6f) > 0.001f ||
+        crouched.forward.y <= 0.0f || std::abs(standing.right.x - follow.right.x) > 0.001f ||
+        std::abs(standing.right.z - follow.right.z) > 0.001f) {
+        throw std::runtime_error("Camera test failed: perspective switch did not preserve heading or crouched eye height");
+    }
 }
 
 void Application::verifyMilestone3() {
@@ -1902,13 +1944,39 @@ void Application::verifyMilestone14() {
     }
     act(reset);
     toSwitch();
-    const auto activeOverlay = sceneOverlay(world_.snapshot(), playerTransform());
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    renderer_.setPostProcessing(true);
+    InputActions top;
+    top.toggleFixedCamera = true;
+    act(top);
+    const auto floorRed = [&](float x, float z) {
+        const auto camera = currentView(playerTransform());
+        const float scale = height * 1.73f / (2.0f * camera.eye.y);
+        std::array<unsigned char, 4> pixel{};
+        glReadPixels(width / 2 + static_cast<int>((x - camera.eye.x) * scale),
+                     height / 2 + static_cast<int>((camera.eye.z - z) * scale),
+                     1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.data());
+        return static_cast<int>(pixel[0]);
+    };
+    drawFrame(width, height);
+    const int monitorOn = floorRed(3.35f, 3.25f);
+    SceneLights activeLights{};
+    addMonitorLights(activeLights);
     act(interact);
     const float offline = monitors_.front().remaining();
-    if (offline < 5.9f || monitors_.front().active() || !monitors_.back().active() ||
-        sceneOverlay(world_.snapshot(), playerTransform()).scans.size() >= activeOverlay.scans.size()) {
-        throw std::runtime_error("M14 test failed: switch did not hide only its own scan");
+    SceneLights offlineLights{};
+    addMonitorLights(offlineLights);
+    if (offline < 5.9f || !activeLights[maxExposureLights].enabled ||
+        offlineLights[maxExposureLights].enabled || !offlineLights[maxExposureLights + 1].enabled) {
+        throw std::runtime_error("M14 test failed: switch did not disable only its own red projection");
     }
+    drawFrame(width, height);
+    const int monitorOff = floorRed(3.35f, 3.25f);
+    if (monitorOn < monitorOff + 18) {
+        throw std::runtime_error("M14 test failed: the switch did not darken the rendered red footprint");
+    }
+    act(top);
     walk(0, 0, 30);
     const float beforeRepeat = monitors_.front().remaining();
     act(interact);
@@ -1976,6 +2044,30 @@ void Application::verifyMilestone14() {
     if (grab_.held() != static_cast<ObjectId>(54)) {
         throw std::runtime_error("M14 test failed: dedicated cover could not be grabbed");
     }
+    const float initialPitch = currentView(playerTransform()).forward.y;
+    InputActions tilt;
+    tilt.lookY = -80.0f;
+    act(tilt);
+    const float higher = currentView(playerTransform()).forward.y;
+    tilt.lookY = 160.0f;
+    act(tilt);
+    const float lower = currentView(playerTransform()).forward.y;
+    if (initialPitch < -0.90f || higher < initialPitch + 0.1f || lower > initialPitch - 0.1f) {
+        throw std::runtime_error("M14 test failed: third-person pitch was locked while dragging the cover");
+    }
+    tilt.lookY = -80.0f;
+    act(tilt);
+    act(top);
+    if (currentView(playerTransform()).forward.y != -1.0f) {
+        throw std::runtime_error("M14 test failed: explicit overhead camera was unavailable in the extraction lane");
+    }
+    act(top);
+    InputActions perspective;
+    perspective.togglePerspective = true;
+    act(perspective);
+    if (!currentView(playerTransform()).hidePlayer) {
+        throw std::runtime_error("M14 test failed: the first-person camera did not enter the extraction lane");
+    }
     walk(-1, 0, 170);
     act(debug);
     const auto protectedOverlay = sceneOverlay(world_.snapshot(), playerTransform());
@@ -1989,8 +2081,6 @@ void Application::verifyMilestone14() {
     if (peek.alert() <= 0.0f) {
         throw std::runtime_error("M14 test failed: stepping beyond cover did not restart alert");
     }
-    int width, height;
-    glfwGetFramebufferSize(window_.handle(), &width, &height);
     drawFrame(width, height);
     drawSessionPanel(width, height);
     drawDebugPanel(width, height);
@@ -2000,8 +2090,81 @@ void Application::verifyMilestone14() {
     if (session_.state() != SessionState::Escaped || monitors_.back().alert() != 0.0f) {
         throw std::runtime_error("M14 test failed: covered route did not permit extraction");
     }
+
+    // Read the same patch of floor with a blocker in and out of the red light's path.
+    const Monitor fixture({202, {0.0f, 3.0f, 0.0f}, {0.0f, -1.0f, 0.0f}, 0.65f, 5.0f, true});
+    auto fixtureScene = world_.snapshot();
+    fixtureScene.lights = {};
+    fixtureScene.lights[maxExposureLights] = fixture.projection();
+    fixtureScene.boxes = {{ObjectId::Ground, {{0.0f, -0.15f, 0.0f}, {5.0f, 0.15f, 5.0f}}, 0.6f}};
+    const CameraView fixtureView{{0.0f, 8.0f, 0.0f}, {1.0f, 0.0f, 0.0f},
+                                 {0.0f, 0.0f, -1.0f}, {0.0f, -1.0f, 0.0f}};
+    const Transform fixturePlayer{{-20.0f, 0.7f, 0.0f}, {0.25f, 0.7f, 0.25f}};
+    const auto sampleProjection = [&] {
+        ++fixtureScene.frame;
+        renderer_.pollLightProbes(fixtureScene);
+        renderer_.drawLitScene(width, height, fixtureView, fixtureScene, fixturePlayer, false, {}, {}, {}, {});
+        const int x = width / 2 + static_cast<int>(0.90f * height * 1.73f / 16.0f);
+        std::array<unsigned char, 4> pixel{};
+        glReadPixels(x, height / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.data());
+        return static_cast<int>(pixel[0]);
+    };
+    const int uncoveredRed = sampleProjection();
+    fixtureScene.boxes.push_back({ObjectId::Crate, {{0.45f, 1.5f, 0.0f}, {0.14f, 0.15f, 0.30f}}, 0.6f});
+    const int coveredRed = sampleProjection();
+    fixtureScene.boxes.back().transform.center.x = 1.8f;
+    const int restoredRed = sampleProjection();
+    fixtureScene.lights[maxExposureLights].enabled = false;
+    const int unlitRed = sampleProjection();
+    if (uncoveredRed < coveredRed + 18 || std::abs(uncoveredRed - restoredRed) > 2 ||
+        std::abs(coveredRed - unlitRed) > 2) {
+        throw std::runtime_error("M14 test failed: the box did not produce a moving shadow in the red projection");
+    }
+    Monitor fringe({203, {0.0f, 2.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, 0.65f, 5.0f, true});
+    fixtureScene.boxes.clear();
+    const CollisionWorld emptyCollision(fixtureScene.boxes);
+    Transform approaching{{0.0f, 2.0f, 4.70f}, {0.26f, 0.70f, 0.26f}};
+    fringe.step(static_cast<float>(fixedStep), approaching, emptyCollision);
+    approaching.center = {1.95f, 2.0f, 2.70f};
+    fringe.step(static_cast<float>(fixedStep), approaching, emptyCollision);
+    if (fringe.alert() != 0.0f) {
+        throw std::runtime_error("M14 test failed: radial or angular fringe triggered an early alert");
+    }
+    approaching.center.x = 1.65f;
+    fringe.step(static_cast<float>(fixedStep), approaching, emptyCollision);
+    if (fringe.alert() <= 0.0f) {
+        throw std::runtime_error("M14 test failed: the visible core did not build alert");
+    }
+
+    const CameraView airView{{-6.0f, 2.0f, 3.0f}, {0.0f, 0.0f, 1.0f},
+                             {0.0f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f}};
+    renderer_.setVolumetricLighting(true);
+    const auto sampleAir = [&] {
+        fixtureScene.lights[maxExposureLights] = fringe.projection();
+        ++fixtureScene.frame;
+        renderer_.pollLightProbes(fixtureScene);
+        renderer_.drawLitScene(width, height, airView, fixtureScene, fixturePlayer, false, {}, {}, {}, {});
+        std::array<unsigned char, 4> pixel{};
+        glReadPixels(width / 2, height / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.data());
+        return static_cast<int>(pixel[0]);
+    };
+    const int litAir = sampleAir();
+    fixtureScene.boxes.push_back({ObjectId::ThinWall, {{0.0f, 2.0f, 1.5f}, {4.0f, 3.0f, 0.10f}}, 0.6f});
+    const int shadowedAir = sampleAir();
+    fixtureScene.boxes.clear();
+    fringe.suspend(6.0f);
+    const int offlineAir = sampleAir();
+    if (litAir < offlineAir + 12 || std::abs(shadowedAir - offlineAir) > 2) {
+        throw std::runtime_error("M14 test failed: monitor beam was missing, leaked through a wall, or survived shutdown");
+    }
     std::printf("Vestibule shutdown: %.2f s. Both monitors detected uncovered players; moving cover kept alert at 0%% and enabled extraction\n",
                 offline);
+    std::printf("Vestibule floor red channel: %d on, %d off. Dragged the cover in first person.\n",
+                monitorOn, monitorOff);
+    std::printf("Monitor floor red channel: %d exposed, %d covered, %d restored.\n",
+                uncoveredRed, coveredRed, restoredRed);
+    std::printf("Monitor beam red channel: %d lit, %d behind wall, %d offline. Fringe remained safe.\n",
+                litAir, shadowedAir, offlineAir);
 }
 
 void Application::verifyMilestone15() {
@@ -2031,8 +2194,8 @@ void Application::verifyMilestone15() {
     int width, height;
     glfwGetFramebufferSize(window_.handle(), &width, &height);
     drawFrame(width, height);
-    if (renderer_.shadowStats().updated != 3) {
-        throw std::runtime_error("M15 test failed: normal rendering did not use moon and flashlight shadow maps");
+    if (renderer_.shadowStats().updated != 5) {
+        throw std::runtime_error("M15 test failed: normal rendering did not use the active light shadow maps");
     }
     glFinish();
     renderer_.pollLightProbes(world_.snapshot());
