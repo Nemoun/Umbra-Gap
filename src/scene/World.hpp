@@ -15,6 +15,7 @@ public:
     void reload(LevelDefinition level);
     SceneSnapshot snapshot();
     SceneLight light() const;
+    SceneLights lights() const;
     const SceneBoxes& boxes() const { return boxes_; }
     const LevelDefinition& definition() const { return initial_; }
 

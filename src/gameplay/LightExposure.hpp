@@ -25,9 +25,12 @@ struct LightProbeResult {
 };
 
 ProbePoints playerProbePoints(const Transform& player, Vec3 lightPosition);
+ProbePoints lightProbePoints(const Transform& player, const SceneLight& light);
 ProbeExposure sampleCpuExposure(const SceneSnapshot& scene, const ProbePoints& points);
 ProbeExposure sampleCpuExposure(const SceneLight& light, const CollisionWorld& collision,
                                 const ProbePoints& points);
+ProbeExposure sampleCpuExposure(const SceneLights& lights, const CollisionWorld& collision,
+                                const Transform& player);
 
 struct ExposureComparison {
     LightProbeResult gpu;

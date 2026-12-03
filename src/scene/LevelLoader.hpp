@@ -14,6 +14,7 @@ struct PlayerSpawn {
 struct GuardRoute {
     std::uint32_t id;
     std::vector<Vec3> waypoints;
+    std::optional<SceneLight> flashlight;
 };
 
 struct MonitorDefinition {
@@ -47,6 +48,7 @@ struct LevelDefinition {
     std::vector<MonitorDefinition> monitors;
     std::vector<MonitorSwitch> switches;
     std::vector<CoverTrack> coverTracks;
+    std::optional<SceneLight> moon;
 };
 
 LevelDefinition loadLevel(const std::filesystem::path& path, const std::string& name);

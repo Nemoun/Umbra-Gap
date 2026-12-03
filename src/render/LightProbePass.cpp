@@ -16,7 +16,7 @@ constexpr auto bufferSize = maxProbeGroups * pointCount * sizeof(float);
 LightProbePass::LightProbePass(const std::filesystem::path& assetRoot)
     : shader_(assetRoot / "shaders/shadow/debug.vert", assetRoot / "shaders/probe/light.frag",
               assetRoot / "shaders/common/lighting.glsl"),
-      lightUniforms_(shader_), pointsLocation_(shader_.uniformLocation("uProbePositions[0]")) {
+      lightUniforms_(shader_, false), pointsLocation_(shader_.uniformLocation("uProbePositions[0]")) {
     glGenTextures(1, &colorTexture_);
     glBindTexture(GL_TEXTURE_2D, colorTexture_);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_R32F, pointCount, maxProbeGroups, 0, GL_RED, GL_FLOAT, nullptr);
@@ -54,8 +54,8 @@ LightProbePass::~LightProbePass() {
     glDeleteTextures(1, &colorTexture_);
 }
 
-bool LightProbePass::submit(const SceneSnapshot& scene, const Spotlight& spotlight,
-                            const ProbePoints* groups, int count) {
+bool LightProbePass::submit(const SceneSnapshot& scene, const ShadowMatrices& matrices,
+                            const Transform* players, int count) {
     const auto available = std::find_if(slots_.begin(), slots_.end(), [](const Slot& slot) {
         return !slot.fence;
     });
@@ -63,13 +63,17 @@ bool LightProbePass::submit(const SceneSnapshot& scene, const Spotlight& spotlig
         return false;
     }
 
-    std::array<float, maxProbeGroups * pointCount * 3> positions{};
-    int i = 0;
-    for (int row = 0; row < count; ++row) {
-        for (Vec3 point : groups[row]) {
-            positions[i++] = point.x;
-            positions[i++] = point.y;
-            positions[i++] = point.z;
+    constexpr int lightStride = maxProbeGroups * pointCount * 3;
+    std::array<float, maxSceneLights * lightStride> positions{};
+    for (int light = 0; light < maxSceneLights; ++light) {
+        if (!scene.lights[light].enabled) continue;
+        int i = light * lightStride;
+        for (int row = 0; row < count; ++row) {
+            for (Vec3 point : lightProbePoints(players[row], scene.lights[light])) {
+                positions[i++] = point.x;
+                positions[i++] = point.y;
+                positions[i++] = point.z;
+            }
         }
     }
 
@@ -77,8 +81,8 @@ bool LightProbePass::submit(const SceneSnapshot& scene, const Spotlight& spotlig
     glViewport(0, 0, pointCount, count);
     glDisable(GL_DEPTH_TEST);
     shader_.bind();
-    lightUniforms_.upload(scene.light, spotlight);
-    glUniform3fv(pointsLocation_, count * pointCount, positions.data());
+    lightUniforms_.upload(scene.lights, matrices);
+    glUniform3fv(pointsLocation_, maxSceneLights * maxProbeGroups * pointCount, positions.data());
     glDrawArrays(GL_TRIANGLES, 0, 3);
 
     Slot& slot = *available;

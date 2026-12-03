@@ -1,5 +1,9 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
+#include <optional>
+
 namespace umbra {
 class ShadowPass {
 public:
@@ -10,12 +14,20 @@ public:
     ShadowPass(const ShadowPass&) = delete;
     ShadowPass& operator=(const ShadowPass&) = delete;
 
-    void begin() const;
+    void begin(int layer) const;
     void end() const;
     void bindDepthTexture() const;
+    void beginTiming();
+    void endTiming();
+    std::optional<double> gpuMilliseconds();
 
 private:
     unsigned int framebuffer_ = 0;
     unsigned int depthTexture_ = 0;
+    std::array<unsigned int, 4> timers_{};
+    std::size_t oldestTimer_ = 0;
+    std::size_t pendingTimers_ = 0;
+    bool timing_ = false;
+    std::optional<double> gpuMilliseconds_;
 };
 }

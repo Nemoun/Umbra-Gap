@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ShaderProgram.hpp"
-#include "SpotlightUniforms.hpp"
+#include "LightUniforms.hpp"
 #include "../gameplay/LightExposure.hpp"
 
 #include <array>
@@ -20,8 +20,8 @@ public:
     LightProbePass(const LightProbePass&) = delete;
     LightProbePass& operator=(const LightProbePass&) = delete;
 
-    bool submit(const SceneSnapshot& scene, const Spotlight& spotlight,
-                const ProbePoints* groups, int count);
+    bool submit(const SceneSnapshot& scene, const ShadowMatrices& matrices,
+                const Transform* players, int count);
     std::optional<LightProbeResult> poll(std::uint64_t generation, std::uint64_t frame);
 
 private:
@@ -34,7 +34,7 @@ private:
     };
 
     ShaderProgram shader_;
-    SpotlightUniforms lightUniforms_;
+    LightUniforms lightUniforms_;
     int pointsLocation_;
     unsigned int framebuffer_ = 0;
     unsigned int colorTexture_ = 0;

@@ -95,6 +95,44 @@ CollisionMask collisionMask(const Field& field) {
     field.fail("expected opaque, glass, or none");
 }
 
+Vec3 lightDirection(const Field& field) {
+    const auto direction = field.vector();
+    const float length = std::hypot(direction.x, direction.y, direction.z);
+    if (!(length > 0.0f) || !std::isfinite(length)) {
+        field.fail("expected a nonzero direction");
+    }
+    return {direction.x / length, direction.y / length, direction.z / length};
+}
+
+void readLightOutput(const Field& field, SceneLight& light) {
+    light.intensity = field.at("intensity").number();
+    if (light.intensity < 0.0f) field.at("intensity").fail("expected a nonnegative intensity");
+    light.enabled = field.at("enabled").boolean();
+    if (field.has("color")) {
+        const auto color = field.at("color");
+        light.color = color.vector();
+        if (std::min({light.color.x, light.color.y, light.color.z}) < 0.0f ||
+            std::max({light.color.x, light.color.y, light.color.z}) > 1.0f) {
+            color.fail("expected linear RGB in [0, 1]");
+        }
+    }
+}
+
+SceneLight readSpotlight(const Field& field) {
+    SceneLight light;
+    const float inner = field.at("innerAngle").number();
+    const float outer = field.at("outerAngle").number();
+    if (!(inner >= 0.0f && inner < outer && outer < 90.0f)) {
+        field.at("outerAngle").fail("expected 0 <= innerAngle < outerAngle < 90 degrees");
+    }
+    light.innerAngle = inner * radians;
+    light.outerAngle = outer * radians;
+    light.range = field.at("range").number();
+    if (light.range <= 0.20f) field.at("range").fail("expected range greater than 0.20 m");
+    readLightOutput(field, light);
+    return light;
+}
+
 LevelDefinition decodeLevel(const Field& level) {
     LevelDefinition definition{};
     std::unordered_set<std::uint32_t> ids;
@@ -151,24 +189,25 @@ LevelDefinition decodeLevel(const Field& level) {
     if (light.at("source").id() != static_cast<std::uint32_t>(ObjectId::LampHead)) {
         light.at("source").fail("expected a reference to the lamp head");
     }
-    const Vec3 direction = light.at("direction").vector();
-    const float length = std::hypot(direction.x, direction.y, direction.z);
-    if (!(length > 0) || !std::isfinite(length)) {
-        light.at("direction").fail("expected a nonzero direction");
+    definition.light = readSpotlight(light);
+    definition.light.source = ObjectId::LampHead;
+    definition.light.direction = lightDirection(light.at("direction"));
+    if (level.has("moon")) {
+        const auto field = level.at("moon");
+        SceneLight moon;
+        moon.direction = lightDirection(field.at("direction"));
+        readLightOutput(field, moon);
+        moon.directional = true;
+        const auto ground = std::find_if(definition.boxes.begin(), definition.boxes.end(),
+            [](const SceneBox& box) { return box.id == ObjectId::Ground; })->transform;
+        const float radius = std::hypot(ground.halfSize.x, ground.halfSize.z, 4.0f);
+        moon.position = {ground.center.x, ground.center.y + 2.0f, ground.center.z};
+        moon.range = 2.0f * radius;
+        definition.moon = moon;
     }
-    const float inner = light.at("innerAngle").number();
-    const float outer = light.at("outerAngle").number();
-    const float range = light.at("range").number();
-    const float intensity = light.at("intensity").number();
-    if (!(inner >= 0 && inner < outer && outer < 90)) {
-        light.at("outerAngle").fail("expected 0 <= innerAngle < outerAngle < 90 degrees");
-    }
-    if (range <= 0.20f) light.at("range").fail("expected range greater than 0.20 m");
-    if (intensity < 0) light.at("intensity").fail("expected a nonnegative intensity");
-    definition.light = {ObjectId::LampHead, {}, {direction.x / length, direction.y / length, direction.z / length},
-                        inner * radians, outer * radians, range, intensity, light.at("enabled").boolean()};
 
     const auto guards = level.at("guards");
+    int flashlightCount = 0;
     for (std::size_t i = 0; i < guards.size(); ++i) {
         const auto guard = guards.at(i);
         const auto id = guard.at("id").id();
@@ -182,6 +221,15 @@ LevelDefinition decodeLevel(const Field& level) {
         GuardRoute guardRoute{id, {}};
         for (std::size_t j = 0; j < route.size(); ++j) {
             guardRoute.waypoints.push_back(route.at(j).vector());
+        }
+        if (guard.has("flashlight")) {
+            const auto field = guard.at("flashlight");
+            if (++flashlightCount > maxSceneLights - 2) field.fail("too many guard flashlights");
+            const float pitch = field.at("downAngle").number();
+            if (pitch < 0.0f || pitch >= 90.0f) field.at("downAngle").fail("expected 0 <= angle < 90 degrees");
+            auto flashlight = readSpotlight(field);
+            flashlight.direction = {0.0f, -std::sin(pitch * radians), std::cos(pitch * radians)};
+            guardRoute.flashlight = flashlight;
         }
         definition.guards.push_back(std::move(guardRoute));
     }

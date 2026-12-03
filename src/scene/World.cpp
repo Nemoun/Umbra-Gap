@@ -46,12 +46,20 @@ void World::toggleLight() {
 
 SceneLight World::light() const {
     SceneLight light = initial_.light;
-    light.position = transform(light.source).center;
+    light.position = transform(*light.source).center;
     light.enabled = lightEnabled_;
     return light;
 }
 
+SceneLights World::lights() const {
+    SceneLights lights{light()};
+    if (initial_.moon) {
+        lights[1] = *initial_.moon;
+    }
+    return lights;
+}
+
 SceneSnapshot World::snapshot() {
-    return {++frame_, generation_, boxes_, light()};
+    return {++frame_, generation_, boxes_, lights()};
 }
 }

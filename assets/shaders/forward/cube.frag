@@ -14,12 +14,15 @@ void main() {
         return;
     }
 
-    vec3 lightVector;
-    float strength = spotlightStrength(vWorldPosition, lightVector);
-    float facing = max(dot(vNormal, lightVector), 0.0);
-    float direct = 0.0;
-    if (strength > 0.0 && facing > 0.0) {
-        direct = strength * facing * shadowVisibility(vWorldPosition, facing);
+    vec3 direct = vec3(0.0);
+    for (int i = 0; i < lightCount; ++i) {
+        if (uLights[i].intensity <= 0.0) continue;
+        vec3 lightVector;
+        float strength = lightStrength(uLights[i], vWorldPosition, lightVector);
+        float facing = max(dot(vNormal, lightVector), 0.0);
+        if (strength > 0.0 && facing > 0.0) {
+            direct += uLights[i].color * strength * facing * shadowVisibility(i, vWorldPosition, facing);
+        }
     }
     fragmentColor = vec4(vColor * (0.28 + direct), uOpacity);
 }

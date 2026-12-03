@@ -52,7 +52,7 @@ std::filesystem::path assetDirectory() {
 Application::Application(RunMode mode)
     : mode_(mode), assetRoot_(assetDirectory()),
       levelName_(mode == RunMode::Interactive || mode == RunMode::Milestone13Test ||
-                 mode == RunMode::Milestone14Test ? "museum" : "exhibition"),
+                  mode == RunMode::Milestone14Test || mode == RunMode::Milestone15Test ? "museum" : "exhibition"),
       window_(mode != RunMode::Interactive), renderer_(assetRoot_), session_(usesSession()),
       world_(loadLevel(assetRoot_ / "levels/museum.json", levelName_)) {
     resetPlayer();
@@ -138,6 +138,10 @@ void Application::run() {
         verifyMilestone14();
         return;
     }
+    if (mode_ == RunMode::Milestone15Test) {
+        verifyMilestone15();
+        return;
+    }
 
     Input input(window);
     double lastTime = glfwGetTime();
@@ -215,6 +219,12 @@ void Application::advance(double elapsed, const InputActions& actions) {
     }
     fixedCamera_ = fixedCamera_ != actions.toggleFixedCamera;
     showShadowDepth_ = showShadowDepth_ != actions.toggleShadowDepth;
+    if (actions.toggleShadowCaching) {
+        shadowCaching_ = !shadowCaching_;
+        renderer_.setShadowCaching(shadowCaching_);
+        showShadowStats_ = true;
+        nextExposureTitleUpdate_ = 0.0;
+    }
     if (actions.toggleExposure) {
         showExposure_ = !showExposure_;
         nextExposureTitleUpdate_ = 0.0;
@@ -231,7 +241,7 @@ void Application::advance(double elapsed, const InputActions& actions) {
             std::string next = levelName_;
             if (switchLevelPending_) {
                 if (mode_ == RunMode::Interactive || mode_ == RunMode::Milestone13Test ||
-                    mode_ == RunMode::Milestone14Test) {
+                    mode_ == RunMode::Milestone14Test || mode_ == RunMode::Milestone15Test) {
                     next = levelName_ == "museum" ? "courtyard" :
                            levelName_ == "courtyard" ? "exhibition" : "museum";
                 } else {
@@ -297,6 +307,7 @@ void Application::advance(double elapsed, const InputActions& actions) {
         moveCratePending_ = false;
         if (toggleLightPending_) {
             world_.toggleLight();
+            playerExposure_ = {};
             toggleLightPending_ = false;
         }
         const Vec3 heading = fixedCamera_ ? Vec3{0.0f, 0.0f, -1.0f} : camera_.horizontalForward();
@@ -335,10 +346,12 @@ Transform Application::playerTransform() const {
 
 void Application::updateGuards(const StepSounds& sounds) {
     const auto player = playerTransform();
-    const auto light = world_.light();
-    const float exposure = !light.enabled ? 0.0f : playerExposure_.usesGpu()
-        ? playerExposure_.selected().total()
-        : sampleCpuExposure(light, collision_, playerProbePoints(player, light.position)).total();
+    float exposure = playerExposure_.selected().total();
+    if (!playerExposure_.usesGpu()) {
+        auto lights = world_.lights();
+        addFlashlights(lights);
+        exposure = sampleCpuExposure(lights, collision_, player).total();
+    }
     int newAlerts = 0;
     std::optional<DetectionSource> detectedBy;
     for (auto& guard : guards_) {
@@ -362,9 +375,19 @@ void Application::updateGuards(const StepSounds& sounds) {
     }
 }
 
+void Application::addFlashlights(SceneLights& lights) const {
+    int layer = 2;
+    for (const auto& guard : guards_) {
+        if (auto light = guard.flashlight()) {
+            lights[layer++] = *light;
+        }
+    }
+}
+
 bool Application::usesSession() const {
     return mode_ == RunMode::Interactive || mode_ == RunMode::Milestone12Test ||
-           mode_ == RunMode::Milestone13Test || mode_ == RunMode::Milestone14Test;
+           mode_ == RunMode::Milestone13Test || mode_ == RunMode::Milestone14Test ||
+           mode_ == RunMode::Milestone15Test;
 }
 
 std::optional<std::size_t> Application::switchTarget() const {
@@ -469,9 +492,9 @@ SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transfo
         }
     }
     if (showDebug_) {
-        const auto lamp = scene.light.position;
+        const auto lamp = scene.lights[0].position;
         overlay.markers.push_back({{lamp.x, lamp.y + 0.35f, lamp.z}, {0.12f, 0.12f, 0.12f}, 0.785f});
-        for (Vec3 point : playerProbePoints(player, scene.light.position)) {
+        for (Vec3 point : playerProbePoints(player, scene.lights[0].position)) {
             overlay.markers.push_back({point, {0.07f, 0.07f, 0.07f}});
         }
         const float range = GuardAI::visionRange(playerExposure_.selected().total());
@@ -516,8 +539,9 @@ void Application::drawFrame(int width, int height, bool useLighting) {
         view = {guard.eye(), {-cosYaw, 0.0f, sinYaw}, {0.0f, 1.0f, 0.0f},
                 {sinYaw, 0.0f, cosYaw}};
     }
-    const SceneSnapshot scene = world_.snapshot();
+    SceneSnapshot scene = world_.snapshot();
     if (useLighting) {
+        addFlashlights(scene.lights);
         playerExposure_.update(scene, player, renderer_.pollLightProbes(scene));
         const bool showObjectives = usesSession();
         const auto exhibit = showObjectives && !session_.carrying()
@@ -705,13 +729,21 @@ void Application::updateExposureTitle(double now) {
     if (holdPatrol_) {
         baseTitle += " | Patrol held (F5)";
     }
+    if (showShadowStats_ || showDebug_) {
+        const auto stats = renderer_.shadowStats();
+        char shadows[96];
+        std::snprintf(shadows, sizeof(shadows), " | Cache %s: %d redrawn %d reused | GPU %.3f ms",
+                      shadowCaching_ ? "on" : "off", stats.updated, stats.reused,
+                      renderer_.shadowGpuMilliseconds().value_or(0.0));
+        baseTitle += shadows;
+    }
     if (!showExposure_) {
         glfwSetWindowTitle(window_.handle(), baseTitle.c_str());
         nextExposureTitleUpdate_ = now + 0.2;
         return;
     }
 
-    char title[280];
+    char title[368];
     const auto& exposure = playerExposure_.selected();
     int written = std::snprintf(title, sizeof(title), "%s | %s %.3f (H %.2f T %.2f F %.2f)",
                                 baseTitle.c_str(), playerExposure_.usesGpu() ? "GPU" : "CPU",
@@ -825,7 +857,7 @@ void Application::verifyMilestone3() {
     Transform lamp = world_.transform(ObjectId::LampHead);
     lamp.center.y += 1.0f;
     world_.setTransform(ObjectId::LampHead, lamp);
-    if (world_.snapshot().light.position.y != lamp.center.y) {
+    if (world_.snapshot().lights[0].position.y != lamp.center.y) {
         throw std::runtime_error("Scene test failed: light did not follow its source object");
     }
 
@@ -835,8 +867,8 @@ void Application::verifyMilestone3() {
     const SceneSnapshot restored = world_.snapshot();
     if (restored.frame <= moved.frame || restored.generation != initial.generation + 1 ||
         crateIn(restored).transform.center.x != crateIn(initial).transform.center.x ||
-        restored.light.source != initial.light.source ||
-        restored.light.position.y != initial.light.position.y) {
+        restored.lights[0].source != initial.lights[0].source ||
+        restored.lights[0].position.y != initial.lights[0].position.y) {
         throw std::runtime_error("Scene test failed: reset did not restore the initial placement");
     }
     verifyPixels(restored, left, right);
@@ -907,7 +939,7 @@ void Application::verifyMilestone5() {
     };
 
     auto scene = world_.snapshot();
-    scene.light.direction = {0.0f, -0.45f, -0.89f};
+    scene.lights[0].direction = {0.0f, -0.45f, -0.89f};
     capture(scene);
     if (renderer_.pollLightProbes(scene)) {
         throw std::runtime_error("Light probe test failed: returned a result for the submitting frame");
@@ -1024,7 +1056,7 @@ void Application::verifyMilestone6() {
     const Transform testPlayer{{0.0f, 0.7f, -5.0f}, {0.26f, 0.70f, 0.22f}};
     const auto measureExposure = [&] {
         auto scene = world_.snapshot();
-        scene.light.direction = {0.0f, -0.45f, -0.89f};
+        scene.lights[0].direction = {0.0f, -0.45f, -0.89f};
         if (!renderer_.captureLightProbes(scene, &testPlayer, 1)) {
             throw std::runtime_error("Collision test failed: could not submit GPU light probes");
         }
@@ -1054,7 +1086,7 @@ void Application::verifyMilestone7() {
     Transform blocker{{2.5f, 1.5f, -2.5f}, {0.70f, 1.5f, 0.16f}};
     const auto snapshot = [&] {
         auto scene = world_.snapshot();
-        scene.light.direction = {0.0f, -0.45f, -0.89f};
+        scene.lights[0].direction = {0.0f, -0.45f, -0.89f};
         return scene;
     };
     const auto submit = [&](const SceneSnapshot& scene) {
@@ -1234,7 +1266,7 @@ void Application::verifyMilestone8() {
     const float standX = world_.transform(ObjectId::LampStand).center.x;
     if (std::abs(standX + 3.2f) > 0.001f ||
         std::abs(player_.position().x - beforeLamp.x - standX) > 0.001f ||
-        std::abs(world_.snapshot().light.position.x - standX) > 0.001f ||
+        std::abs(world_.snapshot().lights[0].position.x - standX) > 0.001f ||
         world_.transform(ObjectId::Crate).center.x != crateStart) {
         throw std::runtime_error("M8 test failed: lamp stand, light and player did not move together");
     }
@@ -1251,7 +1283,7 @@ void Application::verifyMilestone8() {
     }
     advance(fixedStep, reset);
     if (grab_.held() || world_.transform(ObjectId::Crate).center.x != crateStart ||
-        world_.snapshot().light.position.x != 0.0f) {
+        world_.snapshot().lights[0].position.x != 0.0f) {
         throw std::runtime_error("M8 test failed: reset did not restore interaction state");
     }
     std::printf("Crate stopped at x %.3f with player at x %.3f; lamp rail ended at x %.3f\n",
@@ -1306,7 +1338,7 @@ void Application::verifyMilestone9() {
     const auto restored = world_.snapshot();
     if (levelName_ != "exhibition" || restored.generation != modified.generation + 1 ||
         world_.transform(ObjectId::Crate).center.x != exhibitionCrate.center.x ||
-        restored.light.position.x != exhibitionLamp.center.x || !restored.light.enabled ||
+        restored.lights[0].position.x != exhibitionLamp.center.x || !restored.lights[0].enabled ||
         player_.position().z != 0.0f || world_.definition().objective != ObjectId::DisplayBase) {
         throw std::runtime_error("M9 test failed: reload did not restore exhibition state");
     }
@@ -1656,6 +1688,8 @@ void Application::verifyMilestone13() {
     top.toggleFixedCamera = true;
     InputActions diagnostic;
     diagnostic.toggleDebug = true;
+    InputActions patrol;
+    patrol.holdPatrol = true;
     InputActions tab;
     tab.guardView = true;
     const auto enterHall = [&] {
@@ -1685,15 +1719,16 @@ void Application::verifyMilestone13() {
     };
     const auto guardSeesLane = [&] {
         const Transform crouched{{-1.915f, 0.40f, -1.55f}, {0.26f, 0.40f, 0.22f}};
-        const auto light = world_.light();
-        const float exposure = sampleCpuExposure(light, collision_,
-            playerProbePoints(crouched, light.position)).total();
+        auto lights = world_.lights();
         GuardAI guard(world_.definition().guards.front());
+        if (auto flashlight = guard.flashlight()) lights[2] = *flashlight;
+        const float exposure = sampleCpuExposure(lights, collision_, crouched).total();
         guard.step(static_cast<float>(fixedStep), crouched, exposure, collision_, true);
         return guard.seesPlayer();
     };
     act(start);
     enterHall();
+    act(patrol);
     act(top);
     const auto bright = lane();
     if (!guardSeesLane()) {
@@ -1716,6 +1751,7 @@ void Application::verifyMilestone13() {
     if (guardSeesLane()) {
         throw std::runtime_error("M13 test failed: crate shadow did not protect the crouched player");
     }
+    act(patrol);
     act(top);
     walk(1, 0, 116);
     walk(0, 1, 140, true);
@@ -1735,6 +1771,7 @@ void Application::verifyMilestone13() {
 
     act(reset);
     enterHall();
+    act(patrol);
     act(top);
     walk(-1, 0, 67);
     walk(0, 1, 174, true);
@@ -1933,6 +1970,130 @@ void Application::verifyMilestone14() {
     }
     std::printf("Vestibule shutdown: %.2f s. Both monitors detected uncovered players; moving cover kept alert at 0%% and enabled extraction\n",
                 offline);
+}
+
+void Application::verifyMilestone15() {
+    const auto frameLights = [&] {
+        auto lights = world_.lights();
+        addFlashlights(lights);
+        return lights;
+    };
+    const auto before = frameLights();
+    InputActions start;
+    start.confirm = true;
+    advance(fixedStep, start);
+    for (int tick = 0; tick < 75; ++tick) advance(fixedStep, {});
+    const auto after = frameLights();
+    if (!before[1].directional || !before[1].enabled || !after[2].enabled || !after[3].enabled ||
+        before[2].direction.x * after[2].direction.x >= 0.0f ||
+        before[3].position.x == after[3].position.x) {
+        throw std::runtime_error("M15 test failed: moon and guard-mounted flashlights are missing or static");
+    }
+    InputActions cutLamp;
+    cutLamp.toggleLight = true;
+    advance(fixedStep, cutLamp);
+    const auto unlitLamp = frameLights();
+    if (unlitLamp[0].enabled || !unlitLamp[1].enabled || !unlitLamp[2].enabled) {
+        throw std::runtime_error("M15 test failed: L affected lights other than the exhibit spotlight");
+    }
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    drawFrame(width, height);
+    if (renderer_.shadowStats().updated != 3) {
+        throw std::runtime_error("M15 test failed: normal rendering did not use moon and flashlight shadow maps");
+    }
+    glFinish();
+    renderer_.pollLightProbes(world_.snapshot());
+
+    const std::array<Transform, 2> players{{
+        {{-2.0f, 0.55f, 0.0f}, {0.25f, 0.4f, 0.22f}},
+        {{ 2.0f, 0.55f, 0.0f}, {0.25f, 0.4f, 0.22f}}
+    }};
+    SceneSnapshot scene = world_.snapshot();
+    ++scene.generation;
+    scene.boxes = {{ObjectId::Crate, {{-2.0f, 2.0f, 0.0f}, {0.85f, 0.22f, 0.85f}}, 1.0f}};
+    auto spot = before[0];
+    spot.position = {0.0f, 8.0f, 0.0f};
+    spot.direction = {0.0f, -1.0f, 0.0f};
+    spot.innerAngle = 0.40f;
+    spot.outerAngle = 0.51f;
+    spot.intensity = 5.0f;
+    auto moon = before[1];
+    moon.position = {0.0f, 2.0f, 0.0f};
+    moon.direction = {0.0f, -1.0f, 0.0f};
+    scene.lights = {spot, moon};
+    const auto measure = [&] {
+        if (!renderer_.captureLightProbes(scene, players.data(), static_cast<int>(players.size()))) {
+            throw std::runtime_error("M15 test failed: no probe readback slot");
+        }
+        glFinish();
+        ++scene.frame;
+        const auto result = renderer_.pollLightProbes(scene);
+        if (!result || result->count != static_cast<int>(players.size())) {
+            throw std::runtime_error("M15 test failed: missing multi-light readback");
+        }
+        std::array<float, 2> totals{};
+        for (std::size_t i = 0; i < players.size(); ++i) {
+            totals[i] = result->exposures[i].total();
+            const auto cpu = sampleCpuExposure(scene.lights, CollisionWorld(scene.boxes), players[i]);
+            if (std::abs(totals[i] - cpu.total()) > 0.018f) {
+                std::fprintf(stderr, "Probe %zu at crate x %.1f: CPU %.3f GPU %.3f (spot %d moon %d)\n",
+                             i, scene.boxes.front().transform.center.x, cpu.total(), totals[i],
+                             scene.lights[0].enabled, scene.lights[1].enabled);
+                throw std::runtime_error("M15 test failed: CPU and GPU disagree away from shadow edges");
+            }
+        }
+        return totals;
+    };
+
+    const auto both = measure();
+    scene.lights[1].enabled = false;
+    const auto spotOnly = measure();
+    scene.lights[0].enabled = false;
+    scene.lights[1].enabled = true;
+    const auto moonOnly = measure();
+    if (both[0] > 0.005f || spotOnly[1] < 0.09f || moonOnly[1] < 0.09f ||
+        std::abs(both[1] - (spotOnly[1] + moonOnly[1])) > 0.005f) {
+        throw std::runtime_error("M15 test failed: overlapping lights did not add their unoccluded contributions");
+    }
+    scene.lights[0].enabled = true;
+
+    // The crate changes lanes, leaves both volumes, then returns along the same path.
+    constexpr std::array<float, 12> route{-2, -2, 2, 2, 22, 24, 24, 2, 2, -2, -2, -2};
+    std::array<std::array<float, 2>, route.size()> uncached{};
+    std::array<double, 2> timings{};
+    std::array<int, 2> redraws{};
+    for (int pass = 0; pass < 2; ++pass) {
+        ++scene.generation;
+        renderer_.setShadowCaching(pass == 1);
+        for (std::size_t i = 0; i < route.size(); ++i) {
+            scene.boxes.front().transform.center.x = route[i];
+            const auto exposure = measure();
+            const auto stats = renderer_.shadowStats();
+            const auto milliseconds = renderer_.shadowGpuMilliseconds();
+            if (!milliseconds) throw std::runtime_error("M15 test failed: GPU shadow timer result missing");
+            timings[pass] += *milliseconds;
+            redraws[pass] += stats.updated;
+            if (pass == 0) {
+                uncached[i] = exposure;
+            } else {
+                const bool movedShadow = i == 0 || i == 2 || i == 4 || i == 7 || i == 9;
+                if (stats.updated != (movedShadow ? 2 : 0) || stats.reused != (movedShadow ? 0 : 2) ||
+                    std::abs(exposure[0] - uncached[i][0]) > 0.001f ||
+                    std::abs(exposure[1] - uncached[i][1]) > 0.001f) {
+                    throw std::runtime_error("M15 test failed: cached shadows changed the replay result");
+                }
+            }
+        }
+    }
+    if (uncached[2][0] < 0.18f || uncached[2][1] > 0.005f ||
+        uncached[4][0] < 0.18f || uncached[4][1] < 0.18f) {
+        throw std::runtime_error("M15 test failed: old shadows remained when the crate moved away");
+    }
+    std::printf("Mixed exposure %.3f = spotlight %.3f + moon %.3f; both old shadows cleared\n",
+                both[1], spotOnly[1], moonOnly[1]);
+    std::printf("Shadow replay (%zu frames): cache off %d redraws / %.3f ms, on %d redraws / %.3f ms GPU\n",
+                route.size(), redraws[0], timings[0], redraws[1], timings[1]);
 }
 
 }

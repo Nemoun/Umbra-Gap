@@ -23,6 +23,19 @@ GuardAI::GuardAI(const GuardRoute& route) : route_(route), position_(route.waypo
     next_ = 1 % route_.waypoints.size();
 }
 
+std::optional<SceneLight> GuardAI::flashlight() const {
+    if (!route_.flashlight) {
+        return std::nullopt;
+    }
+    SceneLight light = *route_.flashlight;
+    const Vec3 facing{std::sin(yaw_), 0.0f, std::cos(yaw_)};
+    light.position = {position_.x + facing.x * 0.34f, position_.y + 1.20f,
+                      position_.z + facing.z * 0.34f};
+    light.direction = {facing.x * light.direction.z, light.direction.y,
+                       facing.z * light.direction.z};
+    return light;
+}
+
 void GuardAI::patrol(float distance) {
     for (std::size_t i = 0; i < route_.waypoints.size() && distance > 0.0f; ++i) {
         const Vec3 target = route_.waypoints[next_];

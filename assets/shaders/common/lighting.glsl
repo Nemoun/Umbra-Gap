@@ -1,13 +1,20 @@
-uniform mat4 uLightViewProjection;
-uniform vec3 uLightPosition;
-uniform vec3 uLightDirection;
-uniform vec2 uConeCosines;
-uniform float uLightRange;
-uniform float uLightIntensity;
-uniform sampler2D uShadowDepth;
+// Keep the layer count in sync with maxSceneLights in SceneSnapshot.hpp.
+const int lightCount = 4;
+struct Light {
+    mat4 viewProjection;
+    vec3 position;
+    vec3 direction;
+    vec2 coneCosines;
+    float range;
+    float intensity;
+    bool directional;
+    vec3 color;
+};
+uniform Light uLights[lightCount];
+uniform sampler2DArray uShadowDepth;
 
-float shadowVisibility(vec3 worldPosition, float facing) {
-    vec4 clip = uLightViewProjection * vec4(worldPosition, 1.0);
+float shadowVisibility(int index, vec3 worldPosition, float facing) {
+    vec4 clip = uLights[index].viewProjection * vec4(worldPosition, 1.0);
     if (clip.w <= 0.0) {
         return 0.0;
     }
@@ -17,23 +24,27 @@ float shadowVisibility(vec3 worldPosition, float facing) {
     }
 
     float bias = max(0.00008, 0.0006 * (1.0 - facing));
-    vec2 texel = 1.0 / vec2(textureSize(uShadowDepth, 0));
+    vec2 texel = 1.0 / vec2(textureSize(uShadowDepth, 0).xy);
     float visible = 0.0;
     for (int y = -1; y <= 1; ++y) {
         for (int x = -1; x <= 1; ++x) {
-            float depth = texture(uShadowDepth, projected.xy + vec2(x, y) * texel).r;
+            float depth = texture(uShadowDepth, vec3(projected.xy + vec2(x, y) * texel, float(index))).r;
             visible += step(projected.z - bias, depth);
         }
     }
     return visible / 9.0;
 }
 
-float spotlightStrength(vec3 worldPosition, out vec3 lightVector) {
-    vec3 toLight = uLightPosition - worldPosition;
+float lightStrength(Light light, vec3 worldPosition, out vec3 lightVector) {
+    if (light.directional) {
+        lightVector = -light.direction;
+        return light.intensity;
+    }
+    vec3 toLight = light.position - worldPosition;
     float distanceToLight = length(toLight);
     lightVector = toLight / max(distanceToLight, 0.0001);
-    float cone = smoothstep(uConeCosines.x, uConeCosines.y, dot(-lightVector, uLightDirection));
-    float fade = max(1.0 - distanceToLight / uLightRange, 0.0);
+    float cone = smoothstep(light.coneCosines.x, light.coneCosines.y, dot(-lightVector, light.direction));
+    float fade = max(1.0 - distanceToLight / light.range, 0.0);
     float attenuation = fade * fade / (1.0 + 0.09 * distanceToLight * distanceToLight);
-    return uLightIntensity * attenuation * cone;
+    return light.intensity * attenuation * cone;
 }

@@ -19,6 +19,11 @@ struct SceneOverlay {
     std::optional<std::uint32_t> viewingGuard;
 };
 
+struct ShadowStats {
+    int updated = 0;
+    int reused = 0;
+};
+
 class Renderer {
 public:
     explicit Renderer(const std::filesystem::path& assetRoot);
@@ -37,6 +42,9 @@ public:
                       const SceneOverlay& overlay = {});
     bool captureLightProbes(const SceneSnapshot& scene, const Transform* players, int count);
     std::optional<LightProbeResult> pollLightProbes(const SceneSnapshot& scene);
+    void setShadowCaching(bool enabled) { shadowCaching_ = enabled; }
+    ShadowStats shadowStats() const { return shadowStats_; }
+    std::optional<double> shadowGpuMilliseconds() { return shadowPass_.gpuMilliseconds(); }
     void verifyDepth(int width, int height) const;
     void verifyPlayerCentered(int width, int height) const;
     void verifySquareProjection(int width, int height) const;
@@ -51,17 +59,27 @@ private:
     };
     void drawGeometry(const Transform& transform, const BoxUniforms& uniforms) const;
     void drawGlass(const SceneSnapshot& scene) const;
-    void renderShadowMap(const SceneSnapshot& scene, const Spotlight& spotlight,
-                         const Transform* players, int count) const;
-    bool submitLightProbes(const SceneSnapshot& scene, const Spotlight& spotlight,
+    ShadowMatrices updateShadows(const SceneSnapshot& scene, const Transform* players, int count,
+                                 bool showDepth = false);
+    bool submitLightProbes(const SceneSnapshot& scene, const ShadowMatrices& matrices,
                            const Transform* players, int count);
+
+    struct CachedShadow {
+        bool valid = false;
+        ShadowMatrix matrix{};
+        std::vector<Transform> casters;
+    };
 
     ShaderProgram shader_;
     ShaderProgram depthShader_;
     ShaderProgram debugShader_;
     ShadowPass shadowPass_;
     LightProbePass lightProbePass_;
-    SpotlightUniforms lightUniforms_;
+    LightUniforms lightUniforms_;
+    std::array<CachedShadow, maxSceneLights> shadowCache_;
+    std::uint64_t shadowGeneration_ = 0;
+    bool shadowCaching_ = true;
+    ShadowStats shadowStats_;
     BoxUniforms boxUniforms_;
     BoxUniforms depthBoxUniforms_;
     int viewProjectionLocation_;

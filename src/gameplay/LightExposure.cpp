@@ -52,8 +52,15 @@ float ProbeExposure::total() const {
     return 0.25f * points[0] + 0.50f * points[1] + 0.25f * points[2];
 }
 
+ProbePoints lightProbePoints(const Transform& player, const SceneLight& light) {
+    const Vec3 towardMoon{player.center.x - light.direction.x * light.range,
+                         player.center.y - light.direction.y * light.range,
+                         player.center.z - light.direction.z * light.range};
+    return playerProbePoints(player, light.directional ? towardMoon : light.position);
+}
+
 ProbeExposure sampleCpuExposure(const SceneSnapshot& scene, const ProbePoints& points) {
-    return sampleCpuExposure(scene.light, CollisionWorld(scene.boxes), points);
+    return sampleCpuExposure(scene.lights[0], CollisionWorld(scene.boxes), points);
 }
 
 ProbeExposure sampleCpuExposure(const SceneLight& light, const CollisionWorld& collision,
@@ -68,6 +75,14 @@ ProbeExposure sampleCpuExposure(const SceneLight& light, const CollisionWorld& c
     const float innerCos = std::cos(light.innerAngle);
     for (std::size_t i = 0; i < points.size(); ++i) {
         const Vec3 p = points[i];
+        if (light.directional) {
+            const Vec3 start{p.x - light.direction.x * light.range, p.y - light.direction.y * light.range,
+                             p.z - light.direction.z * light.range};
+            if (!collision.castSegment(start, p, CollisionMask::Light)) {
+                exposure.points[i] = std::min(light.intensity, 1.0f);
+            }
+            continue;
+        }
         const Vec3 fromLight{p.x - light.position.x, p.y - light.position.y, p.z - light.position.z};
         const float distanceSquared = dot(fromLight, fromLight);
         const float distance = std::sqrt(distanceSquared);
@@ -87,6 +102,19 @@ ProbeExposure sampleCpuExposure(const SceneLight& light, const CollisionWorld& c
     return exposure;
 }
 
+ProbeExposure sampleCpuExposure(const SceneLights& lights, const CollisionWorld& collision,
+                                const Transform& player) {
+    ProbeExposure exposure;
+    for (const auto& light : lights) {
+        if (!light.enabled || light.intensity <= 0.0f) continue;
+        const auto contribution = sampleCpuExposure(light, collision, lightProbePoints(player, light));
+        for (std::size_t i = 0; i < exposure.points.size(); ++i) {
+            exposure.points[i] = std::min(exposure.points[i] + contribution.points[i], 1.0f);
+        }
+    }
+    return exposure;
+}
+
 void PlayerExposure::update(const SceneSnapshot& scene, const Transform& player,
                             const std::optional<LightProbeResult>& ready) {
     if (generation_ != scene.generation) {
@@ -94,7 +122,7 @@ void PlayerExposure::update(const SceneSnapshot& scene, const Transform& player,
         generation_ = scene.generation;
     }
     frame_ = scene.frame;
-    cpu_ = sampleCpuExposure(scene, playerProbePoints(player, scene.light.position));
+    cpu_ = sampleCpuExposure(scene.lights, CollisionWorld(scene.boxes), player);
     history_[frame_ % history_.size()] = {frame_, cpu_};
 
     if (ready && ready->generation == generation_ && ready->frame < frame_ && ready->count == 1 &&

@@ -17,6 +17,7 @@ public:
               const CollisionWorld& collision, bool holdPatrol, const StepSounds& sounds = {});
     Vec3 position() const { return position_; }
     float yaw() const { return yaw_; }
+    std::optional<SceneLight> flashlight() const;
     float alert() const { return alert_; }
     std::uint32_t id() const { return route_.id; }
     bool seesPlayer() const { return seesPlayer_; }

@@ -141,13 +141,47 @@ Matrix4 viewProjection(const CameraView& view, float aspect, float focal,
     };
 }
 
-Spotlight makeSpotlight(const SceneLight& light) {
+ShadowMatrix lightProjection(const SceneLight& light) {
     const Vec3 forward = normalized(light.direction);
     const Vec3 referenceUp = std::abs(forward.y) > 0.99f ? Vec3{0, 0, 1} : Vec3{0, 1, 0};
     const Vec3 right = normalized(cross(forward, referenceUp));
     const CameraView lightView{light.position, right, cross(right, forward), forward};
-    return {viewProjection(lightView, 1.0f, 1.0f / std::tan(light.outerAngle),
-                           spotlightNearPlane, light.range), forward};
+    if (!light.directional) {
+        return viewProjection(lightView, 1.0f, 1.0f / std::tan(light.outerAngle), spotlightNearPlane, light.range);
+    }
+
+    // Position is the center of the orthographic volume for a directional light.
+    const float inverseRadius = 2.0f / light.range;
+    const Vec3 up = lightView.up;
+    return {right.x * inverseRadius, up.x * inverseRadius, forward.x * inverseRadius, 0.0f,
+            right.y * inverseRadius, up.y * inverseRadius, forward.y * inverseRadius, 0.0f,
+            right.z * inverseRadius, up.z * inverseRadius, forward.z * inverseRadius, 0.0f,
+            -dot(right, light.position) * inverseRadius, -dot(up, light.position) * inverseRadius,
+            -dot(forward, light.position) * inverseRadius, 1.0f};
+}
+
+bool intersectsShadowVolume(const ShadowMatrix& matrix, const Transform& box) {
+    const float cosine = std::cos(box.yaw);
+    const float sine = std::sin(box.yaw);
+    // Extract inward-facing clip planes and test the full oriented box against each one.
+    for (int row = 0; row < 3; ++row) {
+        for (const float sign : {-1.0f, 1.0f}) {
+            const Vec3 normal{matrix[3] + sign * matrix[row], matrix[7] + sign * matrix[4 + row],
+                              matrix[11] + sign * matrix[8 + row]};
+            const float offset = matrix[15] + sign * matrix[12 + row];
+            const float support = box.halfSize.x * std::abs(normal.x * cosine - normal.z * sine) +
+                                  box.halfSize.y * std::abs(normal.y) +
+                                  box.halfSize.z * std::abs(normal.x * sine + normal.z * cosine);
+            if (dot(normal, box.center) + offset + support < -0.001f) return false;
+        }
+    }
+    return true;
+}
+
+bool sameTransform(const Transform& a, const Transform& b) {
+    return a.center.x == b.center.x && a.center.y == b.center.y && a.center.z == b.center.z &&
+           a.halfSize.x == b.halfSize.x && a.halfSize.y == b.halfSize.y && a.halfSize.z == b.halfSize.z &&
+           a.yaw == b.yaw;
 }
 
 }
@@ -163,7 +197,7 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       depthShader_(assetRoot / "shaders/forward/cube.vert", assetRoot / "shaders/shadow/depth.frag"),
       debugShader_(assetRoot / "shaders/shadow/debug.vert", assetRoot / "shaders/shadow/debug.frag"),
       lightProbePass_(assetRoot),
-      lightUniforms_(shader_),
+      lightUniforms_(shader_, true),
       boxUniforms_(shader_),
       depthBoxUniforms_(depthShader_),
       viewProjectionLocation_(shader_.uniformLocation("uViewProjection")),
@@ -262,44 +296,77 @@ void Renderer::drawGlass(const SceneSnapshot& scene) const {
     glDisable(GL_BLEND);
 }
 
-void Renderer::renderShadowMap(const SceneSnapshot& scene, const Spotlight& spotlight,
-                               const Transform* players, int count) const {
-    shadowPass_.begin();
-    if (scene.light.enabled) {
-        depthShader_.bind();
-        glUniformMatrix4fv(depthViewProjectionLocation_, 1, GL_FALSE, spotlight.viewProjection.data());
-        glBindVertexArray(vertexArray_);
+ShadowMatrices Renderer::updateShadows(const SceneSnapshot& scene, const Transform* players, int count,
+                                       bool showDepth) {
+    ShadowMatrices matrices{};
+    std::array<bool, maxSceneLights> redraw{};
+    std::vector<Transform> casters;
+    casters.reserve(scene.boxes.size() + count);
+    shadowStats_ = {};
+    for (int i = 0; i < maxSceneLights; ++i) {
+        const auto& light = scene.lights[i];
+        auto& cache = shadowCache_[i];
+        if (!light.enabled || light.intensity <= 0.0f) {
+            cache.valid = false;
+            cache.casters.clear();
+            redraw[i] = i == 0 && showDepth;
+            continue;
+        }
+
+        matrices[i] = lightProjection(light);
+        casters.clear();
         for (const SceneBox& box : scene.boxes) {
-            // The emitter starts inside its own fixture.
-            if (box.id != scene.light.source && matchesMask(box.collision, CollisionMask::Light)) {
-                drawGeometry(box.transform, depthBoxUniforms_);
+            if (box.id != light.source && matchesMask(box.collision, CollisionMask::Light) &&
+                intersectsShadowVolume(matrices[i], box.transform)) {
+                casters.push_back(box.transform);
             }
         }
-        for (int i = 0; i < count; ++i) {
-            drawGeometry(players[i], depthBoxUniforms_);
+        for (int j = 0; j < count; ++j) {
+            if (intersectsShadowVolume(matrices[i], players[j])) casters.push_back(players[j]);
         }
+        if (shadowCaching_ && cache.valid && shadowGeneration_ == scene.generation &&
+            cache.matrix == matrices[i] &&
+            std::equal(casters.begin(), casters.end(), cache.casters.begin(), cache.casters.end(), sameTransform)) {
+            ++shadowStats_.reused;
+            continue;
+        }
+        cache.valid = true;
+        cache.matrix = matrices[i];
+        cache.casters.swap(casters);
+        redraw[i] = true;
+        ++shadowStats_.updated;
     }
-    shadowPass_.end();
+    shadowGeneration_ = scene.generation;
+
+    shadowPass_.beginTiming();
+    for (int i = 0; i < maxSceneLights; ++i) {
+        if (!redraw[i]) continue;
+        shadowPass_.begin(i);
+        depthShader_.bind();
+        glUniformMatrix4fv(depthViewProjectionLocation_, 1, GL_FALSE, matrices[i].data());
+        glBindVertexArray(vertexArray_);
+        for (const auto& caster : shadowCache_[i].casters) {
+            drawGeometry(caster, depthBoxUniforms_);
+        }
+        shadowPass_.end();
+    }
+    shadowPass_.endTiming();
+    return matrices;
 }
 
-bool Renderer::submitLightProbes(const SceneSnapshot& scene, const Spotlight& spotlight,
+bool Renderer::submitLightProbes(const SceneSnapshot& scene, const ShadowMatrices& matrices,
                                  const Transform* players, int count) {
-    std::array<ProbePoints, maxProbeGroups> groups{};
-    for (int i = 0; i < count; ++i) {
-        groups[i] = playerProbePoints(players[i], scene.light.position);
-    }
     shadowPass_.bindDepthTexture();
     glBindVertexArray(vertexArray_);
-    return lightProbePass_.submit(scene, spotlight, groups.data(), count);
+    return lightProbePass_.submit(scene, matrices, players, count);
 }
 
 bool Renderer::captureLightProbes(const SceneSnapshot& scene, const Transform* players, int count) {
     if (count < 1 || count > maxProbeGroups) {
         throw std::invalid_argument("Invalid light probe group count");
     }
-    const Spotlight spotlight = makeSpotlight(scene.light);
-    renderShadowMap(scene, spotlight, players, count);
-    return submitLightProbes(scene, spotlight, players, count);
+    const auto matrices = updateShadows(scene, players, count);
+    return submitLightProbes(scene, matrices, players, count);
 }
 
 std::optional<LightProbeResult> Renderer::pollLightProbes(const SceneSnapshot& scene) {
@@ -311,12 +378,9 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
                             const std::vector<GuardAI>& guards, std::optional<Vec3> decoy,
                             const std::optional<Transform>& exhibit, const std::optional<Transform>& exit,
                             const SceneOverlay& overlay) {
-    const SceneLight& light = scene.light;
-    const Spotlight spotlight = makeSpotlight(light);
-    if (light.enabled || showDepth) {
-        renderShadowMap(scene, spotlight, &player, 1);
-    }
-    submitLightProbes(scene, spotlight, &player, 1);
+    const SceneLight& light = scene.lights[0];
+    const auto matrices = updateShadows(scene, &player, 1, showDepth);
+    submitLightProbes(scene, matrices, &player, 1);
     if (showDepth) {
         glDisable(GL_DEPTH_TEST);
         glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
@@ -333,7 +397,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
 
     beginFrame(width, height, view);
     glUniform1i(useLightingLocation_, GL_TRUE);
-    lightUniforms_.upload(light, spotlight);
+    lightUniforms_.upload(scene.lights, matrices);
     shadowPass_.bindDepthTexture();
     drawOpaqueScene(scene);
     // A retracted camera can sit inside the avatar's silhouette.

@@ -1,15 +1,20 @@
 #version 330 core
 
-uniform vec3 uProbePositions[9];
+const int maxProbePoints = 9;
+uniform vec3 uProbePositions[lightCount * maxProbePoints];
 out float exposure;
 
 void main() {
     int index = int(gl_FragCoord.y) * 3 + int(gl_FragCoord.x);
-    vec3 position = uProbePositions[index];
-    vec3 lightVector;
-    float strength = spotlightStrength(position, lightVector);
-    exposure = 0.0;
-    if (strength > 0.0) {
-        exposure = clamp(strength * shadowVisibility(position, 1.0), 0.0, 1.0);
+    float sum = 0.0;
+    for (int i = 0; i < lightCount; ++i) {
+        if (uLights[i].intensity <= 0.0) continue;
+        vec3 position = uProbePositions[i * maxProbePoints + index];
+        vec3 lightVector;
+        float strength = lightStrength(uLights[i], position, lightVector);
+        if (strength > 0.0) {
+            sum += strength * shadowVisibility(i, position, 1.0);
+        }
     }
+    exposure = clamp(sum, 0.0, 1.0);
 }

@@ -2,7 +2,9 @@
 
 #include "../math/Vec3.hpp"
 
+#include <array>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace umbra {
@@ -53,20 +55,25 @@ struct SceneBox {
 using SceneBoxes = std::vector<SceneBox>;
 
 struct SceneLight {
-    ObjectId source;
+    std::optional<ObjectId> source;
     Vec3 position;
     Vec3 direction;
-    float innerAngle;
-    float outerAngle;
-    float range;
-    float intensity;
-    bool enabled;
+    float innerAngle = 0.0f;
+    float outerAngle = 0.0f;
+    float range = 1.0f;
+    float intensity = 0.0f;
+    bool enabled = false;
+    Vec3 color{1.0f, 1.0f, 1.0f};
+    bool directional = false;
 };
+
+inline constexpr int maxSceneLights = 4;
+using SceneLights = std::array<SceneLight, maxSceneLights>;
 
 struct SceneSnapshot {
     std::uint64_t frame;
     std::uint64_t generation;
     SceneBoxes boxes;
-    SceneLight light;
+    SceneLights lights;
 };
 }
