@@ -193,7 +193,8 @@ bool sameTransform(const Transform& a, const Transform& b) {
 Renderer::BoxUniforms::BoxUniforms(const ShaderProgram& program)
     : center(program.uniformLocation("uCenter")),
       halfSize(program.uniformLocation("uHalfSize")),
-      rotation(program.uniformLocation("uRotation")) {}
+      rotation(program.uniformLocation("uRotation")),
+      pitch(program.uniformLocation("uPitch")) {}
 
 Renderer::Renderer(const std::filesystem::path& assetRoot)
     : shader_(assetRoot / "shaders/forward/cube.vert", assetRoot / "shaders/forward/cube.frag",
@@ -203,6 +204,7 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       lightProbePass_(assetRoot),
       volumetricPass_(assetRoot),
       postProcess_(assetRoot),
+      art_(assetRoot),
       lightUniforms_(shader_, true),
       boxUniforms_(shader_),
       depthBoxUniforms_(depthShader_),
@@ -215,10 +217,16 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       hdrLocation_(shader_.uniformLocation("uHdr")),
       separateAmbientLocation_(shader_.uniformLocation("uSeparateAmbient")),
       emissionLocation_(shader_.uniformLocation("uEmission")),
+      cameraLocation_(shader_.uniformLocation("uCamera")),
+      useMaterialLocation_(shader_.uniformLocation("uUseMaterial")),
+      surfaceLocation_(shader_.uniformLocation("uSurface")),
       debugDepthRangeLocation_(debugShader_.uniformLocation("uDepthRange")) {
     const int debugDepthLocation = debugShader_.uniformLocation("uShadowDepth");
     debugShader_.bind();
     glUniform1i(debugDepthLocation, 0);
+    shader_.bind();
+    glUniform1i(shader_.uniformLocation("uAlbedo"), 5);
+    glUniform1i(shader_.uniformLocation("uNormalMap"), 6);
 
     glGenVertexArrays(1, &vertexArray_);
     glGenBuffers(1, &vertexBuffer_);
@@ -258,6 +266,8 @@ void Renderer::prepareGeometry(int width, int height, const CameraView& view, bo
     const auto projection = viewProjection(view, static_cast<float>(width) / height, cameraFocal, cameraNear, cameraFar);
     glUniformMatrix4fv(viewProjectionLocation_, 1, GL_FALSE, projection.data());
     glUniform1i(useLightingLocation_, GL_FALSE);
+    glUniform1i(useMaterialLocation_, GL_FALSE);
+    setVector(cameraLocation_, view.eye);
     glUniform1i(hdrLocation_, hdr);
     glUniform1i(separateAmbientLocation_, hdr);
     glUniform3f(emissionLocation_, 0.0f, 0.0f, 0.0f);
@@ -266,16 +276,86 @@ void Renderer::prepareGeometry(int width, int height, const CameraView& view, bo
 }
 
 void Renderer::drawBox(Vec3 center, Vec3 halfSize, float yaw, float brightness, Vec3 tint) const {
+    glUniform1i(useMaterialLocation_, GL_FALSE);
     glUniform1f(brightnessLocation_, brightness);
     setVector(tintLocation_, tint);
     drawGeometry({center, halfSize, yaw}, boxUniforms_);
 }
 
-void Renderer::drawGeometry(const Transform& transform, const BoxUniforms& uniforms) const {
+void Renderer::setPose(const Transform& transform, const BoxUniforms& uniforms, float pitch) const {
     setVector(uniforms.center, transform.center);
     setVector(uniforms.halfSize, transform.halfSize);
     glUniform2f(uniforms.rotation, std::cos(transform.yaw), std::sin(transform.yaw));
+    glUniform2f(uniforms.pitch, std::cos(pitch), std::sin(pitch));
+}
+
+void Renderer::drawGeometry(const Transform& transform, const BoxUniforms& uniforms) const {
+    setPose(transform, uniforms);
+    glBindVertexArray(vertexArray_);
     glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indices.size()), GL_UNSIGNED_SHORT, nullptr);
+}
+
+void Renderer::drawSurface(const Transform& transform, MeshKind mesh, MaterialKind material,
+                           float brightness, float pitch) const {
+    const bool textured = material != MaterialKind::Graybox;
+    glUniform1i(useMaterialLocation_, textured);
+    glUniform1f(brightnessLocation_, brightness);
+    setVector(tintLocation_, {1.0f, 1.0f, 1.0f});
+    if (textured) {
+        glActiveTexture(GL_TEXTURE5);
+        const auto& surface = art_.material(material);
+        glBindTexture(GL_TEXTURE_2D, surface.albedo);
+        glActiveTexture(GL_TEXTURE6);
+        glBindTexture(GL_TEXTURE_2D, surface.normal);
+        glActiveTexture(GL_TEXTURE0);
+        glUniform4f(surfaceLocation_, roughnessOverride_ ? 0.72f : surface.roughness, surface.metalness,
+                    surface.tileScale, normalMaps_ ? surface.relief : 0.0f);
+    }
+    setPose(transform, boxUniforms_, pitch);
+    if (mesh == MeshKind::Box) {
+        glBindVertexArray(vertexArray_);
+        glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indices.size()), GL_UNSIGNED_SHORT, nullptr);
+    } else {
+        glVertexAttrib3f(1, 1.0f, 1.0f, 1.0f);
+        art_.drawMesh(mesh);
+    }
+}
+
+void Renderer::drawSceneBox(const SceneBox& box) const {
+    const auto& pose = box.transform;
+    if (!museumArt_ || (box.mesh == MeshKind::Box && box.material == MaterialKind::Graybox)) {
+        drawBox(pose.center, pose.halfSize, pose.yaw, box.brightness);
+        return;
+    }
+    drawSurface(pose, box.mesh, box.material, box.brightness);
+    const auto detail = [&](Vec3 position, Vec3 halfSize, MaterialKind material) {
+        const float c = std::cos(pose.yaw);
+        const float s = std::sin(pose.yaw);
+        const Vec3 center{pose.center.x + c * position.x + s * position.z, pose.center.y + position.y,
+                          pose.center.z - s * position.x + c * position.z};
+        drawSurface({center, halfSize, pose.yaw}, MeshKind::Box, material);
+    };
+    if (box.mesh == MeshKind::Crate) {
+        const Vec3 size = pose.halfSize;
+        for (float side : {-1.0f, 1.0f}) {
+            detail({side * size.x * 0.64f, size.y * 0.93f, 0}, {0.032f, 0.023f, size.z * 0.91f}, MaterialKind::Steel);
+            for (float face : {-1.0f, 1.0f}) {
+                detail({side * size.x * 0.64f, 0, face * size.z * 0.947f},
+                       {0.032f, size.y * 0.89f, 0.026f}, MaterialKind::Steel);
+            }
+        }
+        detail({0, size.y * 0.16f, size.z * 0.96f}, {size.x * 0.22f, 0.066f, 0.024f}, MaterialKind::Brass);
+    }
+    if (box.material == MaterialKind::Plaster && box.opacity >= 1.0f && pose.halfSize.y > 0.75f) {
+        detail({0, -pose.halfSize.y + 0.11f, 0}, {pose.halfSize.x + 0.016f, 0.11f, pose.halfSize.z + 0.016f},
+               MaterialKind::Limestone);
+    }
+}
+
+void Renderer::drawCharacter(Vec3 feet, float yaw, float height, CharacterPose pose, bool guard) const {
+    for (const auto& part : characterParts(feet, yaw, height, pose, guard)) {
+        drawSurface(part.transform, MeshKind::Bevel, part.material, 1.0f, part.pitch);
+    }
 }
 
 void Renderer::verifyDepth(int width, int height) const {
@@ -286,9 +366,26 @@ void Renderer::verifyDepth(int width, int height) const {
 
 void Renderer::drawOpaqueScene(const SceneSnapshot& scene) const {
     for (const SceneBox& box : scene.boxes) {
+        if (box.visualOnly && !museumArt_) continue;
         if (box.opacity >= 1.0f) {
-            const Transform& pose = box.transform;
-            drawBox(pose.center, pose.halfSize, pose.yaw, box.brightness);
+            drawSceneBox(box);
+        } else if (museumArt_ && box.material == MaterialKind::Glass && box.transform.halfSize.y > 0.30f) {
+            const auto& pane = box.transform;
+            const float c = std::cos(pane.yaw);
+            const float s = std::sin(pane.yaw);
+            const auto frame = [&](Vec3 offset, Vec3 size) {
+                const Vec3 center{pane.center.x + c * offset.x + s * offset.z, pane.center.y + offset.y,
+                                  pane.center.z - s * offset.x + c * offset.z};
+                drawSurface({center, size, pane.yaw}, MeshKind::Box, MaterialKind::Brass);
+            };
+            const Vec3 size = pane.halfSize;
+            for (float side : {-1.0f, 1.0f}) {
+                for (float edge : {-1.0f, 1.0f}) {
+                    frame({side * size.x, 0, edge * size.z}, {0.017f, size.y, 0.017f});
+                    frame({0, side * size.y, edge * size.z}, {size.x, 0.017f, 0.017f});
+                    frame({edge * size.x, side * size.y, 0}, {0.017f, 0.017f, size.z});
+                }
+            }
         }
     }
 }
@@ -301,8 +398,7 @@ void Renderer::drawGlass(const SceneSnapshot& scene) const {
     for (const SceneBox& box : scene.boxes) {
         if (box.opacity < 1.0f) {
             glUniform1f(opacityLocation_, box.opacity);
-            const Transform& pose = box.transform;
-            drawBox(pose.center, pose.halfSize, pose.yaw, box.brightness);
+            drawSceneBox(box);
         }
     }
     glUniform1f(opacityLocation_, 1.0f);
@@ -432,7 +528,12 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     const float playerRadius = std::hypot(player.halfSize.x, player.halfSize.z);
     if (!view.hidePlayer && (eyeRadius > playerRadius + nearPlane ||
         std::abs(view.eye.y - player.center.y) > player.halfSize.y + nearPlane)) {
-        drawBox(player.center, player.halfSize, player.yaw);
+        if (museumArt_) {
+            drawCharacter({player.center.x, player.center.y - player.halfSize.y, player.center.z},
+                          player.yaw, 1.40f, overlay.playerPose, false);
+        } else {
+            drawBox(player.center, player.halfSize, player.yaw);
+        }
     }
     if (postProcessing_ && light.enabled && light.intensity > 0.0f) {
         const auto source = std::find_if(scene.boxes.begin(), scene.boxes.end(),
@@ -454,8 +555,18 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     }
     if (exhibit) {
         const auto p = exhibit->center;
-        drawBox({p.x, p.y + exhibit->halfSize.y + 0.18f, p.z},
-                {0.18f, 0.18f, 0.18f}, 0.78f, 1.0f);
+        if (museumArt_) {
+            glUniform1i(useLightingLocation_, GL_TRUE);
+            const float surface = p.y + exhibit->halfSize.y;
+            drawSurface({{p.x, surface + 0.035f, p.z}, {0.31f, 0.035f, 0.29f}}, MeshKind::Plinth, MaterialKind::Brass);
+            setVector(emissionLocation_, {0.004f, 0.065f, 0.044f});
+            drawSurface({{p.x, surface + 0.37f, p.z}, {0.25f, 0.30f, 0.25f}}, MeshKind::Vase, MaterialKind::Porcelain);
+            setVector(emissionLocation_, {});
+            glUniform1i(useLightingLocation_, GL_FALSE);
+        } else {
+            drawBox({p.x, p.y + exhibit->halfSize.y + 0.18f, p.z},
+                    {0.18f, 0.18f, 0.18f}, 0.78f, 1.0f);
+        }
     }
     if (exit) {
         auto marker = exit->center;
@@ -467,15 +578,33 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
                     {exit->halfSize.x, 0.015f, 0.035f}, yaw);
         }
     }
-    for (const auto& guard : guards) {
+    for (std::size_t i = 0; i < guards.size(); ++i) {
+        const auto& guard = guards[i];
         if (guard.id() == overlay.viewingGuard) {
             continue;
         }
         const Vec3 feet = guard.position();
-        drawBox({feet.x, feet.y + 0.85f, feet.z}, {0.33f, 0.85f, 0.27f}, guard.yaw(), 0.80f);
         const float yaw = guard.yaw();
-        drawBox({feet.x + 0.36f * std::sin(yaw), feet.y + 1.12f, feet.z + 0.36f * std::cos(yaw)},
-                {0.10f, 0.08f, 0.13f}, yaw, guard.seesPlayer() ? 1.0f : 0.65f);
+        if (museumArt_) {
+            glUniform1i(useLightingLocation_, GL_TRUE);
+            drawCharacter(feet, yaw, 1.72f, i < overlay.guardPoses.size() ? overlay.guardPoses[i] : CharacterPose{}, true);
+            if (const auto lamp = guard.flashlight(); lamp && lamp->enabled) {
+                const float pitch = std::atan2(-lamp->direction.y, std::hypot(lamp->direction.x, lamp->direction.z));
+                const Vec3 center{lamp->position.x - lamp->direction.x * 0.065f,
+                                  lamp->position.y - lamp->direction.y * 0.065f,
+                                  lamp->position.z - lamp->direction.z * 0.065f};
+                drawSurface({{(center.x + feet.x) * 0.5f, center.y, (center.z + feet.z) * 0.5f},
+                             {0.072f, 0.058f, 0.095f}, yaw}, MeshKind::Bevel, MaterialKind::Charcoal);
+                setVector(emissionLocation_, {0.22f, 0.21f, 0.15f});
+                drawSurface({center, {0.055f, 0.051f, 0.084f}, yaw}, MeshKind::Bevel, MaterialKind::Steel, 1.0f, pitch);
+                setVector(emissionLocation_, {});
+            }
+            glUniform1i(useLightingLocation_, GL_FALSE);
+        } else {
+            drawBox({feet.x, feet.y + 0.85f, feet.z}, {0.33f, 0.85f, 0.27f}, yaw, 0.80f);
+            drawBox({feet.x + 0.36f * std::sin(yaw), feet.y + 1.12f, feet.z + 0.36f * std::cos(yaw)},
+                    {0.10f, 0.08f, 0.13f}, yaw, guard.seesPlayer() ? 1.0f : 0.65f);
+        }
     }
     if (postProcessing_) {
         postProcess_.composite(view, cameraFocal, cameraNear, cameraFar, postEffects_.ambientOcclusion);
@@ -488,7 +617,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         if (!lampBeam) visualLights[0].enabled = false;
         volumetricPass_.draw(width, height, view, visualLights, matrices, cameraFocal, cameraNear, cameraFar,
                              postProcessing_ ? postProcess_.sceneDepth() : 0,
-                             postProcessing_ ? 0.26f : 1.0f);
+                             museumArt_ && postProcessing_ ? 0.21f : postProcessing_ ? 0.26f : 1.0f);
         shader_.bind();
     }
     if (postProcessing_) {

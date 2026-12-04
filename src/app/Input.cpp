@@ -54,6 +54,8 @@ InputActions Input::sample() {
     actions.toggleAmbientOcclusion = pressed(GLFW_KEY_F8, toggleAmbientOcclusionHeld_);
     actions.toggleBloom = pressed(GLFW_KEY_F9, toggleBloomHeld_);
     actions.toggleToneMapping = pressed(GLFW_KEY_F10, toggleToneMappingHeld_);
+    actions.toggleNormalMaps = pressed(GLFW_KEY_F11, toggleNormalMapsHeld_);
+    actions.toggleRoughnessOverride = pressed(GLFW_KEY_F12, toggleRoughnessOverrideHeld_);
     actions.toggleDebug = pressed(GLFW_KEY_F1, toggleDebugHeld_);
     actions.guardView = pressed(GLFW_KEY_TAB, guardViewHeld_);
 

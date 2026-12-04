@@ -29,6 +29,8 @@ struct InputActions {
     bool toggleAmbientOcclusion = false;
     bool toggleBloom = false;
     bool toggleToneMapping = false;
+    bool toggleNormalMaps = false;
+    bool toggleRoughnessOverride = false;
     bool toggleDebug = false;
     bool guardView = false;
 };
@@ -64,6 +66,8 @@ private:
     bool toggleAmbientOcclusionHeld_ = false;
     bool toggleBloomHeld_ = false;
     bool toggleToneMappingHeld_ = false;
+    bool toggleNormalMapsHeld_ = false;
+    bool toggleRoughnessOverrideHeld_ = false;
     bool toggleDebugHeld_ = false;
     bool guardViewHeld_ = false;
 };

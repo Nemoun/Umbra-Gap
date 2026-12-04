@@ -1,10 +1,12 @@
 #pragma once
 
+#include "ArtAssets.hpp"
 #include "LightProbePass.hpp"
 #include "PostProcess.hpp"
 #include "ShaderProgram.hpp"
 #include "ShadowPass.hpp"
 #include "VolumetricLightPass.hpp"
+#include "../scene/CharacterMotion.hpp"
 #include "../math/Vec3.hpp"
 
 namespace umbra {
@@ -19,6 +21,8 @@ struct SceneOverlay {
     std::vector<Transform> exposedPoints;
     std::vector<Transform> blockedPoints;
     std::optional<std::uint32_t> viewingGuard;
+    CharacterPose playerPose;
+    std::vector<CharacterPose> guardPoses;
 };
 
 struct ShadowStats {
@@ -48,6 +52,11 @@ public:
     void setVolumetricLighting(bool enabled) { volumetricLighting_ = enabled; }
     void setPostProcessing(bool enabled) { postProcessing_ = enabled; }
     void setPostEffects(PostEffects effects) { postEffects_ = effects; }
+    void setMuseumArt(bool enabled) { museumArt_ = enabled; }
+    void setMaterialComparison(bool normalMaps, bool roughnessOverride) {
+        normalMaps_ = normalMaps;
+        roughnessOverride_ = roughnessOverride;
+    }
     ShadowStats shadowStats() const { return shadowStats_; }
     std::optional<double> shadowGpuMilliseconds() { return shadowPass_.gpuMilliseconds(); }
     void verifyDepth(int width, int height) const;
@@ -61,8 +70,14 @@ private:
         int center;
         int halfSize;
         int rotation;
+        int pitch;
     };
+    void setPose(const Transform& transform, const BoxUniforms& uniforms, float pitch = 0.0f) const;
     void drawGeometry(const Transform& transform, const BoxUniforms& uniforms) const;
+    void drawSurface(const Transform& transform, MeshKind mesh, MaterialKind material,
+                     float brightness = 1.0f, float pitch = 0.0f) const;
+    void drawSceneBox(const SceneBox& box) const;
+    void drawCharacter(Vec3 feet, float yaw, float height, CharacterPose pose, bool guard) const;
     void prepareGeometry(int width, int height, const CameraView& view, bool hdr) const;
     void drawGlass(const SceneSnapshot& scene) const;
     ShadowMatrices updateShadows(const SceneSnapshot& scene, const Transform* players, int count,
@@ -83,12 +98,16 @@ private:
     LightProbePass lightProbePass_;
     VolumetricLightPass volumetricPass_;
     PostProcess postProcess_;
+    ArtAssets art_;
     LightUniforms lightUniforms_;
     std::array<CachedShadow, maxSceneLights> shadowCache_;
     std::uint64_t shadowGeneration_ = 0;
     bool shadowCaching_ = true;
     bool volumetricLighting_ = false;
     bool postProcessing_ = false;
+    bool museumArt_ = false;
+    bool normalMaps_ = true;
+    bool roughnessOverride_ = false;
     PostEffects postEffects_;
     ShadowStats shadowStats_;
     BoxUniforms boxUniforms_;
@@ -102,6 +121,9 @@ private:
     int hdrLocation_;
     int separateAmbientLocation_;
     int emissionLocation_;
+    int cameraLocation_;
+    int useMaterialLocation_;
+    int surfaceLocation_;
     int debugDepthRangeLocation_;
     unsigned int vertexArray_ = 0;
     unsigned int vertexBuffer_ = 0;

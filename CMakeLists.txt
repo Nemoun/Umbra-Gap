@@ -18,12 +18,14 @@ add_executable(umbra_gap
     src/gameplay/LightExposure.cpp
     src/physics/CollisionWorld.cpp
     src/render/LightProbePass.cpp
+    src/render/ArtAssets.cpp
     src/render/PostProcess.cpp
     src/render/ShaderProgram.cpp
     src/render/Renderer.cpp
     src/render/ShadowPass.cpp
     src/render/LightUniforms.cpp
     src/render/VolumetricLightPass.cpp
+    src/scene/CharacterMotion.cpp
     src/scene/World.cpp
     src/ui/SessionPanel.cpp)
 target_sources(umbra_gap PRIVATE src/scene/LevelLoader.cpp)

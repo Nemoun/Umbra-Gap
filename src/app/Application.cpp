@@ -53,14 +53,16 @@ Application::Application(RunMode mode)
     : mode_(mode), assetRoot_(assetDirectory()),
       levelName_(mode == RunMode::Interactive || mode == RunMode::Milestone13Test ||
                   mode == RunMode::Milestone14Test || mode == RunMode::Milestone15Test ||
-                  mode == RunMode::Milestone17Test ? "museum" : "exhibition"),
+                  mode == RunMode::Milestone17Test || mode == RunMode::Milestone18Test ? "museum" : "exhibition"),
       window_(mode != RunMode::Interactive), renderer_(assetRoot_), session_(usesSession()),
       world_(loadLevel(assetRoot_ / "levels/museum.json", levelName_)) {
     resetPlayer();
-    const bool usePost = mode == RunMode::Interactive || mode == RunMode::Milestone17Test;
+    const bool useArt = mode == RunMode::Interactive || mode == RunMode::Milestone18Test;
+    const bool usePost = useArt || mode == RunMode::Milestone17Test;
     volumetricLighting_ = usePost || mode == RunMode::Milestone16Test;
     renderer_.setVolumetricLighting(volumetricLighting_);
     renderer_.setPostProcessing(usePost);
+    renderer_.setMuseumArt(useArt);
     updateExposureTitle(0.0);
 }
 
@@ -76,6 +78,8 @@ void Application::resetPlayer() {
     for (const auto& route : world_.definition().guards) {
         guards_.emplace_back(route);
     }
+    playerMotion_ = {};
+    guardMotions_.assign(guards_.size(), {});
     monitors_.clear();
     for (const auto& monitor : world_.definition().monitors) {
         monitors_.emplace_back(monitor);
@@ -155,6 +159,10 @@ void Application::run() {
     }
     if (mode_ == RunMode::Milestone17Test) {
         verifyMilestone17();
+        return;
+    }
+    if (mode_ == RunMode::Milestone18Test) {
+        verifyMilestone18();
         return;
     }
 
@@ -265,6 +273,12 @@ void Application::advance(double elapsed, const InputActions& actions) {
             updateExposureTitle(0.0);
         }
     }
+    if (actions.toggleNormalMaps || actions.toggleRoughnessOverride) {
+        normalMaps_ ^= actions.toggleNormalMaps;
+        roughnessOverride_ ^= actions.toggleRoughnessOverride;
+        renderer_.setMaterialComparison(normalMaps_, roughnessOverride_);
+        nextExposureTitleUpdate_ = 0.0;
+    }
     camera_.orbit(actions.lookX, actions.lookY);
 
     accumulator_ += resetScenePending_ ? fixedStep : std::min(elapsed, maxFrameTime);
@@ -275,7 +289,7 @@ void Application::advance(double elapsed, const InputActions& actions) {
             if (switchLevelPending_) {
                 if (mode_ == RunMode::Interactive || mode_ == RunMode::Milestone13Test ||
                     mode_ == RunMode::Milestone14Test || mode_ == RunMode::Milestone15Test ||
-                    mode_ == RunMode::Milestone17Test) {
+                    mode_ == RunMode::Milestone17Test || mode_ == RunMode::Milestone18Test) {
                     next = levelName_ == "museum" ? "courtyard" :
                            levelName_ == "courtyard" ? "exhibition" : "museum";
                 } else {
@@ -363,6 +377,9 @@ void Application::advance(double elapsed, const InputActions& actions) {
         }
         const StepSounds sounds{noises_.stepDecoy(static_cast<float>(fixedStep), collision_),
             noises_.footsteps(before, player_.position(), actions.sprint && !grab_.held(), player_.crouching())};
+        const auto after = player_.position();
+        playerMotion_.step(std::hypot(after.x - before.x, after.z - before.z), player_.crouching(),
+                           static_cast<float>(fixedStep));
         updateGuards(sounds);
         accumulator_ = std::max(0.0, accumulator_ - fixedStep);
         if (!session_.playing()) {
@@ -388,9 +405,13 @@ void Application::updateGuards(const StepSounds& sounds) {
     }
     int newAlerts = 0;
     std::optional<DetectionSource> detectedBy;
-    for (auto& guard : guards_) {
+    for (std::size_t i = 0; i < guards_.size(); ++i) {
+        auto& guard = guards_[i];
+        const Vec3 before = guard.position();
         const float previousAlert = guard.alert();
         guard.step(static_cast<float>(fixedStep), player, exposure, collision_, holdPatrol_, sounds);
+        const Vec3 after = guard.position();
+        guardMotions_[i].step(std::hypot(after.x - before.x, after.z - before.z), false, static_cast<float>(fixedStep));
         newAlerts += previousAlert < 0.60f && guard.alert() >= 0.60f;
         if (guard.detected() && !detectedBy) {
             detectedBy = DetectionSource{DetectionKind::Guard, guard.id()};
@@ -427,7 +448,8 @@ void Application::addMonitorLights(SceneLights& lights) const {
 bool Application::usesSession() const {
     return mode_ == RunMode::Interactive || mode_ == RunMode::Milestone12Test ||
            mode_ == RunMode::Milestone13Test || mode_ == RunMode::Milestone14Test ||
-           mode_ == RunMode::Milestone15Test || mode_ == RunMode::Milestone17Test;
+           mode_ == RunMode::Milestone15Test || mode_ == RunMode::Milestone17Test ||
+           mode_ == RunMode::Milestone18Test;
 }
 
 std::optional<std::size_t> Application::switchTarget() const {
@@ -477,6 +499,8 @@ bool Application::canCollectExhibit() const {
 
 SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transform& player) const {
     SceneOverlay overlay;
+    overlay.playerPose = playerMotion_.pose();
+    for (const auto& motion : guardMotions_) overlay.guardPoses.push_back(motion.pose());
     const auto line = [&](Vec3 a, Vec3 b, float thickness) {
         const float dx = b.x - a.x;
         const float dz = b.z - a.z;
@@ -785,6 +809,8 @@ void Application::updateExposureTitle(double now) {
     if (!postEffects_.ambientOcclusion) baseTitle += " | SSAO off (F8)";
     if (!postEffects_.bloom) baseTitle += " | Bloom off (F9)";
     if (!postEffects_.toneMapping) baseTitle += " | Tone map off (F10)";
+    if (!normalMaps_) baseTitle += " | Normal maps off (F11)";
+    if (roughnessOverride_) baseTitle += " | Roughness 0.72 (F12)";
     if (showShadowStats_ || showDebug_) {
         const auto stats = renderer_.shadowStats();
         char shadows[96];
@@ -1947,6 +1973,7 @@ void Application::verifyMilestone14() {
     int width, height;
     glfwGetFramebufferSize(window_.handle(), &width, &height);
     renderer_.setPostProcessing(true);
+    renderer_.setMuseumArt(true);
     InputActions top;
     top.toggleFixedCamera = true;
     act(top);
@@ -2504,6 +2531,108 @@ void Application::verifyMilestone17() {
                 "lamp highlight clamp/tone map %d/%d. Gameplay probes identical.\n",
                 contactWithout, contactWith, openWithout, openWith, moonOpen, moonShadow,
                 mapped[1], bloom[1], clipped[0], mapped[0]);
+}
+
+void Application::verifyMilestone18() {
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    InputActions start;
+    start.confirm = true;
+    advance(fixedStep, start);
+    InputActions hold;
+    hold.holdPatrol = true;
+    advance(fixedStep, hold);
+    drawFrame(width, height);
+    glFinish();
+    drawFrame(width, height);
+    const auto baseline = playerExposure_.comparison();
+    InputActions compare;
+    compare.toggleNormalMaps = true;
+    compare.toggleRoughnessOverride = true;
+    advance(fixedStep, compare);
+    drawFrame(width, height);
+    glFinish();
+    drawFrame(width, height);
+    const auto compared = playerExposure_.comparison();
+    if (!baseline || !compared || baseline->cpu.points != compared->cpu.points ||
+        baseline->gpu.exposures[0].points != compared->gpu.exposures[0].points) {
+        throw std::runtime_error("M18 test failed: material comparison changed gameplay exposure");
+    }
+    advance(fixedStep, compare);
+
+    SceneSnapshot scene = world_.snapshot();
+    ++scene.generation;
+    SceneLight lamp;
+    lamp.position = {0.0f, 3.5f, 0.0f};
+    lamp.direction = {0.0f, -1.0f, 0.0f};
+    lamp.innerAngle = 0.47f;
+    lamp.outerAngle = 0.71f;
+    lamp.range = 12.0f;
+    lamp.intensity = 4.0f;
+    lamp.enabled = true;
+    scene.lights = {lamp};
+    scene.boxes = {
+        {ObjectId::Ground, {{-0.90f,-0.15f,0}, {0.89f,0.15f,1.8f}}, 1.0f, CollisionMask::Opaque,
+         1.0f, MeshKind::Box, MaterialKind::Marble},
+        {ObjectId::ThinWall, {{0.90f,-0.15f,0}, {0.89f,0.15f,1.8f}}, 1.0f, CollisionMask::Opaque,
+         1.0f, MeshKind::Box, MaterialKind::Brass},
+        {ObjectId::DisplayBase, {{-1.25f,0.30f,-0.85f}, {0.24f,0.30f,0.24f}}, 1.0f, CollisionMask::None,
+         1.0f, MeshKind::Column, MaterialKind::Limestone},
+        {ObjectId::Crate, {{-1.25f,0.30f,0.85f}, {0.24f,0.30f,0.24f}}, 1.0f, CollisionMask::None,
+         1.0f, MeshKind::Column, MaterialKind::Limestone},
+    };
+    const CameraView view{{0.0f, 4.6f, 0.0f}, {1.0f, 0.0f, 0.0f},
+                          {0.0f, 0.0f, -1.0f}, {0.0f, -1.0f, 0.0f}};
+    const Transform player{{-20.0f, 0.7f, 0.0f}, {0.25f, 0.7f, 0.25f}};
+    renderer_.setVolumetricLighting(false);
+    renderer_.setPostEffects({false, false, true});
+    const auto capture = [&](bool normals, bool uniformRoughness) {
+        renderer_.setMaterialComparison(normals, uniformRoughness);
+        ++scene.frame;
+        renderer_.pollLightProbes(scene);
+        renderer_.drawLitScene(width, height, view, scene, player, false, {}, {}, {}, {});
+        std::vector<unsigned char> pixels(static_cast<std::size_t>(width) * height * 4);
+        glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+        return pixels;
+    };
+    const auto authored = capture(true, false);
+    const auto flat = capture(false, false);
+    const auto matte = capture(false, true);
+    int marbleChanged = 0;
+    int brassChanged = 0;
+    for (int y = height / 2 - 65; y < height / 2 + 65; ++y) {
+        for (int x = width / 2 - 145; x < width / 2 + 145; ++x) {
+            const std::size_t p = (static_cast<std::size_t>(y) * width + x) * 4;
+            if (x < width / 2) {
+                marbleChanged += std::abs(static_cast<int>(authored[p + 1]) - flat[p + 1]) >= 4;
+            } else {
+                brassChanged += std::abs(static_cast<int>(flat[p]) - matte[p]) >= 4;
+            }
+        }
+    }
+    std::printf("Material comparison pixels: marble normal map %d, brass roughness %d.\n",
+                marbleChanged, brassChanged);
+    if (marbleChanged < 120 || brassChanged < 120) {
+        throw std::runtime_error("M18 test failed: normal mapping or roughness did not change the rendered surface");
+    }
+
+    CharacterMotion motion;
+    for (int tick = 0; tick < 18; ++tick) motion.step(0.042f, false, static_cast<float>(fixedStep));
+    const auto walking = motion.pose();
+    motion.step(0.0f, true, static_cast<float>(fixedStep));
+    const auto blend = motion.pose();
+    for (int tick = 0; tick < 42; ++tick) motion.step(0.0f, true, static_cast<float>(fixedStep));
+    const auto crouched = motion.pose();
+    const auto up = characterParts({}, 0.0f, 1.4f, walking, false);
+    const auto down = characterParts({}, 0.0f, 1.4f, crouched, false);
+    if (walking.stride < 0.70f || blend.crouch <= 0.0f || blend.crouch >= 0.40f ||
+        crouched.crouch < 0.95f || crouched.stride > 0.02f ||
+        up[3].transform.center.y - down[3].transform.center.y < 0.30f ||
+        std::abs(up[5].pitch - up[10].pitch) < 0.10f) {
+        throw std::runtime_error("M18 test failed: gait and crouch were not continuously articulated");
+    }
+    std::printf("Walking stride %.2f, first crouch blend %.2f, settled crouch %.2f. Gameplay probes identical.\n",
+                walking.stride, blend.crouch, crouched.crouch);
 }
 
 }

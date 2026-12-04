@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Appearance.hpp"
 #include "../math/Vec3.hpp"
 
 #include <array>
@@ -50,6 +51,9 @@ struct SceneBox {
     float brightness;
     CollisionMask collision = CollisionMask::Opaque;
     float opacity = 1.0f;
+    MeshKind mesh = MeshKind::Box;
+    MaterialKind material = MaterialKind::Graybox;
+    bool visualOnly = false;
 };
 
 using SceneBoxes = std::vector<SceneBox>;

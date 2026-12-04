@@ -151,6 +151,27 @@ LevelDefinition decodeLevel(const Field& level) {
         const auto mask = collisionMask(entity.at("collision"));
         definition.boxes.push_back({static_cast<ObjectId>(id), transform(entity), brightness, mask,
                                     mask == (CollisionMask::Solid | CollisionMask::Camera) ? 0.32f : 1.0f});
+        auto& appearance = definition.boxes.back();
+        if (entity.has("visualOnly")) {
+            appearance.visualOnly = entity.at("visualOnly").boolean();
+            if (appearance.visualOnly && mask != CollisionMask::None) {
+                entity.at("visualOnly").fail("decorations must use collision none");
+            }
+        }
+        if (entity.has("mesh")) {
+            const auto field = entity.at("mesh");
+            const auto name = field.text();
+            const auto found = std::find(meshNames.begin(), meshNames.end(), name);
+            if (found == meshNames.end()) field.fail("unknown mesh");
+            appearance.mesh = static_cast<MeshKind>(found - meshNames.begin());
+        }
+        if (entity.has("material")) {
+            const auto field = entity.at("material");
+            const auto name = field.text();
+            const auto found = std::find(materialNames.begin(), materialNames.end(), name);
+            if (found == materialNames.end()) field.fail("unknown material");
+            appearance.material = static_cast<MaterialKind>(found - materialNames.begin());
+        }
         if (entity.has("coverTrack")) {
             const auto track = entity.at("coverTrack");
             const float minX = track.at("minX").number();
