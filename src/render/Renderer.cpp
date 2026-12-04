@@ -327,7 +327,10 @@ void Renderer::drawSceneBox(const SceneBox& box) const {
         drawBox(pose.center, pose.halfSize, pose.yaw, box.brightness);
         return;
     }
+    const bool window = box.material == MaterialKind::Amber;
+    if (window) setVector(emissionLocation_, {0.41f, 0.165f, 0.036f});
     drawSurface(pose, box.mesh, box.material, box.brightness);
+    if (window) setVector(emissionLocation_, {});
     const auto detail = [&](Vec3 position, Vec3 halfSize, MaterialKind material) {
         const float c = std::cos(pose.yaw);
         const float s = std::sin(pose.yaw);
@@ -337,14 +340,23 @@ void Renderer::drawSceneBox(const SceneBox& box) const {
     };
     if (box.mesh == MeshKind::Crate) {
         const Vec3 size = pose.halfSize;
+        // Recess the panels behind the stiles. Handles have a visible opening on both ends.
         for (float side : {-1.0f, 1.0f}) {
-            detail({side * size.x * 0.64f, size.y * 0.93f, 0}, {0.032f, 0.023f, size.z * 0.91f}, MaterialKind::Steel);
-            for (float face : {-1.0f, 1.0f}) {
-                detail({side * size.x * 0.64f, 0, face * size.z * 0.947f},
-                       {0.032f, size.y * 0.89f, 0.026f}, MaterialKind::Steel);
+            for (int plank = 0; plank < 4; ++plank) {
+                const float y = (plank - 1.5f) * size.y * 0.43f;
+                detail({0, y, side * size.z * 0.947f}, {size.x * 0.82f, size.y * 0.20f, 0.021f}, MaterialKind::Timber);
             }
+            for (float edge : {-1.0f, 1.0f}) {
+                detail({edge * size.x * 0.82f, 0, side * size.z * 0.94f},
+                       {size.x * 0.082f, size.y * 0.96f, 0.043f}, MaterialKind::Timber);
+                detail({side * size.x * 0.97f, size.y * 0.20f, edge * size.z * 0.26f},
+                       {0.044f, 0.055f, 0.044f}, MaterialKind::Brass);
+            }
+            detail({side * (size.x * 0.97f + 0.066f), size.y * 0.20f, 0},
+                   {0.026f, 0.034f, size.z * 0.29f}, MaterialKind::Brass);
+            detail({0, side * size.y * 0.90f, 0}, {size.x * 0.98f, size.y * 0.065f, size.z * 0.99f},
+                   MaterialKind::Leather);
         }
-        detail({0, size.y * 0.16f, size.z * 0.96f}, {size.x * 0.22f, 0.066f, 0.024f}, MaterialKind::Brass);
     }
     if (box.material == MaterialKind::Plaster && box.opacity >= 1.0f && pose.halfSize.y > 0.75f) {
         detail({0, -pose.halfSize.y + 0.11f, 0}, {pose.halfSize.x + 0.016f, 0.11f, pose.halfSize.z + 0.016f},
@@ -354,7 +366,7 @@ void Renderer::drawSceneBox(const SceneBox& box) const {
 
 void Renderer::drawCharacter(Vec3 feet, float yaw, float height, CharacterPose pose, bool guard) const {
     for (const auto& part : characterParts(feet, yaw, height, pose, guard)) {
-        drawSurface(part.transform, MeshKind::Bevel, part.material, 1.0f, part.pitch);
+        drawSurface(part.transform, part.mesh, part.material, 1.0f, part.pitch);
     }
 }
 
@@ -535,7 +547,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
             drawBox(player.center, player.halfSize, player.yaw);
         }
     }
-    if (postProcessing_ && light.enabled && light.intensity > 0.0f) {
+    if (postProcessing_ && (museumArt_ || (light.enabled && light.intensity > 0.0f))) {
         const auto source = std::find_if(scene.boxes.begin(), scene.boxes.end(),
             [&](const SceneBox& box) { return box.id == light.source; });
         if (source != scene.boxes.end()) {
@@ -544,8 +556,14 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
             const Vec3 lens{housing.center.x + std::sin(housing.yaw) * offset,
                             housing.center.y - housing.halfSize.y * 0.18f,
                             housing.center.z + std::cos(housing.yaw) * offset};
-            glUniform3f(emissionLocation_, light.color.x * 2.6f, light.color.y * 2.6f, light.color.z * 2.6f);
-            drawBox(lens, {housing.halfSize.x * 0.72f, housing.halfSize.y * 0.38f, 0.023f}, housing.yaw);
+            if (museumArt_) {
+                const float glow = light.enabled && light.intensity > 0.0f ? 2.4f : 0.0f;
+                setVector(emissionLocation_, {glow, glow * 0.61f, glow * 0.23f});
+                drawSurface(housing, MeshKind::Lantern, MaterialKind::Brass);
+            } else {
+                glUniform3f(emissionLocation_, light.color.x * 2.6f, light.color.y * 2.6f, light.color.z * 2.6f);
+                drawBox(lens, {housing.halfSize.x * 0.72f, housing.halfSize.y * 0.38f, 0.023f}, housing.yaw);
+            }
             glUniform3f(emissionLocation_, 0.0f, 0.0f, 0.0f);
         }
     }
@@ -596,7 +614,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
                 drawSurface({{(center.x + feet.x) * 0.5f, center.y, (center.z + feet.z) * 0.5f},
                              {0.072f, 0.058f, 0.095f}, yaw}, MeshKind::Bevel, MaterialKind::Charcoal);
                 setVector(emissionLocation_, {0.22f, 0.21f, 0.15f});
-                drawSurface({center, {0.055f, 0.051f, 0.084f}, yaw}, MeshKind::Bevel, MaterialKind::Steel, 1.0f, pitch);
+                drawSurface({center, {0.078f, 0.072f, 0.104f}, yaw}, MeshKind::Bevel, MaterialKind::Steel, 1.0f, pitch);
                 setVector(emissionLocation_, {});
             }
             glUniform1i(useLightingLocation_, GL_FALSE);
@@ -607,7 +625,8 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         }
     }
     if (postProcessing_) {
-        postProcess_.composite(view, cameraFocal, cameraNear, cameraFar, postEffects_.ambientOcclusion);
+        postProcess_.composite(view, cameraFocal, cameraNear, cameraFar, postEffects_.ambientOcclusion,
+                               museumArt_ && scene.lights[1].directional, scene.lights[1].direction);
         shadowPass_.bindDepthTexture();
     }
     const bool lampBeam = light.enabled && light.intensity > 0.0f && !light.directional;

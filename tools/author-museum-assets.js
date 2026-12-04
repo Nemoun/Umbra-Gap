@@ -37,15 +37,21 @@ function mineral(x, y) {
     const network = Math.abs(Math.sin(tau * (x - y + warp)));
     const vein = (1 - smooth(0.027, 0.13, network)) * (0.65 + 0.35 * noise(x, y, 5, 12));
     const joint = smooth(0.004, 0.015, Math.min(x, 1 - x, y, 1 - y));
-    return {shade: 0.85 + 0.17 * cloud - 0.23 * vein - 0.30 * (1 - joint),
+    return {shade: 0.89 + 0.065 * cloud - 0.12 * vein - 0.30 * (1 - joint),
         height: 0.018 * cloud - 0.014 * vein - 0.030 * (1 - joint)};
 }
 function limestone(x, y) {
     const cloud = stone(x, y);
-    const granular = noise(x, y, 57, 13);
-    const joint = smooth(0.004, 0.014, Math.min(x, 1 - x, y, 1 - y));
-    return {shade: 0.91 + 0.13 * cloud + 0.036 * granular - 0.32 * (1 - joint),
-        height: 0.030 * cloud + 0.007 * granular - 0.028 * (1 - joint)};
+    // Running bond: broad dressed flags, recessed bevels and chipped corners.
+    const row = Math.floor(y * 4);
+    const col = Math.floor(x * 2 + 0.5 * (row % 2));
+    const u = tile(x * 2 + 0.5 * (row % 2)), v = tile(y * 4);
+    const dx = Math.min(u,1-u), dy = Math.min(v,1-v);
+    const border = Math.min(dx * 1.65, dy, (dx + dy - 0.040) * 0.8);
+    const bevel = smooth(0.008, 0.048, border);
+    const slab = Math.cos(tau * ((col % 2) * 0.5 + row * 0.25));
+    return {shade: 0.91 + 0.055 * slab + 0.075 * cloud - 0.23 * (1 - bevel),
+        height: 0.013 * cloud - 0.018 * (1 - bevel)};
 }
 function brushed(x, y) {
     const grain = 0.50 * wave(x, y, 104, 1) + 0.23 * wave(x, y, 73, -2, 1.1) +
@@ -53,26 +59,33 @@ function brushed(x, y) {
     return {shade: 0.91 + 0.11 * grain + 0.04 * stone(x, y), height: 0.0017 * grain};
 }
 function timber(x, y) {
-    const seam = smooth(0.011, 0.040, Math.min(tile(x * 3), 1 - tile(x * 3)));
-    const warp = 1.7 * wave(x, y, 2, 1) + 0.4 * wave(x, y, 1, -2);
-    const grain = Math.sin(tau * x * 23 + warp) + 0.44 * Math.sin(tau * x * 53 + warp * 1.3);
-    return {shade: 0.87 + 0.095 * grain + 0.07 * wave(x, y, 2, 0) - 0.34 * (1 - seam),
-        height: 0.0032 * grain - 0.028 * (1 - seam)};
+    const warp = 0.095 * noise(x, y, 3, 19) + 0.03 * wave(x,y,1,1);
+    const bands = Math.cos(tau * (y + warp) * 7);
+    const growth = smooth(0.53, 0.83, bands);
+    const knot = Math.hypot((x - 0.39) * 1.3, (y - 0.52) * 3.4);
+    const rings = (1 - smooth(0.06,0.24,knot)) * Math.cos(78 * knot);
+    return {shade: 0.95 + 0.055 * stone(x,y) - 0.085 * growth + 0.085 * rings,
+        height: 0.0025 * (rings - growth)};
 }
 function fabric(x, y) {
     const weave = wave(x, y, 36, 0) * wave(x, y, 0, 36);
     return {shade: 0.94 + 0.028 * weave + 0.07 * stone(x, y), height: 0.0028 * weave};
 }
 const surfaces = {
+    slate: [[72, 88, 120], (x,y) => ({shade: 0.90 + 0.065 * noise(x,y,3,7), height: 0.0})],
+    amber: [[129, 69, 31], () => ({shade: 1, height: 0})],
+    scarf: [[169, 69, 48], fabric],
+    yew: [[58, 105, 91], (x,y) => ({shade: 0.88 + 0.095 * noise(x,y,3,1), height: 0.0})],
+    sandstone: [[193, 171, 133], (x,y) => ({shade: 0.96 + 0.035 * stone(x,y), height: 0.006 * stone(x,y)})],
     marble: [[177, 183, 184], mineral],
-    limestone: [[138, 145, 143], limestone],
-    plaster: [[119, 131, 128], (x, y) => ({shade: 0.94 + 0.10 * stone(x, y), height: 0.014 * stone(x, y)})],
+    limestone: [[152, 171, 173], limestone],
+    plaster: [[124, 150, 157], (x, y) => ({shade: 0.94 + 0.10 * stone(x, y), height: 0.014 * stone(x, y)})],
     brass: [[177, 129, 69], brushed],
     steel: [[108, 124, 132], brushed],
-    timber: [[142, 102, 68], timber],
+    timber: [[167, 109, 64], timber],
     glass: [[156, 192, 191], () => ({shade: 1, height: 0})],
-    charcoal: [[76, 91, 101], fabric],
-    uniform: [[95, 117, 126], fabric],
+    charcoal: [[78, 91, 119], fabric],
+    uniform: [[96, 131, 144], fabric],
     porcelain: [[56, 185, 161], (x, y) => ({shade: 0.88 + 0.11 * stone(x, y), height: 0.003 * stone(x, y)})],
     leather: [[114, 85, 66], fabric],
 };
@@ -142,3 +155,81 @@ writeMesh('plinth', face => lathe(face, [[-1,0.97],[-0.86,1],[-0.64,1],[-0.56,0.
     [0.66,0.84],[0.74,1],[0.92,1],[1,0.93]], octagon));
 writeMesh('vase', face => lathe(face, [[-1,0.48],[-0.83,0.60],[-0.52,0.82],[-0.08,1],
     [0.31,0.91],[0.61,0.51],[0.78,0.40],[0.88,0.61],[1,0.59],[0.97,0.46],[0.71,0.36]], circle(12)));
+
+function prism(face, polygon, back, front) {
+    const layer = z => polygon.map(([x,y]) => [x,y,z]);
+    const a = layer(back), b = layer(front);
+    face(a.slice().reverse());
+    face(b);
+    for (let i = 0; i < a.length; ++i) {
+        const j = (i + 1) % a.length;
+        face([a[i], a[j], b[j], b[i]]);
+    }
+}
+
+// Each voussoir has a recessed joint. The projecting keystone catches moonlight.
+writeMesh('arch', face => {
+    const count = 13;
+    const point = (angle, rx, ry) => [rx*Math.cos(angle), -1 + ry*Math.sin(angle)];
+    for (let i = 0; i < count; ++i) {
+        const a = Math.PI*(i+0.014)/count, b = Math.PI*(i+0.986)/count;
+        const key = i === 6;
+        prism(face, [point(a,1,key?2.14:2), point(b,1,key?2.14:2),
+            point(b,0.79,1.47), point(a,0.79,1.47)], -0.9, key?1.16:1);
+    }
+});
+writeMesh('lamppost', face => {
+    lathe(face,[[-1,1.6],[-0.96,1.64],[-0.91,1.3],[-0.78,1.14],[-0.72,0.78],
+        [-0.69,0.83],[-0.65,0.61],[0.77,0.48],[0.82,0.78],[0.86,0.54],[0.91,0.49]],circle(8));
+    // Swept neck in local YZ, terminating above the lamp pivot.
+    const neck = [[0.88,0],[0.99,0.22],[1.06,0.8],[1.08,1.55],[1.065,2.19],[1.02,2.5]];
+    const rings = neck.map(([y,z],i) => {
+        const a = neck[Math.max(i-1,0)], b = neck[Math.min(i+1,neck.length-1)];
+        const angle = Math.atan2((b[1]-a[1])*0.12,(b[0]-a[0])*1.75);
+        return circle(8).map(([x,v]) => [0.47*x,y-0.032*v*Math.sin(angle),z+0.47*v*Math.cos(angle)]);
+    });
+    for(let i=1;i<rings.length;i++) for(let j=0;j<8;j++){
+        const k=(j+1)%8;
+        face([rings[i-1][j],rings[i][j],rings[i][k],rings[i-1][k]]);
+    }
+    face(rings.at(-1).slice().reverse());
+});
+writeMesh('shade', face => lathe(face,[[-0.12,1.09],[0.06,1.12],[0.22,1.0],
+    [0.76,0.55],[0.86,0.32],[1,0.30]],circle(8)));
+writeMesh('lantern', face => lathe(face,[[-1,0.42],[-0.85,0.65],[-0.28,0.94],
+    [0.08,0.91],[0.17,0.73]],circle(8)));
+
+writeMesh('jacket',face => lathe(face,[[-1,0.83],[-0.9,0.93],[-0.23,0.84],[0.39,1],
+    [0.70,1.08],[0.86,0.96],[1,0.58]],octagon));
+writeMesh('cap',face => {
+    lathe(face,[[-0.44,0.77],[-0.38,0.96],[-0.25,1.04],[-0.12,0.85],[0.10,0.82],
+        [0.61,0.96],[0.83,0.89],[1,0.52]],circle(10));
+});
+writeMesh('hood',face => lathe(face,[[-1,0.64],[-0.76,0.94],[-0.12,1],[0.56,0.92],
+    [0.86,0.67],[1,0.36]],circle(10)));
+
+writeMesh('gable',face => prism(face,[[-1,-1],[1,-1],[1,-0.64],[0,1],[-1,-0.64]],-1,1));
+writeMesh('cypress',face => {
+    // Stagger each ring so the crown breaks into broad, uneven planes.
+    const rings = [[-1,0.55],[-0.74,0.86],[-0.33,1],[-0.03,0.83],[0.28,0.78],[0.55,0.50],
+        [0.75,0.36],[1,0.035]].map(([y,r],row) => circle(7).map(([x,z],col) => {
+            const variation = 1 + 0.10 * Math.sin(col*4 + row*1.7);
+            return [x*r*variation + 0.12*y, y + 0.06*r*Math.sin(col*2.4), z*r*variation];
+        }));
+    for(let i=1;i<rings.length;++i) for(let j=0;j<7;++j) {
+        const k=(j+1)%7;
+        face([rings[i-1][j],rings[i][j],rings[i][k]]);
+        face([rings[i-1][j],rings[i][k],rings[i-1][k]]);
+    }
+    face(rings[0]); face(rings.at(-1).slice().reverse());
+});
+
+writeMesh('sleeve',face => lathe(face,[[-1,0.59],[-0.86,0.83],[-0.26,0.86],[0.41,1.0],
+    [0.75,0.93],[1,0.65]],circle(8)));
+writeMesh('rosette',face => {
+    for(let i=0;i<8;i++){
+        const a=i*tau/8, b=a+tau/16, c=a+tau/8;
+        const polar=(r,t) => [r*Math.cos(t),r*Math.sin(t)];
+        prism(face,[[0,0],polar(0.44,a),polar(i%2?0.78:1,b),polar(0.44,c)],-1,1);
+    }
+});

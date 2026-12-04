@@ -5,6 +5,7 @@ in vec3 vWorldPosition;
 flat in vec3 vNormal;
 flat in vec3 vTangent;
 in vec2 vMaterialUv;
+in vec2 vPanelPosition;
 layout(location = 0) out vec4 fragmentColor;
 layout(location = 1) out vec3 ambientColor;
 layout(location = 2) out vec3 surfaceNormal;
@@ -87,8 +88,19 @@ void main() {
         }
     }
     vec3 ambient = baseColor * mix(0.28, 0.23, metallic);
+    if (uUseMaterial && uHdr) {
+        // Cool skylight fills upward planes while vertical recesses retain deep blue shadow.
+        float sky = smoothstep(-0.75, 0.9, vNormal.y);
+        ambient *= mix(vec3(0.53, 0.68, 0.89), vec3(0.87, 1.02, 1.12), sky);
+    }
     ambientColor = uSeparateAmbient ? ambient : vec3(0.0);
     float alpha = uUseMaterial && uOpacity < 1.0
-        ? mix(uOpacity * 0.55, uOpacity * 1.45, pow(1.0 - max(dot(vNormal, eye), 0.0), 3.0)) : uOpacity;
-    fragmentColor = vec4(direct + ambient - ambientColor + uEmission, alpha);
+        ? mix(uOpacity * 0.31, uOpacity * 1.65, pow(1.0 - max(dot(vNormal, eye), 0.0), 2.0)) : uOpacity;
+    vec3 emission = uEmission;
+    if (uUseMaterial) {
+        // A broad pool of transmitted light gives panes and lenses a recessed, warm core.
+        float core = 1.0 - smoothstep(0.08, 1.45, length(vPanelPosition - vec2(-0.12, -0.32)));
+        emission *= mix(vec3(0.39, 0.25, 0.20), vec3(1.55, 1.69, 1.34), core);
+    }
+    fragmentColor = vec4(direct + ambient - ambientColor + emission, alpha);
 }

@@ -95,9 +95,9 @@ constexpr struct Surface {
 } surfaces[] = {
     {1.00f, 0.00f, 1.00f, 0.0f},   // Graybox
     {0.31f, 0.00f, 1.02f, 0.35f},  // Marble
-    {0.78f, 0.00f, 0.83f, 0.43f},  // Limestone
+    {0.78f, 0.00f, 0.36f, 0.37f},  // Limestone
     {0.88f, 0.00f, 0.55f, 0.28f},  // Plaster
-    {0.30f, 0.72f, 3.20f, 0.31f},  // Brass
+    {0.38f, 0.75f, 2.10f, 0.18f},  // Brass
     {0.49f, 0.66f, 2.10f, 0.26f},  // Steel
     {0.69f, 0.00f, 1.02f, 0.49f},  // Timber
     {0.13f, 0.00f, 1.00f, 0.00f},  // Glass
@@ -105,6 +105,11 @@ constexpr struct Surface {
     {0.88f, 0.00f, 4.00f, 0.27f},  // Uniform
     {0.24f, 0.00f, 2.00f, 0.25f},  // Porcelain
     {0.71f, 0.00f, 3.00f, 0.19f},  // Leather
+    {0.72f, 0.12f, 0.42f, 0.0f},   // Slate
+    {0.98f, 0.00f, 0.64f, 0.0f},   // Yew
+    {0.81f, 0.00f, 0.66f, 0.15f},  // Sandstone
+    {0.56f, 0.00f, 1.00f, 0.00f},  // Amber lantern and window panes
+    {0.93f, 0.00f, 3.00f, 0.14f},  // Scarf
 };
 static_assert(std::size(surfaces) == materialNames.size());
 }

@@ -26,7 +26,7 @@ public:
 private:
     CameraView basis(float pitch) const;
     float yaw_ = 0.0f;
-    float pitch_ = 0.38f;
+    float pitch_ = 0.22f;
     bool firstPerson_ = false;
 };
 }

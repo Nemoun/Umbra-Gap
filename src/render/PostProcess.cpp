@@ -64,6 +64,9 @@ PostProcess::PostProcess(const std::filesystem::path& assets)
       blurOcclusionStep_(occlusionBlur_.uniformLocation("uStep")),
       combineRange_(combine_.uniformLocation("uDepthRange")),
       combineEnabled_(combine_.uniformLocation("uUseOcclusion")),
+      skyEnabled_(combine_.uniformLocation("uNightSky")),
+      skyBasis_(combine_.uniformLocation("uSkyBasis")),
+      moonDirection_(combine_.uniformLocation("uMoonDirection")),
       bloomStep_(bloomBlur_.uniformLocation("uStep")),
       presentBloom_(present_.uniformLocation("uUseBloom")),
       presentToneMap_(present_.uniformLocation("uToneMap")) {
@@ -146,7 +149,8 @@ void PostProcess::beginScene(int width, int height, Vec3 background) {
     glClearBufferfv(GL_DEPTH, 0, &farDepth);
 }
 
-void PostProcess::composite(const CameraView& view, float focal, float nearPlane, float farPlane, bool occlusion) {
+void PostProcess::composite(const CameraView& view, float focal, float nearPlane, float farPlane, bool occlusion,
+                            bool nightSky, Vec3 moonDirection) {
     glDisable(GL_DEPTH_TEST);
     if (occlusion) {
         const int halfWidth = reducedSize(width_, 2);
@@ -190,6 +194,13 @@ void PostProcess::composite(const CameraView& view, float focal, float nearPlane
     bindTexture(GL_TEXTURE4, sceneColors_[2]);
     glUniform2f(combineRange_, nearPlane, farPlane);
     glUniform1i(combineEnabled_, occlusion);
+    glUniform1i(skyEnabled_, nightSky);
+    const float horizontal = static_cast<float>(width_) / (height_ * focal);
+    const float skyBasis[] = {view.right.x * horizontal, view.right.y * horizontal, view.right.z * horizontal,
+                              view.up.x / focal, view.up.y / focal, view.up.z / focal,
+                              view.forward.x, view.forward.y, view.forward.z};
+    glUniformMatrix3fv(skyBasis_, 1, GL_FALSE, skyBasis);
+    glUniform3f(moonDirection_, -moonDirection.x, -moonDirection.y, -moonDirection.z);
     fullscreen();
     glActiveTexture(GL_TEXTURE0);
 }

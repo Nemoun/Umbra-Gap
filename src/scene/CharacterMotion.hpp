@@ -23,8 +23,9 @@ struct CharacterPart {
     Transform transform;
     float pitch;
     MaterialKind material;
+    MeshKind mesh;
 };
 
-std::array<CharacterPart, 15> characterParts(Vec3 feet, float yaw, float height,
+std::array<CharacterPart, 21> characterParts(Vec3 feet, float yaw, float height,
                                               CharacterPose pose, bool guard);
 }

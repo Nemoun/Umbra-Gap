@@ -22,7 +22,7 @@ public:
     PostProcess& operator=(const PostProcess&) = delete;
 
     void beginScene(int width, int height, Vec3 background);
-    void composite(const CameraView& view, float focal, float nearPlane, float farPlane, bool occlusion);
+    void composite(const CameraView& view, float focal, float nearPlane, float farPlane, bool occlusion, bool nightSky, Vec3 moonDirection);
     void beginTransparency() const;
     void present(const PostEffects& effects) const;
     unsigned int sceneDepth() const { return depth_; }
@@ -47,6 +47,9 @@ private:
     int blurOcclusionStep_;
     int combineRange_;
     int combineEnabled_;
+    int skyEnabled_;
+    int skyBasis_;
+    int moonDirection_;
     int bloomStep_;
     int presentBloom_;
     int presentToneMap_;
