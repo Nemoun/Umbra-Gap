@@ -198,6 +198,13 @@ LevelDefinition decodeLevel(const Field& level) {
         objective.at("exhibit").fail("expected a reference to an exhibit entity");
     }
     definition.objective = static_cast<ObjectId>(exhibitId);
+    if (objective.has("caseSwitch")) {
+        const auto device = objective.at("caseSwitch").id();
+        if (!ids.count(device) || !ids.count(static_cast<std::uint32_t>(ObjectId::DisplayGlass))) {
+            objective.fail("case switch and display glass must reference scene entities");
+        }
+        definition.caseSwitch = static_cast<ObjectId>(device);
+    }
     definition.exit = transform(level.at("exit"));
     const auto spawn = level.at("playerSpawn");
     definition.playerSpawn = {spawn.at("position").vector(), spawn.at("yaw").number() * radians};

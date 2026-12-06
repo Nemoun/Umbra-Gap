@@ -43,6 +43,7 @@ struct LevelDefinition {
     SceneLight light;
     PlayerSpawn playerSpawn;
     ObjectId objective;
+    std::optional<ObjectId> caseSwitch;
     Transform exit;
     std::vector<GuardRoute> guards;
     std::vector<MonitorDefinition> monitors;

@@ -21,6 +21,7 @@ public:
     float alert() const { return alert_; }
     std::uint32_t id() const { return route_.id; }
     bool seesPlayer() const { return seesPlayer_; }
+    bool investigatingDecoy() const { return investigatingDecoy_ && activity_ == GuardActivity::Investigate; }
     bool detected() const { return detected_; }
     GuardActivity activity() const { return activity_; }
 

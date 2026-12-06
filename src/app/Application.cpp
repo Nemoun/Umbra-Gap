@@ -19,9 +19,11 @@ constexpr double maxFrameTime = 0.25;
 constexpr CameraView fixedSceneView{{0.0f, 10.0f, -2.0f}, {1.0f, 0.0f, 0.0f},
                                     {0.0f, 0.0f, -1.0f}, {0.0f, -1.0f, 0.0f}};
 
-const char* areaName(const std::string& level, float z) {
+const char* areaName(const std::string& level, Vec3 feet) {
     if (level == "museum") {
-        return z > 6.8f ? "Courtyard" : z > 1.5f ? "Vestibule" : "Exhibition";
+        if (feet.x > 7.8f) return feet.z < -7.8f ? "Loading overlook" : "Conservation workshop";
+        if (feet.z < -7.8f) return "Loading bay";
+        return feet.z > 6.8f ? "Courtyard" : feet.z > 1.5f ? "Reception" : "Exhibition";
     }
     return level == "courtyard" ? "Courtyard" : "Exhibition";
 }
@@ -53,11 +55,12 @@ Application::Application(RunMode mode)
     : mode_(mode), assetRoot_(assetDirectory()),
       levelName_(mode == RunMode::Interactive || mode == RunMode::Milestone13Test ||
                   mode == RunMode::Milestone14Test || mode == RunMode::Milestone15Test ||
-                  mode == RunMode::Milestone17Test || mode == RunMode::Milestone18Test ? "museum" : "exhibition"),
+                  mode == RunMode::Milestone17Test || mode == RunMode::Milestone18Test ||
+                  mode == RunMode::Milestone19Test ? "museum" : "exhibition"),
       window_(mode != RunMode::Interactive), renderer_(assetRoot_), session_(usesSession()),
       world_(loadLevel(assetRoot_ / "levels/museum.json", levelName_)) {
     resetPlayer();
-    const bool useArt = mode == RunMode::Interactive || mode == RunMode::Milestone18Test;
+    const bool useArt = mode == RunMode::Interactive || mode == RunMode::Milestone18Test || mode == RunMode::Milestone19Test;
     const bool usePost = useArt || mode == RunMode::Milestone17Test;
     volumetricLighting_ = usePost || mode == RunMode::Milestone16Test;
     renderer_.setVolumetricLighting(volumetricLighting_);
@@ -67,6 +70,7 @@ Application::Application(RunMode mode)
 }
 
 void Application::resetPlayer() {
+    caseOpen_ = !world_.definition().caseSwitch;
     const auto& spawn = world_.definition().playerSpawn;
     player_.spawn(spawn.position, spawn.yaw);
     const bool firstPerson = camera_.firstPerson();
@@ -163,6 +167,11 @@ void Application::run() {
     }
     if (mode_ == RunMode::Milestone18Test) {
         verifyMilestone18();
+        return;
+    }
+
+    if (mode_ == RunMode::Milestone19Test) {
+        verifyMilestone19();
         return;
     }
 
@@ -289,7 +298,7 @@ void Application::advance(double elapsed, const InputActions& actions) {
             if (switchLevelPending_) {
                 if (mode_ == RunMode::Interactive || mode_ == RunMode::Milestone13Test ||
                     mode_ == RunMode::Milestone14Test || mode_ == RunMode::Milestone15Test ||
-                    mode_ == RunMode::Milestone17Test || mode_ == RunMode::Milestone18Test) {
+                    mode_ == RunMode::Milestone17Test || mode_ == RunMode::Milestone18Test || mode_ == RunMode::Milestone19Test) {
                     next = levelName_ == "museum" ? "courtyard" :
                            levelName_ == "courtyard" ? "exhibition" : "museum";
                 } else {
@@ -332,6 +341,11 @@ void Application::advance(double elapsed, const InputActions& actions) {
             if (device) {
                 const auto& config = world_.definition().switches[*device];
                 monitorFor(config).suspend(config.seconds);
+            } else if (!grab_.held() && !caseOpen_ && caseSwitchInReach()) {
+                caseOpen_ = true;
+                auto glass = world_.transform(ObjectId::DisplayGlass);
+                glass.center.y += 2.2f;
+                world_.setTransform(ObjectId::DisplayGlass, glass);
             } else if (!grab_.held() && canCollectExhibit()) {
                 session_.collect();
             } else {
@@ -449,7 +463,7 @@ bool Application::usesSession() const {
     return mode_ == RunMode::Interactive || mode_ == RunMode::Milestone12Test ||
            mode_ == RunMode::Milestone13Test || mode_ == RunMode::Milestone14Test ||
            mode_ == RunMode::Milestone15Test || mode_ == RunMode::Milestone17Test ||
-           mode_ == RunMode::Milestone18Test;
+           mode_ == RunMode::Milestone18Test || mode_ == RunMode::Milestone19Test;
 }
 
 std::optional<std::size_t> Application::switchTarget() const {
@@ -483,7 +497,17 @@ Monitor& Application::monitorFor(const MonitorSwitch& device) {
     });
 }
 
+bool Application::caseSwitchInReach() const {
+    const auto device = world_.definition().caseSwitch;
+    if (!device) return false;
+    const Vec3 hand = playerTransform().center;
+    const Vec3 target = world_.transform(*device).center;
+    return std::hypot(target.x-hand.x, target.y-hand.y, target.z-hand.z) <= 1.4f &&
+           !collision_.castSegment(hand, target, CollisionMask::Solid, 0, *device);
+}
+
 bool Application::canCollectExhibit() const {
+    if (!caseOpen_) return false;
     if (session_.carrying() || !usesSession()) {
         return false;
     }
@@ -598,6 +622,9 @@ CameraView Application::currentView(const Transform& player) const {
         return camera_.view({player.center.x, player.center.y + 0.10f, player.center.z}, collision_);
     }
     CameraView view = fixedSceneView;
+    if (levelName_ == "museum") {
+        view.eye.x = std::clamp(player.center.x - 5.0f, 0.0f, 11.0f);
+    }
     if (!monitors_.empty() && player.center.z < -7.4f) {
         view.eye.z = -8.7f;
     } else if (levelName_ == "museum" && player.center.z > 1.5f) {
@@ -651,8 +678,9 @@ void Application::drawSessionPanel(int width, int height) {
         break;
     case SessionState::Playing: {
         const Vec3 feet = player_.position();
-        const bool outsideHall = levelName_ == "museum" && feet.z > 1.5f;
-        const char* goal = session_.missingExhibit() ? "You still need the exhibit" :
+        const bool workshop = levelName_ == "museum" && feet.x > 7.8f;
+        const bool outsideHall = levelName_ == "museum" && (feet.z > 1.5f || workshop);
+        const char* goal = !caseOpen_ ? "Unlock the display case in the workshop" : session_.missingExhibit() ? "You still need the exhibit" :
             session_.carrying() ? "Reach the exit" : outsideHall ? "Reach the exhibition" : "Take the exhibit";
         const auto held = grab_.held();
         const auto target = grab_.target(world_, collision_, feet);
@@ -667,18 +695,23 @@ void Application::drawSessionPanel(int width, int height) {
         } else if (held) {
             detail = "Move along the arrows  |  E  Release";
         } else if (device && monitorFor(world_.definition().switches[*device]).active()) {
-            detail = "E  Disable vestibule monitor";
-        } else if (outsideHall && shutdown > 0.0f) {
+            detail = "E  Disable monitor";
+        } else if (outsideHall && !workshop && shutdown > 0.0f) {
             detail = "Monitor offline  |  " + std::to_string(static_cast<int>(std::ceil(shutdown))) +
                      " s  |  Go through the next doorway";
+        } else if (caseSwitchInReach()) {
+            detail = caseOpen_ ? "Case open. Return to reception." : "E  Raise the exhibit glass cover";
         } else if (canCollectExhibit()) {
             detail = "E  Take exhibit";
         } else if (target) {
             detail = *target == ObjectId::LampStand ? "E  Grab lamp stand" :
                      *target == ObjectId::Crate ? "E  Grab crate" : "E  Grab cover crate";
+        } else if (workshop) {
+            detail = caseOpen_ ? "Return to reception through the staff entrance." :
+                     "Case release: far end of the workshop, past the workbench.";
         } else if (outsideHall) {
             detail = feet.z > 6.8f ? "Enter the doorway between the pillars." :
-                     feet.z > 4.35f ? "Turn right to pass the partition." : "Go through the next doorway.";
+                     (caseOpen_ ? "Use the switch. Q can draw the lookout away." : "Case release: through the right-hand staff door.");
         } else if (session_.carrying()) {
             detail = monitors_.empty() ? "Look for the exit markers on the floor." :
                      feet.z < -7.4f ? "Keep the crate between you and the monitor." :
@@ -768,7 +801,7 @@ void Application::drawDebugPanel(int width, int height) {
 void Application::updateExposureTitle(double now) {
     const auto held = grab_.held();
     std::string baseTitle = "Umbra Gap | ";
-    baseTitle += areaName(levelName_, player_.position().z);
+    baseTitle += areaName(levelName_, player_.position());
     if (held) {
         baseTitle += *held == ObjectId::LampStand ? " | Lamp held (E to release)" : " | Crate held (E to release)";
     }
@@ -1798,6 +1831,8 @@ void Application::verifyMilestone13() {
         if (player_.position().z > 5.3f || player_.position().z < 5.1f) {
             throw std::runtime_error("M13 test failed: could not enter vestibule");
         }
+        visitCaseSwitchForTest();
+        distractLookoutForTest();
         walk(1, 0, 67);
         act(interact);
         walk(0, 1, 104);
@@ -1920,6 +1955,12 @@ void Application::verifyMilestone13() {
         throw std::runtime_error("M13 test failed: Tab skipped the courtyard guard");
     }
     act(tab);
+    if (guardView_ != 2 || guards_[2].id() != 103) throw std::runtime_error("Lookout view missing");
+    act(tab);
+    if (guardView_ != 3 || guards_[3].id() != 102) {
+        throw std::runtime_error("Workshop guard view missing");
+    }
+    act(tab);
     act(diagnostic);
     if (guardView_ || showDebug_) {
         throw std::runtime_error("M13 test failed: debug controls could not return to normal play");
@@ -1952,6 +1993,8 @@ void Application::verifyMilestone14() {
     debug.toggleDebug = true;
     const auto toSwitch = [&] {
         walk(0, 1, 136);
+        visitCaseSwitchForTest();
+        distractLookoutForTest();
         walk(1, 0, 67);
         if (!switchTarget() || !monitors_.front().active()) {
             throw std::runtime_error("M14 test failed: cannot reach a safe, active vestibule switch");
@@ -2017,10 +2060,13 @@ void Application::verifyMilestone14() {
         throw std::runtime_error("M14 test failed: paused shutdown timer advanced");
     }
     act(pause);
-    walk(0, 0, 360);
+    walk(-1, 0, 67);
+    walk(0, 0, 293);
     if (!monitors_.front().active() || !monitors_.back().active()) {
         throw std::runtime_error("M14 test failed: timer did not restore surveillance");
     }
+    distractLookoutForTest();
+    walk(1, 0, 67);
     act(interact);
     walk(0, 1, 104);
     if (!session_.playing() || std::abs(player_.position().z) > 0.02f) {
@@ -2531,6 +2577,128 @@ void Application::verifyMilestone17() {
                 "lamp highlight clamp/tone map %d/%d. Gameplay probes identical.\n",
                 contactWithout, contactWith, openWithout, openWith, moonOpen, moonShadow,
                 mapped[1], bloom[1], clipped[0], mapped[0]);
+}
+
+void Application::distractLookoutForTest() {
+    InputActions toss;
+    toss.throwDecoy = true;
+    toss.lookX = 245.0f;
+    advance(fixedStep, toss);
+    InputActions faceForward;
+    faceForward.lookX = -toss.lookX;
+    advance(fixedStep, faceForward);
+    for (int i = 0; i < 90; ++i) {
+        advance(fixedStep, {});
+        if (std::any_of(guards_.begin(), guards_.end(), [](const GuardAI& guard) {
+            return guard.id() == 103 && guard.investigatingDecoy();
+        })) return;
+    }
+    throw std::runtime_error("Lookout did not investigate the thrown decoy");
+}
+
+// From the reception threshold, take the staff entrance to the release and retrace the route.
+void Application::visitCaseSwitchForTest() {
+    const auto walk = [&](float x, float forward, int ticks) {
+        InputActions input;
+        input.strafe = x;
+        input.forward = forward;
+        for (int i = 0; i < ticks; ++i) advance(fixedStep, input);
+    };
+    walk(1, 0, 263);
+    walk(0, 1, 103);
+    walk(-1, 0, 50);
+    walk(0, 1, 122);
+    walk(1, 0, 19);
+    walk(0, 1, 76);
+    InputActions perspective;
+    perspective.togglePerspective = true;
+    advance(fixedStep, perspective);
+    if (!currentView(playerTransform()).hidePlayer) throw std::runtime_error("Workshop first-person view unavailable");
+    advance(fixedStep, perspective);
+    InputActions use;
+    use.interact = true;
+    advance(fixedStep, use);
+    if (!caseOpen_ || world_.transform(ObjectId::DisplayGlass).center.y < 3.0f) {
+        const Vec3 feet = player_.position();
+        std::fprintf(stderr, "Release failed at %.2f %.2f, state %d\n",feet.x,feet.z,int(session_.state()));
+        throw std::runtime_error("Workshop release failed to lift display cover");
+    }
+    walk(0, -1, 76);
+    walk(-1, 0, 19);
+    walk(0, -1, 122);
+    walk(1, 0, 50);
+    walk(0, -1, 103);
+    walk(-1, 0, 263);
+}
+
+void Application::verifyMilestone19() {
+    InputActions start;
+    start.confirm = true;
+    advance(fixedStep, start);
+    InputActions interact;
+    interact.interact = true;
+    const auto walk = [&](float x, float forward, int ticks) {
+        InputActions input;
+        input.strafe = x;
+        input.forward = forward;
+        for (int i = 0; i < ticks; ++i) advance(fixedStep, input);
+    };
+    const auto checkpoint = [&](float x, float z, const char* name) {
+        const Vec3 feet = player_.position();
+        if (!session_.playing() || std::hypot(feet.x - x, feet.z - z) > 0.07f) {
+            std::fprintf(stderr, "%s: player at %.2f, %.2f, state %d\n", name, feet.x, feet.z,
+                         static_cast<int>(session_.state()));
+            throw std::runtime_error("M19 workshop traversal failed");
+        }
+    };
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    walk(0, 1, 136);
+    drawFrame(width, height);
+    checkpoint(0, 5.2f, "reception");
+    const Vec3 eye{0, 1.22f, 5.2f};
+    const Vec3 vase{4.4f, 1.1f, -4.8f};
+    if (collision_.castSegment(eye, vase, CollisionMask::Sight, 0, ObjectId::DisplayBase) ||
+        !collision_.castSegment({11,1.35f,-9.5f},{5,1.35f,-9.5f}, CollisionMask::Solid) ||
+        collision_.castSegment({11,1.35f,-9.5f},{5,1.35f,-9.5f}, CollisionMask::Sight)) {
+        throw std::runtime_error("M19 exhibit sightline or loading overlook window failed");
+    }
+    if (!collision_.castSegment({9,1.25f,-6},{6,1.25f,-6},CollisionMask::Solid)) {
+        throw std::runtime_error("Workshop side door must be sealed");
+    }
+    walk(1, 0, 67);
+    advance(fixedStep, interact);
+    if (monitors_.front().active()) throw std::runtime_error("Monitor switch required a decoy");
+    walk(0, 1, 104);
+    walk(1, 0, 21);
+    walk(0, 1, 70);
+    checkpoint(4.4f, -3.5f, "locked exhibit");
+    advance(fixedStep, interact);
+    if (session_.carrying()) throw std::runtime_error("Closed display allowed collection");
+    InputActions reset;
+    reset.resetScene = true;
+    advance(fixedStep, reset);
+    walk(0, 1, 136);
+    visitCaseSwitchForTest();
+    checkpoint(0,5.2f,"reception return");
+    distractLookoutForTest();
+    walk(1,0,67);
+    advance(fixedStep, interact);
+    walk(0,1,104);
+    walk(1,0,21);
+    walk(0,1,70);
+    advance(fixedStep, interact);
+    if (!session_.carrying()) throw std::runtime_error("Released exhibit could not be collected");
+    walk(-1, 0, 22);
+    walk(0, 1, 103);
+    advance(fixedStep, interact);
+    if (grab_.held() != static_cast<ObjectId>(54)) throw std::runtime_error("M19 cover unavailable");
+    walk(-1, 0, 230);
+    advance(fixedStep, interact);
+    walk(-1, 0, 22);
+    if (session_.state() != SessionState::Escaped) throw std::runtime_error("M19 extraction failed");
+    advance(fixedStep,start);
+    if (caseOpen_ || world_.transform(ObjectId::DisplayGlass).center.y > 2.0f) throw std::runtime_error("Display failed to relock");
 }
 
 void Application::verifyMilestone18() {
