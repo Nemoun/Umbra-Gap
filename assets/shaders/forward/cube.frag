@@ -16,6 +16,9 @@ uniform bool uHdr;
 uniform bool uSeparateAmbient;
 uniform vec3 uEmission;
 uniform vec3 uCamera;
+uniform vec4 uAccentPositionRange;
+uniform vec3 uAccentRadiance;
+uniform vec4 uAccentWall;
 uniform bool uUseMaterial;
 uniform sampler2D uAlbedo;
 uniform sampler2D uNormalMap;
@@ -85,6 +88,18 @@ void main() {
             }
             direct += uLights[i].color * strength * facing *
                       shadowVisibility(i, shadowPosition, geometricFacing) * response;
+        }
+    }
+    if (uAccentPositionRange.w > 0.0 && uUseMaterial) {
+        vec3 offset = uAccentPositionRange.xyz - vWorldPosition;
+        float d2 = dot(offset, offset);
+        float reach = clamp(1.0 - d2 / (uAccentPositionRange.w * uAccentPositionRange.w), 0.0, 1.0);
+        float wallDepth = uAccentWall.w - dot(offset, uAccentWall.xyz);
+        if (reach > 0.0 && wallDepth >= -0.005) {
+            vec3 direction = offset * inversesqrt(max(d2, 0.0001));
+            float incidence = max(dot(normal, direction), 0.0);
+            vec3 response = diffuse + 0.62 * specularResponse(normal, direction, eye, reflectance, uSurface.x);
+            direct += uAccentRadiance * (incidence * reach * reach / (0.28 + d2)) * response;
         }
     }
     vec3 ambient = baseColor * mix(0.28, 0.23, metallic);

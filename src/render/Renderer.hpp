@@ -40,7 +40,7 @@ public:
     void beginFrame(int width, int height, const CameraView& view) const;
     void drawBox(Vec3 center, Vec3 halfSize, float yaw = 0.0f, float brightness = 1.0f,
                  Vec3 tint = {1.0f, 1.0f, 1.0f}) const;
-    void drawOpaqueScene(const SceneSnapshot& scene) const;
+    void drawOpaqueScene(const SceneSnapshot& scene, float eyeHeight = 0.0f) const;
     void drawLitScene(int width, int height, const CameraView& view, const SceneSnapshot& scene,
                       const Transform& player, bool showDepth,
                       const std::vector<GuardAI>& guards, std::optional<Vec3> decoy,
@@ -52,6 +52,7 @@ public:
     void setVolumetricLighting(bool enabled) { volumetricLighting_ = enabled; }
     void setPostProcessing(bool enabled) { postProcessing_ = enabled; }
     void setPostEffects(PostEffects effects) { postEffects_ = effects; }
+    void setWallLamp(bool enabled) { wallLamp_ = enabled; }
     void setMuseumArt(bool enabled) { museumArt_ = enabled; }
     void setMaterialComparison(bool normalMaps, bool roughnessOverride) {
         normalMaps_ = normalMaps;
@@ -105,6 +106,7 @@ private:
     bool shadowCaching_ = true;
     bool volumetricLighting_ = false;
     bool postProcessing_ = false;
+    bool wallLamp_ = true;
     bool museumArt_ = false;
     bool normalMaps_ = true;
     bool roughnessOverride_ = false;
@@ -122,6 +124,9 @@ private:
     int separateAmbientLocation_;
     int emissionLocation_;
     int cameraLocation_;
+    int accentPosition_;
+    int accentRadiance_;
+    int accentWall_;
     int useMaterialLocation_;
     int surfaceLocation_;
     int debugDepthRangeLocation_;

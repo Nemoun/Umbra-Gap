@@ -13,6 +13,11 @@ void main() {
         vec3 lightVector;
         float strength = lightStrength(uLights[i], position, lightVector);
         if (strength > 0.0) {
+            // Account for the moon map's world-space footprint at surface-mounted probes.
+            if (uLights[i].directional) {
+                float texelWorld = uLights[i].range / float(textureSize(uShadowDepth, 0).x);
+                position += lightVector * (2.0 * texelWorld);
+            }
             sum += strength * shadowVisibility(i, position, 1.0);
         }
     }

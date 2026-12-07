@@ -218,6 +218,9 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       separateAmbientLocation_(shader_.uniformLocation("uSeparateAmbient")),
       emissionLocation_(shader_.uniformLocation("uEmission")),
       cameraLocation_(shader_.uniformLocation("uCamera")),
+      accentPosition_(shader_.uniformLocation("uAccentPositionRange")),
+      accentRadiance_(shader_.uniformLocation("uAccentRadiance")),
+      accentWall_(shader_.uniformLocation("uAccentWall")),
       useMaterialLocation_(shader_.uniformLocation("uUseMaterial")),
       surfaceLocation_(shader_.uniformLocation("uSurface")),
       debugDepthRangeLocation_(debugShader_.uniformLocation("uDepthRange")) {
@@ -268,6 +271,7 @@ void Renderer::prepareGeometry(int width, int height, const CameraView& view, bo
     glUniform1i(useLightingLocation_, GL_FALSE);
     glUniform1i(useMaterialLocation_, GL_FALSE);
     setVector(cameraLocation_, view.eye);
+    glUniform4f(accentPosition_, 0, 0, 0, 0);
     glUniform1i(hdrLocation_, hdr);
     glUniform1i(separateAmbientLocation_, hdr);
     glUniform3f(emissionLocation_, 0.0f, 0.0f, 0.0f);
@@ -376,8 +380,9 @@ void Renderer::verifyDepth(int width, int height) const {
     expectPixelColor(width / 2, height / 2, front, "Depth smoke test failed: expected the front face");
 }
 
-void Renderer::drawOpaqueScene(const SceneSnapshot& scene) const {
+void Renderer::drawOpaqueScene(const SceneSnapshot& scene, float eyeHeight) const {
     for (const SceneBox& box : scene.boxes) {
+        if (box.cutawayAbove && eyeHeight >= box.transform.center.y - box.transform.halfSize.y) continue;
         if (box.visualOnly && !museumArt_) continue;
         if (box.opacity >= 1.0f) {
             drawSceneBox(box);
@@ -533,7 +538,13 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     glUniform1i(useLightingLocation_, GL_TRUE);
     lightUniforms_.upload(visualLights, matrices);
     shadowPass_.bindDepthTexture();
-    drawOpaqueScene(scene);
+    if (museumArt_ && wallLamp_ && scene.accent) {
+        const auto& lamp = *scene.accent;
+        glUniform4f(accentPosition_, lamp.position.x, lamp.position.y, lamp.position.z, lamp.range);
+        setVector(accentRadiance_, lamp.radiance);
+        glUniform4f(accentWall_, lamp.wallNormal.x, lamp.wallNormal.y, lamp.wallNormal.z, lamp.wallDistance);
+    }
+    drawOpaqueScene(scene, view.eye.y);
     // A retracted camera can sit inside the avatar's silhouette.
     constexpr float nearPlane = 0.10f;
     const float eyeRadius = std::hypot(view.eye.x - player.center.x, view.eye.z - player.center.z);

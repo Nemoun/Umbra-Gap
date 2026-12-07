@@ -56,11 +56,12 @@ Application::Application(RunMode mode)
       levelName_(mode == RunMode::Interactive || mode == RunMode::Milestone13Test ||
                   mode == RunMode::Milestone14Test || mode == RunMode::Milestone15Test ||
                   mode == RunMode::Milestone17Test || mode == RunMode::Milestone18Test ||
-                  mode == RunMode::Milestone19Test ? "museum" : "exhibition"),
+                  (mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test) ? "museum" : "exhibition"),
       window_(mode != RunMode::Interactive), renderer_(assetRoot_), session_(usesSession()),
       world_(loadLevel(assetRoot_ / "levels/museum.json", levelName_)) {
     resetPlayer();
-    const bool useArt = mode == RunMode::Interactive || mode == RunMode::Milestone18Test || mode == RunMode::Milestone19Test;
+    const bool useArt = mode == RunMode::Interactive || mode == RunMode::Milestone18Test ||
+                        mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test;
     const bool usePost = useArt || mode == RunMode::Milestone17Test;
     volumetricLighting_ = usePost || mode == RunMode::Milestone16Test;
     renderer_.setVolumetricLighting(volumetricLighting_);
@@ -170,6 +171,10 @@ void Application::run() {
         return;
     }
 
+    if (mode_ == RunMode::Milestone20Test) {
+        verifyMilestone20();
+        return;
+    }
     if (mode_ == RunMode::Milestone19Test) {
         verifyMilestone19();
         return;
@@ -281,6 +286,10 @@ void Application::advance(double elapsed, const InputActions& actions) {
         if (!showExposure_) {
             updateExposureTitle(0.0);
         }
+    }
+    if (actions.toggleWallLamp) {
+        wallLamp_ = !wallLamp_;
+        renderer_.setWallLamp(wallLamp_);
     }
     if (actions.toggleNormalMaps || actions.toggleRoughnessOverride) {
         normalMaps_ ^= actions.toggleNormalMaps;
@@ -2521,7 +2530,8 @@ void Application::verifyMilestone17() {
     scene.lights[1] = moon;
     render(topView, {false, false, true});
     const int moonOpen = greenAtFloor(2.5f, 0.0f);
-    const int moonShadow = greenAtFloor(0.30f, -1.20f);
+    const int moonShadow = greenAtFloor(-0.49f * moon.direction.x / moon.direction.y,
+                                         -0.49f * moon.direction.z / moon.direction.y);
     if (moonOpen - moonShadow < 10) {
         throw std::runtime_error("M17 test failed: moonlit floor and pillar shadow lack contrast");
     }
@@ -2629,6 +2639,76 @@ void Application::visitCaseSwitchForTest() {
     walk(1, 0, 50);
     walk(0, -1, 103);
     walk(-1, 0, 263);
+}
+
+void Application::verifyMilestone20() {
+    auto scene = world_.snapshot();
+    // Isolate the real museum moon, casters and wall lamp from the moving patrols.
+    scene.lights[0].enabled = false;
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    const CameraView top{{-2.4f, 6.0f, 4.0f}, {1,0,0}, {0,0,-1}, {0,-1,0}};
+    const Transform hidden{{-25,1,0},{0.25f,0.7f,0.22f}};
+    const auto render = [&](const CameraView& view) {
+        ++scene.frame;
+        renderer_.pollLightProbes(scene);
+        renderer_.drawLitScene(width, height, view, scene, hidden, false, {}, {},
+                               world_.transform(world_.definition().objective), {});
+        glFinish();
+    };
+    const auto sample = [&](float x, float y, float z) {
+        const float scale = height * 1.73f / (2.0f * (top.eye.y - y));
+        std::array<unsigned char,4> pixel{};
+        glReadPixels(width/2 + int((x-top.eye.x)*scale), height/2 - int((z-top.eye.z)*scale),
+                     1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel.data());
+        return pixel;
+    };
+    renderer_.setWallLamp(false);
+    render(top);
+    const int moonlit = sample(-1.45f,0,3.51f)[2];
+    const int mullion = sample(-1.45f,0,4.04f)[2];
+    const int stone = sample(-2.1f,1.1f,2.6f)[0];
+    renderer_.setWallLamp(true);
+    render(top);
+    const int warmStone = sample(-2.1f,1.1f,2.6f)[0];
+    std::printf("Reception floor blue: pane %d, mullion %d. Desk red: %d -> %d.\n",
+                moonlit, mullion, stone, warmStone);
+    if (moonlit < mullion + 8 || warmStone < stone + 12)
+        throw std::runtime_error("M20 reception lighting contrast failed");
+    const std::array<Transform,2> players{{
+        {{-2.85f,0.70f,3.78f},{0.25f,0.70f,0.22f}},
+        {{-2.85f,0.70f,6.10f},{0.25f,0.70f,0.22f}}
+    }};
+    const auto probes = [&] {
+        ++scene.frame;
+        renderer_.pollLightProbes(scene);
+        if (!renderer_.captureLightProbes(scene,players.data(),2)) throw std::runtime_error("M20 missing probe slot");
+        glFinish();
+        ++scene.frame;
+        const auto result = renderer_.pollLightProbes(scene);
+        if (!result || result->count != 2) throw std::runtime_error("M20 missing reception probes");
+        return result->exposures;
+    };
+    const auto warm = probes();
+    renderer_.setWallLamp(false);
+    const auto cool = probes();
+    std::array<float,2> alerts{};
+    for (std::size_t i=0; i<players.size(); ++i) {
+        const auto cpu = sampleCpuExposure(scene.lights,collision_,players[i]);
+        const auto gpu = cool[i];
+        std::printf("Position %zu CPU %.2f %.2f %.2f, GPU %.2f %.2f %.2f\n",i,
+            cpu.points[0],cpu.points[1],cpu.points[2],gpu.points[0],gpu.points[1],gpu.points[2]);
+        for (std::size_t j=0; j<3; ++j) {
+            if (std::abs(cpu.points[j]-gpu.points[j]) > 0.02f || warm[i].points[j] != gpu.points[j])
+                throw std::runtime_error("M20 window visibility probes disagree");
+        }
+        const Vec3 p = players[i].center;
+        GuardAI guard({999, {{p.x+2.55f,0,p.z},{p.x,0,p.z}}, {}});
+        guard.step(0.5f,players[i],gpu.total(),collision_,true);
+        alerts[i] = guard.alert();
+    }
+    if (cool[0].total() < cool[1].total()+0.05f || alerts[0] <= alerts[1])
+        throw std::runtime_error("M20 reception shadow did not reduce guard detection");
 }
 
 void Application::verifyMilestone19() {

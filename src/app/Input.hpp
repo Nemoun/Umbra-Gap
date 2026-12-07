@@ -19,6 +19,7 @@ struct InputActions {
     bool resetScene = false;
     bool switchLevel = false;
     bool holdPatrol = false;
+    bool toggleWallLamp = false;
     bool toggleLight = false;
     bool toggleFixedCamera = false;
     bool togglePerspective = false;
@@ -56,6 +57,7 @@ private:
     bool resetSceneHeld_ = false;
     bool switchLevelHeld_ = false;
     bool holdPatrolHeld_ = false;
+    bool toggleWallLampHeld_ = false;
     bool toggleLightHeld_ = false;
     bool toggleFixedCameraHeld_ = false;
     bool togglePerspectiveHeld_ = false;

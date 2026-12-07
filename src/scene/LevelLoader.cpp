@@ -158,6 +158,7 @@ LevelDefinition decodeLevel(const Field& level) {
                 entity.at("visualOnly").fail("decorations must use collision none");
             }
         }
+        if (entity.has("cutawayAbove")) appearance.cutawayAbove = entity.at("cutawayAbove").boolean();
         if (entity.has("mesh")) {
             const auto field = entity.at("mesh");
             const auto name = field.text();
@@ -220,6 +221,22 @@ LevelDefinition decodeLevel(const Field& level) {
     definition.light = readSpotlight(light);
     definition.light.source = ObjectId::LampHead;
     definition.light.direction = lightDirection(light.at("direction"));
+    if (level.has("accent")) {
+        const auto field = level.at("accent");
+        const auto id = static_cast<ObjectId>(field.at("source").id());
+        const auto source = std::find_if(definition.boxes.begin(), definition.boxes.end(),
+            [id](const SceneBox& box) { return box.id == id; });
+        if (source == definition.boxes.end()) field.at("source").fail("unknown wall lamp fixture");
+        SceneLight output;
+        readLightOutput(field, output);
+        const float range = field.at("range").number();
+        const float distance = field.at("wallDistance").number();
+        if (range <= 0 || distance <= 0 || distance >= range) field.fail("invalid wall lamp reach or wall clearance");
+        const Vec3 color = output.enabled ? output.color : Vec3{};
+        definition.accent = WallLamp{source->transform.center,
+            {color.x * output.intensity, color.y * output.intensity, color.z * output.intensity},
+            lightDirection(field.at("wallNormal")), range, distance};
+    }
     if (level.has("moon")) {
         const auto field = level.at("moon");
         SceneLight moon;

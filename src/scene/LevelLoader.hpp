@@ -50,6 +50,7 @@ struct LevelDefinition {
     std::vector<MonitorSwitch> switches;
     std::vector<CoverTrack> coverTracks;
     std::optional<SceneLight> moon;
+    std::optional<WallLamp> accent;
 };
 
 LevelDefinition loadLevel(const std::filesystem::path& path, const std::string& name);

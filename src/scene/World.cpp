@@ -60,6 +60,6 @@ SceneLights World::lights() const {
 }
 
 SceneSnapshot World::snapshot() {
-    return {++frame_, generation_, boxes_, lights()};
+    return {++frame_, generation_, boxes_, lights(), initial_.accent};
 }
 }

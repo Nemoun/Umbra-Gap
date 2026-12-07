@@ -233,3 +233,26 @@ writeMesh('rosette',face => {
         prism(face,[[0,0],polar(0.44,a),polar(i%2?0.78:1,b),polar(0.44,c)],-1,1);
     }
 });
+
+writeMesh('opal', face => {
+    const flutes = circle(32).map(([x,z],i) => {
+        const r = i % 2 ? 0.92 : 1;
+        return [x*r,z*r];
+    });
+    lathe(face,[[-1,0.24],[-0.91,0.49],[-0.49,0.83],[0.20,1],[0.57,0.94],
+        [0.80,0.68],[1,0.50]],flutes);
+});
+writeMesh('escutcheon', face => {
+    // Stepped brass backplate behind the sconce. Raised mouldings catch grazing light.
+    const outline = [[-0.72,-0.72],[-0.53,-0.72],[-0.53,-0.89],[0,-1],
+        [0.53,-0.89],[0.53,-0.72],[0.72,-0.72],[0.72,0.54],[0.55,0.54],
+        [0.55,0.76],[0,1],[-0.55,0.76],[-0.55,0.54],[-0.72,0.54]];
+    for (let i=0;i<outline.length;i++) {
+        const a=outline[i], b=outline[(i+1)%outline.length];
+        const at=(p,r,z)=>[p[0]*r,p[1]*r,z];
+        face([at(a,1,-1),at(b,1,-1),at(b,1,0),at(a,1,0)]);
+        face([at(a,1,0),at(b,1,0),at(b,0.83,1),at(a,0.83,1)]);
+        face([[0,0,1],at(a,0.83,1),at(b,0.83,1)]);
+        face([[0,0,-1],at(b,1,-1),at(a,1,-1)]);
+    }
+});

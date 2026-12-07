@@ -17,7 +17,7 @@ enum class RunMode {
     Interactive, SmokeTest, Milestone2Test, Milestone3Test, Milestone4Test, Milestone5Test,
     Milestone6Test, Milestone7Test, Milestone8Test, Milestone9Test, Milestone10Test, Milestone11Test,
     Milestone12Test, Milestone13Test, Milestone14Test, Milestone15Test, Milestone16Test, Milestone17Test,
-    Milestone18Test, Milestone19Test
+    Milestone18Test, Milestone19Test, Milestone20Test
 };
 
 class Application {
@@ -48,6 +48,7 @@ private:
     void verifyMilestone17();
     void verifyMilestone18();
     void verifyMilestone19();
+    void verifyMilestone20();
     Transform playerTransform() const;
     void updateGuards(const StepSounds& sounds);
     void addFlashlights(SceneLights& lights) const;
@@ -102,6 +103,7 @@ private:
     bool showShadowStats_ = false;
     bool volumetricLighting_ = true;
     PostEffects postEffects_;
+    bool wallLamp_ = true;
     bool normalMaps_ = true;
     bool roughnessOverride_ = false;
     std::optional<std::size_t> guardView_;

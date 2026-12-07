@@ -54,6 +54,7 @@ struct SceneBox {
     MeshKind mesh = MeshKind::Box;
     MaterialKind material = MaterialKind::Graybox;
     bool visualOnly = false;
+    bool cutawayAbove = false;
 };
 
 using SceneBoxes = std::vector<SceneBox>;
@@ -77,10 +78,19 @@ inline constexpr int maxMonitorLights = 2;
 inline constexpr int maxSceneLights = maxExposureLights + maxMonitorLights;
 using SceneLights = std::array<SceneLight, maxSceneLights>;
 
+struct WallLamp {
+    Vec3 position;
+    Vec3 radiance;
+    Vec3 wallNormal;
+    float range;
+    float wallDistance;
+};
+
 struct SceneSnapshot {
     std::uint64_t frame;
     std::uint64_t generation;
     SceneBoxes boxes;
     SceneLights lights;
+    std::optional<WallLamp> accent{};
 };
 }
