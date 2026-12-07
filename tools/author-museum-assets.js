@@ -439,3 +439,15 @@ writeMesh('workbench', face => {
     for(const z of [-0.78,0.78]) board(0,0.72,z,0.83,0.13,0.06);
     for(const x of [-0.42,0,0.42]) board(x,-0.47,0,0.17,0.045,0.81);
 });
+
+// Optical assemblies point along local +Z, the same forward axis as spotlights.
+function optic(face, profile, creases) {
+    const forward = ([x,y,z]) => [x,-z,y];
+    turned((vertices,normals) => face(vertices.map(forward), normals?.map(forward)),profile,24,creases);
+}
+writeMesh('optic-housing', face => optic(face, [
+    [-1,0.50],[-0.91,0.63],[-0.82,0.63],[-0.73,0.54],[0.13,0.55],
+    [0.21,0.68],[0.28,0.66],[0.37,0.70],[0.63,0.96],[0.71,1],
+    [0.93,1],[1,0.89],[0.94,0.75]], [1,2,3,4,5,6,7,9,10,11]));
+writeMesh('optic-lens', face => optic(face, [
+    [-1,0.90],[-0.56,1],[0.18,0.97],[0.77,0.61],[1,0.20]], [1]));

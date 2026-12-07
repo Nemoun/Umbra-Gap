@@ -17,7 +17,7 @@ struct Transform;
 
 struct SceneOverlay {
     std::vector<Transform> markers;
-    std::vector<Transform> monitorEmitters;
+    std::vector<SceneLight> monitorEmitters;
     std::vector<Transform> exposedPoints;
     std::vector<Transform> blockedPoints;
     std::optional<std::uint32_t> viewingGuard;
@@ -82,6 +82,7 @@ private:
     void drawSurface(const Transform& transform, MeshKind mesh, MaterialKind material,
                      float brightness = 1.0f, float pitch = 0.0f) const;
     void drawSceneBox(const SceneBox& box) const;
+    void drawOptic(const SceneLight& light, bool handheld) const;
     void drawCharacter(Vec3 feet, float yaw, float height, CharacterPose pose, bool guard) const;
     void prepareGeometry(int width, int height, const CameraView& view, bool hdr) const;
     void drawGlass(const SceneSnapshot& scene) const;

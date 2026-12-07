@@ -32,16 +32,18 @@ void CharacterMotion::step(float distance, bool crouched, float seconds) {
     pose_.gait = frames[frame] + (frames[frame + 1] - frames[frame]) * weight;
 }
 
-std::array<CharacterPart, 21> characterParts(Vec3 feet, float yaw, float height, CharacterPose pose, bool guard) {
+std::array<CharacterPart, 21> characterParts(Vec3 feet, float yaw, float height, CharacterPose pose, bool guard, Vec3* rightHand) {
     std::array<CharacterPart, 21> parts{};
     std::size_t count = 0;
     const float sine = std::sin(yaw);
     const float cosine = std::cos(yaw);
+    const auto toWorld = [&](Vec3 p) {
+        return Vec3{feet.x + height * (p.x * cosine + p.z * sine), feet.y + height * p.y,
+                    feet.z + height * (-p.x * sine + p.z * cosine)};
+    };
     const auto addPart = [&](Vec3 center, Vec3 halfSize, float pitch, MaterialKind material,
                              MeshKind mesh = MeshKind::Bevel) {
-        Vec3 world{feet.x + height * (center.x * cosine + center.z * sine), feet.y + height * center.y,
-                   feet.z + height * (-center.x * sine + center.z * cosine)};
-        parts[count++] = {{world, {height * halfSize.x, height * halfSize.y, height * halfSize.z}, yaw},
+        parts[count++] = {{toWorld(center), {height * halfSize.x, height * halfSize.y, height * halfSize.z}, yaw},
                           pitch, material, mesh};
     };
     const auto jacket = guard ? MaterialKind::Uniform : MaterialKind::Charcoal;
@@ -80,6 +82,8 @@ std::array<CharacterPart, 21> characterParts(Vec3 feet, float yaw, float height,
         const Vec3 shoulder = torso(side * (guard ? 0.155f : 0.139f), 0.268f, 0);
         const Vec3 elbow = add(shoulder, rotatePitch({0, -0.141f, 0}, armPitch));
         const float forearmPitch = armPitch - (guard && side > 0 ? 0.73f : 0.19f) - 0.57f * crouch;
+        if (rightHand && side > 0)
+            *rightHand = toWorld(add(elbow, rotatePitch({0,-0.143f,0}, forearmPitch)));
         addPart(add(shoulder, rotatePitch({0, -0.072f, 0}, armPitch)), {0.048f, 0.083f, 0.053f},
                 armPitch, jacket, MeshKind::Sleeve);
         addPart(add(elbow, rotatePitch({0, -0.067f, 0}, forearmPitch)), {0.041f, 0.078f, 0.043f},

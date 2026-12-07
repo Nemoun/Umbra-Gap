@@ -23,16 +23,18 @@ GuardAI::GuardAI(const GuardRoute& route) : route_(route), position_(route.waypo
     next_ = 1 % route_.waypoints.size();
 }
 
-std::optional<SceneLight> GuardAI::flashlight() const {
+std::optional<SceneLight> GuardAI::flashlight(CharacterPose pose) const {
     if (!route_.flashlight) {
         return std::nullopt;
     }
     SceneLight light = *route_.flashlight;
     const Vec3 facing{std::sin(yaw_), 0.0f, std::cos(yaw_)};
-    light.position = {position_.x + facing.x * 0.34f, position_.y + 1.20f,
-                      position_.z + facing.z * 0.34f};
-    light.direction = {facing.x * light.direction.z, light.direction.y,
-                       facing.z * light.direction.z};
+    light.direction = {facing.x * light.direction.z, light.direction.y, facing.z * light.direction.z};
+    Vec3 hand;
+    characterParts(position_, yaw_, 1.72f, pose, true, &hand);
+    constexpr float gripToLens = 0.20f;
+    light.position = {hand.x + gripToLens * light.direction.x, hand.y + gripToLens * light.direction.y,
+                      hand.z + gripToLens * light.direction.z};
     return light;
 }
 

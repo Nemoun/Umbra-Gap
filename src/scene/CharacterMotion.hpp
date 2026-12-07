@@ -27,5 +27,5 @@ struct CharacterPart {
 };
 
 std::array<CharacterPart, 21> characterParts(Vec3 feet, float yaw, float height,
-                                              CharacterPose pose, bool guard);
+                                              CharacterPose pose, bool guard, Vec3* rightHand = nullptr);
 }

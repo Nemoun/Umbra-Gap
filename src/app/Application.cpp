@@ -487,8 +487,8 @@ void Application::updateGuards(const StepSounds& sounds) {
 
 void Application::addFlashlights(SceneLights& lights) const {
     int layer = 2;
-    for (const auto& guard : guards_) {
-        if (auto light = guard.flashlight()) {
+    for (std::size_t i = 0; i < guards_.size(); ++i) {
+        if (auto light = guards_[i].flashlight(guardMotions_[i].pose())) {
             lights[layer++] = *light;
         }
     }
@@ -574,13 +574,9 @@ SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transfo
                                    std::atan2(dx, dz)});
     };
     for (const auto& monitor : monitors_) {
-        const auto& device = monitor.definition();
-        if (monitor.active()) {
-            overlay.monitorEmitters.push_back({device.position, {0.17f, 0.13f, 0.19f}});
-        } else {
-            overlay.markers.push_back({device.position, {0.14f, 0.11f, 0.16f}});
-        }
+        overlay.monitorEmitters.push_back(monitor.projection());
         if (showDebug_) {
+            const auto& device = monitor.definition();
             const auto locations = monitor.samplePoints(player);
             for (std::size_t i = 0; i < locations.size(); ++i) {
                 if (monitor.points()[i] == ScanPoint::Outside) {
@@ -2014,6 +2010,11 @@ void Application::verifyMilestone13() {
 }
 
 void Application::verifyMilestone14() {
+    const auto column = world_.transform(world_.definition().switches.front().entity);
+    const Capsule approach{{column.center.x,0,column.center.z + 1.0f}, 0.22f, 1.40f};
+    const auto stopped = collision_.moveCapsule(approach, {0,0,-1.0f});
+    if (stopped.z < column.center.z + column.halfSize.z + approach.radius - 0.01f)
+        throw std::runtime_error("M14 switch pedestal did not stop the player capsule");
     const auto act = [&](const InputActions& actions) { advance(fixedStep, actions); };
     const auto walk = [&](float x, float forward, int ticks, bool sprint = false) {
         InputActions move;
@@ -2677,6 +2678,8 @@ void Application::visitCaseSwitchForTest() {
 
 void Application::verifyMilestone23() {
     auto scene = world_.snapshot();
+    addMonitorLights(scene.lights);
+    addFlashlights(scene.lights);
     int width, height;
     glfwGetFramebufferSize(window_.handle(), &width, &height);
     const Transform hidden{{-30,1,0},{0.25f,0.7f,0.22f}};
@@ -2686,12 +2689,14 @@ void Application::verifyMilestone23() {
         ++scene.frame;
         renderer_.pollLightProbes(scene);
         renderer_.drawLitScene(width,height,view,scene,hidden,false,guards_,{},
-                               world_.transform(world_.definition().objective),{});
+                               world_.transform(world_.definition().objective),{},sceneOverlay(scene,hidden));
         std::vector<unsigned char> pixels(static_cast<std::size_t>(width)*height*4);
         glReadPixels(0,0,width,height,GL_BGRA,GL_UNSIGNED_BYTE,pixels.data());
         if (filename) saveFrame(filename,width,height,pixels);
         return pixels;
     };
+    frame({2.52f,1.56f,2.6f},0.53f,0.14f,"monitor-mount.bmp");
+    frame({-4.85f,1.24f,-2.78f},-2.95f,-0.06f,"guard-flashlight.bmp");
     frame({3.9f,1.50f,-1.3f},0.05f,-0.09f,"m23-gallery.bmp");
     frame({10.0f,1.55f,0.75f},0.56f,-0.07f,"m23-workshop.bmp");
     frame({6.65f,1.55f,-8.50f},-1.15f,-0.095f,"m23-loading.bmp");

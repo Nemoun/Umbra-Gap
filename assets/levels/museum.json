@@ -39,7 +39,16 @@
         {"id":52,"position":[0,1.4,-10.95],"halfSize":[7.8,1.4,0.15],"brightness":0.6,"collision":"opaque","mesh":"box","material":"plaster"},
         {"id":53,"position":[0,0.12,-9.24],"halfSize":[7.8,0.12,0.015],"brightness":0.8,"collision":"glass","mesh":"box","material":"glass"},
         {"id":54,"position":[3.3,0.85,-9.75],"halfSize":[0.96,0.85,0.45],"brightness":0.84,"collision":"opaque","coverTrack":{"minX":-3.6,"maxX":3.3},"mesh":"crate","material":"timber"},
-        {"id":55,"position":[3.35,0.55,5.35],"halfSize":[0.19,0.55,0.14],"brightness":1,"collision":"none","mesh":"bevel","material":"brass"},
+        {"id":55,"position":[4.03,0.55,4.72],"halfSize":[0.19,0.55,0.14],"brightness":1,"collision":"opaque","mesh":"bevel","material":"brass"},
+        {"id":800,"position":[3.35,2.3,1.43],"halfSize":[0.15,0.052,0.14],"material":"steel","brightness":1,"mesh":"bevel","collision":"none","visualOnly":true},
+        {"id":801,"position":[3.35,2.23,1.2],"halfSize":[0.067,0.062,0.27],"material":"steel","brightness":1,"mesh":"bevel","collision":"none","visualOnly":true},
+        {"id":802,"position":[3.35,2.03,0.99],"halfSize":[0.05,0.205,0.055],"material":"brass","brightness":1,"mesh":"bevel","collision":"none","visualOnly":true},
+        {"id":803,"position":[3.35,1.83,0.99],"halfSize":[0.12,0.07,0.064],"material":"steel","brightness":1,"mesh":"bevel","collision":"none","visualOnly":true},
+        {"id":804,"position":[0,1.46,-10.79],"halfSize":[0.2,0.2,0.042],"material":"steel","brightness":1,"mesh":"bevel","collision":"none","visualOnly":true},
+        {"id":805,"position":[0,1.46,-10.72],"halfSize":[0.105,0.08,0.085],"material":"brass","brightness":1,"mesh":"bevel","collision":"none","visualOnly":true},
+        {"id":806,"position":[4.03,0.065,4.72],"halfSize":[0.22,0.065,0.17],"material":"steel","brightness":1,"mesh":"bevel","collision":"none","visualOnly":true},
+        {"id":807,"position":[4.03,0.88,4.865],"halfSize":[0.135,0.15,0.022],"material":"steel","brightness":1,"mesh":"bevel","collision":"none","visualOnly":true},
+        {"id":808,"position":[4.03,0.92,4.898],"halfSize":[0.072,0.054,0.022],"material":"porcelain","brightness":1,"mesh":"bevel","collision":"none","visualOnly":true},
         {"id":56,"position":[-4.4,0.013,-8.65],"halfSize":[0.5,0.013,0.12],"brightness":1,"collision":"none","mesh":"box","material":"brass"},
         {"id":60,"position":[0,0.002,-3.17],"halfSize":[7.63,0.002,4.53],"brightness":0.65,"collision":"none","visualOnly":true,"material":"marble"},
         {"id":61,"position":[-7.22,0.007,-3.2],"halfSize":[0.043,0.003,4.5],"brightness":0.66,"collision":"none","visualOnly":true,"material":"brass"},
@@ -340,7 +349,7 @@
       "exit": {"position":[-4.4,0.6,-8.65],"halfSize":[0.40,0.6,0.36]},
       "monitors": [
         {"id":200,"position":[3.35,1.65,1.15],"direction":[0,-0.4,1],"halfAngle":55,"range":3.40,"enabled":true},
-        {"id":201,"position":[0,1.40,-10.72],"direction":[0,-0.35,1],"halfAngle":57,"range":3.70,"enabled":true}
+        {"id":201,"position":[0,1.40,-10.47],"direction":[0,-0.35,1],"halfAngle":57,"range":3.70,"enabled":true}
       ],
       "switches": [{"entity":55,"monitor":200,"seconds":6}],
       "guards": [

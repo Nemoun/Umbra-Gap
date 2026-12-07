@@ -391,6 +391,29 @@ void Renderer::drawSceneBox(const SceneBox& box) const {
     }
 }
 
+void Renderer::drawOptic(const SceneLight& light, bool handheld) const {
+    const Vec3 d = light.direction;
+    const float yaw = std::atan2(d.x, d.z);
+    const float pitch = std::atan2(-d.y, std::hypot(d.x,d.z));
+    const auto behindLens = [&](float distance) {
+        return Vec3{light.position.x - d.x * distance, light.position.y - d.y * distance,
+                    light.position.z - d.z * distance};
+    };
+    const float radius = handheld ? 0.069f : 0.155f;
+    const float halfLength = handheld ? 0.15f : 0.165f;
+    drawSurface({behindLens(halfLength), {radius,radius,halfLength},yaw},
+                MeshKind::OpticHousing, MaterialKind::Steel, 1.0f, pitch);
+    if (handheld) {
+        drawSurface({behindLens(0.20f), {0.071f,0.066f,0.065f},yaw},
+                    MeshKind::Bevel, MaterialKind::Leather, 1.0f, pitch);
+    }
+    if (light.enabled)
+        setVector(emissionLocation_, handheld ? Vec3{1.1f,0.95f,0.65f} : Vec3{2.1f,0.035f,0.014f});
+    drawSurface({behindLens(0.006f),{radius*0.76f,radius*0.76f,0.012f},yaw},
+                MeshKind::OpticLens, MaterialKind::Glass, 1.0f, pitch);
+    setVector(emissionLocation_, {});
+}
+
 void Renderer::drawCharacter(Vec3 feet, float yaw, float height, CharacterPose pose, bool guard) const {
     for (const auto& part : characterParts(feet, yaw, height, pose, guard)) {
         drawSurface(part.transform, part.mesh, part.material, 1.0f, part.pitch);
@@ -613,6 +636,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         glUniform4f(accentWall_, lamp.wallNormal.x, lamp.wallNormal.y, lamp.wallNormal.z, lamp.wallDistance);
     }
     drawOpaqueScene(scene, view.eye.y);
+    for (const auto& emitter : overlay.monitorEmitters) drawOptic(emitter, false);
     // A retracted camera can sit inside the avatar's silhouette.
     constexpr float nearPlane = 0.10f;
     const float eyeRadius = std::hypot(view.eye.x - player.center.x, view.eye.z - player.center.z);
@@ -684,18 +708,9 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         const float yaw = guard.yaw();
         if (museumArt_) {
             glUniform1i(useLightingLocation_, GL_TRUE);
-            drawCharacter(feet, yaw, 1.72f, i < overlay.guardPoses.size() ? overlay.guardPoses[i] : CharacterPose{}, true);
-            if (const auto lamp = guard.flashlight(); lamp && lamp->enabled) {
-                const float pitch = std::atan2(-lamp->direction.y, std::hypot(lamp->direction.x, lamp->direction.z));
-                const Vec3 center{lamp->position.x - lamp->direction.x * 0.065f,
-                                  lamp->position.y - lamp->direction.y * 0.065f,
-                                  lamp->position.z - lamp->direction.z * 0.065f};
-                drawSurface({{(center.x + feet.x) * 0.5f, center.y, (center.z + feet.z) * 0.5f},
-                             {0.072f, 0.058f, 0.095f}, yaw}, MeshKind::Bevel, MaterialKind::Charcoal);
-                setVector(emissionLocation_, {0.22f, 0.21f, 0.15f});
-                drawSurface({center, {0.078f, 0.072f, 0.104f}, yaw}, MeshKind::Bevel, MaterialKind::Steel, 1.0f, pitch);
-                setVector(emissionLocation_, {});
-            }
+            const CharacterPose pose = i < overlay.guardPoses.size() ? overlay.guardPoses[i] : CharacterPose{};
+            drawCharacter(feet, yaw, 1.72f, pose, true);
+            if (const auto lamp = guard.flashlight(pose)) drawOptic(*lamp, true);
             glUniform1i(useLightingLocation_, GL_FALSE);
         } else {
             drawBox({feet.x, feet.y + 0.85f, feet.z}, {0.33f, 0.85f, 0.27f}, yaw, 0.80f);
@@ -725,9 +740,6 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     }
     for (const auto& marker : overlay.markers) {
         drawBox(marker.center, marker.halfSize, marker.yaw);
-    }
-    for (const auto& emitter : overlay.monitorEmitters) {
-        drawBox(emitter.center, emitter.halfSize, emitter.yaw, 1.0f, {1.35f, 0.23f, 0.18f});
     }
     for (const auto& point : overlay.exposedPoints) {
         drawBox(point.center, point.halfSize, point.yaw, 1.0f, {1.7f, 0.4f, 0.2f});
