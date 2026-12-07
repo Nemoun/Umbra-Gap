@@ -24,6 +24,9 @@ uniform vec4 uAccentWall;
 uniform bool uUseMaterial;
 uniform sampler2D uAlbedo;
 uniform sampler2D uNormalMap;
+uniform bool uArtMoon;
+uniform sampler2DArray uMoonDepth;
+uniform bool uPrinted;
 uniform bool uRoughnessMask;
 uniform samplerCube uGallery;
 uniform vec4 uGalleryProbe;
@@ -46,13 +49,32 @@ vec3 specularResponse(vec3 normal, vec3 light, vec3 view, vec3 reflectance, floa
     return min(distribution * masking / max(4.0 * nl * nv, 0.001), 8.0) * fresnel;
 }
 
+// Bilinear filtering of the depth comparisons (not the stored depths) keeps
+// a narrow moving shadow continuous as the receiver crosses a shadow texel.
+float moonVisibility(vec3 position) {
+    vec4 clip = uLights[1].viewProjection * vec4(position, 1.0);
+    vec3 p = clip.xyz / clip.w * 0.5 + 0.5;
+    if (any(lessThan(p, vec3(0.0))) || any(greaterThan(p, vec3(1.0)))) return 0.0;
+    vec2 size = vec2(textureSize(uMoonDepth, 0).xy);
+    vec2 pixel = p.xy * size - 0.5;
+    vec2 weight = fract(pixel);
+    vec2 origin = floor(pixel) + 0.5;
+    float visible = 0.0;
+    for (int y=0; y<2; ++y) for (int x=0; x<2; ++x) {
+        float depth = texture(uMoonDepth, vec3((origin + vec2(x,y)) / size, 0)).r;
+        visible += step(p.z - 0.00018, depth) * (x == 0 ? 1.0-weight.x : weight.x)
+                                              * (y == 0 ? 1.0-weight.y : weight.y);
+    }
+    return visible;
+}
+
 void main() {
     vec3 baseColor = uHdr ? pow(max(vColor, vec3(0.0)), vec3(2.2)) : vColor;
     vec3 surfaceDirection = normalize(vNormal);
     vec3 normal = surfaceDirection;
     float roughness = uSurface.x;
     if (uUseMaterial) {
-        vec2 uv = vMaterialUv * uSurface.z;
+        vec2 uv = uPrinted ? clamp(vPanelPosition * 0.5 + 0.5, 0.002, 0.998) : vMaterialUv * uSurface.z;
         baseColor = texture(uAlbedo, uv).rgb * mix(0.72, 1.0, uBrightness);
         vec4 detail = texture(uNormalMap, uv);
         if (uRoughnessMask) roughness = clamp(detail.a, 0.08, 1.0);
@@ -96,8 +118,9 @@ void main() {
             if (uUseMaterial && !monitor) {
                 response += 0.62 * specularResponse(normal, lightVector, eye, reflectance, roughness);
             }
-            direct += uLights[i].color * strength * facing *
-                      shadowVisibility(i, shadowPosition, geometricFacing) * response;
+            float visibility = uArtMoon && i == 1 ? moonVisibility(vWorldPosition + surfaceDirection * 0.014)
+                                                   : shadowVisibility(i, shadowPosition, geometricFacing);
+            direct += uLights[i].color * strength * facing * visibility * response;
         }
     }
     if (uAccentPositionRange.w > 0.0 && uUseMaterial) {

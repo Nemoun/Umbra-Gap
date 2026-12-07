@@ -12,7 +12,7 @@ void main() {
         for (int x = -1; x <= 1; x += 2) {
             vec3 color = texture(uSource, vUv + vec2(x, y) * texel).rgb;
             float brightness = max(max(color.r, color.g), color.b);
-            float mask = smoothstep(0.80, 1.45, brightness);
+            float mask = smoothstep(0.92, 1.58, brightness);
             bloom += min(color, vec3(5.0)) * mask * 0.25;
         }
     }

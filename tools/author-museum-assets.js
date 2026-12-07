@@ -72,6 +72,9 @@ function fabric(x, y) {
     return {shade: 0.94 + 0.028 * weave + 0.07 * stone(x, y), height: 0.0028 * weave};
 }
 const surfaces = {
+    'teal-panel': [[43,101,101], (x,y) => ({shade: 0.96 + 0.07*stone(x,y) + 0.025*wave(x,y,2,0),
+        height: 0.002*stone(x,y)})],
+    canvas: [[191,167,119], fabric],
     slate: [[72, 88, 120], (x,y) => ({shade: 0.90 + 0.065 * noise(x,y,3,7), height: 0.0})],
     amber: [[129, 69, 31], () => ({shade: 1, height: 0})],
     scarf: [[169, 69, 48], fabric],
@@ -367,3 +370,72 @@ for (let face=0;face<6;++face) {
     }
     writeTga('gallery-'+faceNames[face],atlas,size,2*size-1);
 }
+
+// Screen-printed inventory and exhibit plates. Work in top-left design coordinates.
+const type = {
+    A:['01110','10001','11111','10001','10001'], C:['01111','10000','10000','10000','01111'],
+    D:['11110','10001','10001','10001','11110'], E:['11111','10000','11110','10000','11111'],
+    L:['10000','10000','10000','10000','11111'], N:['10001','11001','10101','10011','10001'],
+    O:['01110','10001','10001','10001','01110'], '0':['01110','11001','10101','10011','01110'],
+    '7':['11111','00010','00100','01000','01000']
+};
+function printPlate(name, freight) {
+    const w=256, h=160, pixels=Buffer.alloc(w*h*3);
+    const ink=freight ? [49,58,58] : [32,74,76], paper=freight ? [221,165,73] : [224,205,157];
+    function rect(x,y,width,height,color) {
+        for(let j=y;j<y+height;++j) for(let i=x;i<x+width;++i){
+            const k=((h-1-j)*w+i)*3;
+            for(let c=0;c<3;++c) pixels[k+c]=color[2-c];
+        }
+    }
+    function word(text,x,y,scale,color) {
+        for(const letter of text) {
+            type[letter].forEach((row,j)=>[...row].forEach((v,i)=>{
+                if(v==='1') rect(x+i*scale,y+j*scale,scale,scale,color);
+            }));
+            x+=6*scale;
+        }
+    }
+    rect(0,0,w,h,ink); rect(5,5,w-10,h-10,paper);
+    if(freight) {
+        word('07',19,34,16,ink);
+        for(let j=0;j<14;++j) rect(218-j,37+j,2*j+1,1,ink);
+        rect(213,50,11,42,ink); rect(200,100,38,5,ink);
+        for(let i=0;i<9;++i) rect(18+25*i,130,15,8,ink);
+    } else {
+        rect(12,12,232,93,ink);
+        for(let j=0;j<68;++j) {
+            const t=j/67;
+            const r=t<0.17 ? (t<0.05?16:11) : 10+23*Math.pow(Math.sin(Math.PI*(t-0.17)/0.83),0.78);
+            rect(128-Math.round(r),23+j,Math.round(r)*2,1,[114,193,176]);
+        }
+        rect(35,57,40,2,paper); rect(181,57,40,2,paper);
+        word('CELADON',46,120,4,ink);
+    }
+    writeTga(name,pixels,w,h);
+}
+printPlate('exhibit-label',false);
+printPlate('freight-label',true);
+
+// Joiner's bench inside the original table bounds. The narrow top and apron
+// leave open space between the four splayed legs and the lower tool shelf.
+writeMesh('workbench', face => {
+    function board(x,y,z,w,h,d,splay=0) {
+        const corners=[[-1,-1],[1,-1],[1,1],[-1,1]];
+        const ring=(side)=>corners.map(([i,j])=>[x+i*w+side*splay,y+side*h,z+j*d]);
+        const bottom=ring(-1),top=ring(1);
+        face(bottom); face(top.slice().reverse());
+        for(let i=0;i<4;++i) {
+            const j=(i+1)%4;
+            face([bottom[i],top[i],top[j],bottom[j]]);
+        }
+    }
+    board(0,0.91,0,1,0.09,1);
+    for(const x of [-0.78,0.78]) {
+        board(x,0.72,0,0.065,0.13,0.89);
+        for(const z of [-0.78,0.78]) board(x,-0.07,z,0.105,0.93,0.087,-0.05*Math.sign(x));
+        board(x,-0.56,0,0.074,0.075,0.84);
+    }
+    for(const z of [-0.78,0.78]) board(0,0.72,z,0.83,0.13,0.06);
+    for(const x of [-0.42,0,0.42]) board(x,-0.47,0,0.17,0.045,0.81);
+});

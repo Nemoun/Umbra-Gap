@@ -222,6 +222,8 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       accentRadiance_(shader_.uniformLocation("uAccentRadiance")),
       accentWall_(shader_.uniformLocation("uAccentWall")),
       useMaterialLocation_(shader_.uniformLocation("uUseMaterial")),
+      artMoonLocation_(shader_.uniformLocation("uArtMoon")),
+      printedLocation_(shader_.uniformLocation("uPrinted")),
       surfaceLocation_(shader_.uniformLocation("uSurface")),
       roughnessMaskLocation_(shader_.uniformLocation("uRoughnessMask")),
       environmentLocation_(shader_.uniformLocation("uGalleryProbe")),
@@ -234,6 +236,7 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
     glUniform1i(shader_.uniformLocation("uNormalMap"), 6);
 
     glUniform1i(shader_.uniformLocation("uGallery"), 7);
+    glUniform1i(shader_.uniformLocation("uMoonDepth"), 8);
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
     glGenVertexArrays(1, &vertexArray_);
     glGenBuffers(1, &vertexBuffer_);
@@ -317,6 +320,7 @@ void Renderer::drawSurface(const Transform& transform, MeshKind mesh, MaterialKi
         glActiveTexture(GL_TEXTURE6);
         glBindTexture(GL_TEXTURE_2D, surface.normal);
         glActiveTexture(GL_TEXTURE0);
+        glUniform1i(printedLocation_, material == MaterialKind::ExhibitLabel || material == MaterialKind::FreightLabel);
         const bool masked = material == MaterialKind::Porcelain || material == MaterialKind::Brass ||
                             material == MaterialKind::Marble;
         glUniform1i(roughnessMaskLocation_, masked && roughnessMasks_ && !roughnessOverride_);
@@ -368,6 +372,17 @@ void Renderer::drawSceneBox(const SceneBox& box) const {
                    {0.026f, 0.034f, size.z * 0.29f}, MaterialKind::Brass);
             detail({0, side * size.y * 0.90f, 0}, {size.x * 0.98f, size.y * 0.065f, size.z * 0.99f},
                    MaterialKind::Leather);
+        }
+    }
+    if (box.id == static_cast<ObjectId>(54) && box.mesh == MeshKind::Crate) {
+        // Side stencil faces the workshop overlook; the second faces the drag lane.
+        const auto size = pose.halfSize;
+        for (float angle : {0.0f, 1.5707963f}) {
+            const float distance = angle == 0.0f ? size.z : size.x;
+            const float yaw = pose.yaw + angle;
+            Vec3 center{pose.center.x + std::sin(yaw) * (distance + 0.018f),
+                        pose.center.y + 0.34f, pose.center.z + std::cos(yaw) * (distance + 0.018f)};
+            drawSurface({center, {0.25f,0.16f,0.012f}, yaw}, MeshKind::Box, MaterialKind::FreightLabel);
         }
     }
     if (box.material == MaterialKind::Plaster && box.opacity >= 1.0f && pose.halfSize.y > 0.75f) {
@@ -492,6 +507,35 @@ ShadowMatrices Renderer::updateShadows(const SceneSnapshot& scene, const Transfo
     return matrices;
 }
 
+void Renderer::renderMoonCasters(const SceneSnapshot& scene, const ShadowMatrix& matrix, const Transform& player,
+                                 const std::vector<GuardAI>& guards, const SceneOverlay& overlay) {
+    artMoonShadow_.begin(0);
+    depthShader_.bind();
+    glUniformMatrix4fv(depthViewProjectionLocation_, 1, GL_FALSE, matrix.data());
+    const auto cast = [&](const Transform& transform, MeshKind mesh, float pitch) {
+        if (mesh == MeshKind::Box) {
+            drawGeometry(transform, depthBoxUniforms_);
+        } else {
+            setPose(transform, depthBoxUniforms_, pitch);
+            art_.drawMesh(mesh);
+        }
+    };
+    for (const auto& box : scene.boxes) {
+        if (matchesMask(box.collision, CollisionMask::Light) && intersectsShadowVolume(matrix, box.transform))
+            cast(box.transform, box.mesh, 0.0f);
+    }
+    const auto actor = [&](Vec3 feet, float yaw, float height, CharacterPose pose, bool guard) {
+        for (const auto& part : characterParts(feet, yaw, height, pose, guard))
+            cast(part.transform, part.mesh, part.pitch);
+    };
+    actor({player.center.x, player.center.y - player.halfSize.y, player.center.z},
+          player.yaw, 1.40f, overlay.playerPose, false);
+    for (std::size_t i = 0; i < guards.size(); ++i)
+        actor(guards[i].position(), guards[i].yaw(), 1.72f,
+              i < overlay.guardPoses.size() ? overlay.guardPoses[i] : CharacterPose{}, true);
+    artMoonShadow_.end();
+}
+
 bool Renderer::submitLightProbes(const SceneSnapshot& scene, const ShadowMatrices& matrices,
                                  const Transform* players, int count) {
     shadowPass_.bindDepthTexture();
@@ -533,6 +577,8 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         return;
     }
 
+    const bool artMoon = museumArt_ && scene.lights[1].enabled && scene.lights[1].directional;
+    if (artMoon) renderMoonCasters(scene, matrices[1], player, guards, overlay);
     auto visualLights = scene.lights;
     if (postProcessing_) {
         postProcess_.beginScene(width, height, {0.009f, 0.018f, 0.035f});
@@ -544,6 +590,9 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         beginFrame(width, height, view);
     }
     glUniform1i(useLightingLocation_, GL_TRUE);
+    glUniform1i(artMoonLocation_, artMoon);
+    if (artMoon) artMoonShadow_.bindDepthTexture(8);
+    glActiveTexture(GL_TEXTURE0);
     if (museumArt_ && reflections_) {
         const auto base = std::find_if(scene.boxes.begin(), scene.boxes.end(),
             [](const SceneBox& box) { return box.id == ObjectId::DisplayBase; });

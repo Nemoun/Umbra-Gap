@@ -52,3 +52,6 @@ add_test(NAME m21_authored_model_normals COMMAND obj_mesh_test "${PROJECT_SOURCE
 
 add_test(NAME m22_gallery_materials COMMAND umbra_gap --m22-test)
 set_tests_properties(m22_gallery_materials PROPERTIES TIMEOUT 20)
+
+add_test(NAME m23_interior_art COMMAND umbra_gap --m23-test)
+set_tests_properties(m23_interior_art PROPERTIES TIMEOUT 20)

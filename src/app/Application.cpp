@@ -29,6 +29,24 @@ const char* areaName(const std::string& level, Vec3 feet) {
     return level == "courtyard" ? "Courtyard" : "Exhibition";
 }
 
+void saveFrame(const char* filename, int width, int height, const std::vector<unsigned char>& pixels) {
+    BITMAPINFOHEADER info{};
+    info.biSize = sizeof(info);
+    info.biWidth = width;
+    info.biHeight = height;
+    info.biPlanes = 1;
+    info.biBitCount = 32;
+    BITMAPFILEHEADER header{};
+    header.bfType = 0x4d42;
+    header.bfOffBits = sizeof(header) + sizeof(info);
+    header.bfSize = header.bfOffBits + static_cast<DWORD>(pixels.size());
+    std::ofstream file(filename, std::ios::binary);
+    file.write(reinterpret_cast<const char*>(&header), sizeof(header));
+    file.write(reinterpret_cast<const char*>(&info), sizeof(info));
+    if (!file.write(reinterpret_cast<const char*>(pixels.data()), pixels.size()))
+        throw std::runtime_error("Cannot save comparison frame");
+}
+
 int readGreen(int x, int y) {
     std::array<unsigned char, 4> pixel{};
     glReadPixels(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.data());
@@ -57,12 +75,12 @@ Application::Application(RunMode mode)
       levelName_(mode == RunMode::Interactive || mode == RunMode::Milestone13Test ||
                   mode == RunMode::Milestone14Test || mode == RunMode::Milestone15Test ||
                   mode == RunMode::Milestone17Test || mode == RunMode::Milestone18Test ||
-                  (mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test || mode == RunMode::Milestone22Test) ? "museum" : "exhibition"),
+                  (mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test || mode == RunMode::Milestone22Test || mode == RunMode::Milestone23Test) ? "museum" : "exhibition"),
       window_(mode != RunMode::Interactive), renderer_(assetRoot_), session_(usesSession()),
       world_(loadLevel(assetRoot_ / "levels/museum.json", levelName_)) {
     resetPlayer();
     const bool useArt = mode == RunMode::Interactive || mode == RunMode::Milestone18Test ||
-                        mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test || mode == RunMode::Milestone22Test;
+                        mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test || mode == RunMode::Milestone22Test || mode == RunMode::Milestone23Test;
     const bool usePost = useArt || mode == RunMode::Milestone17Test;
     volumetricLighting_ = usePost || mode == RunMode::Milestone16Test;
     renderer_.setVolumetricLighting(volumetricLighting_);
@@ -172,6 +190,10 @@ void Application::run() {
         return;
     }
 
+    if (mode_ == RunMode::Milestone23Test) {
+        verifyMilestone23();
+        return;
+    }
     if (mode_ == RunMode::Milestone22Test) {
         verifyMilestone22();
         return;
@@ -2653,6 +2675,42 @@ void Application::visitCaseSwitchForTest() {
     walk(-1, 0, 263);
 }
 
+void Application::verifyMilestone23() {
+    auto scene = world_.snapshot();
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    const Transform hidden{{-30,1,0},{0.25f,0.7f,0.22f}};
+    const auto frame = [&](Vec3 eye, float yaw, float pitch, const char* filename) {
+        const float c = std::cos(yaw), s = std::sin(yaw), h = std::cos(pitch), v = std::sin(pitch);
+        const CameraView view{eye,{c,0,s},{-s*v,h,c*v},{s*h,v,-c*h}};
+        ++scene.frame;
+        renderer_.pollLightProbes(scene);
+        renderer_.drawLitScene(width,height,view,scene,hidden,false,guards_,{},
+                               world_.transform(world_.definition().objective),{});
+        std::vector<unsigned char> pixels(static_cast<std::size_t>(width)*height*4);
+        glReadPixels(0,0,width,height,GL_BGRA,GL_UNSIGNED_BYTE,pixels.data());
+        if (filename) saveFrame(filename,width,height,pixels);
+        return pixels;
+    };
+    frame({3.9f,1.50f,-1.3f},0.05f,-0.09f,"m23-gallery.bmp");
+    frame({10.0f,1.55f,0.75f},0.56f,-0.07f,"m23-workshop.bmp");
+    frame({6.65f,1.55f,-8.50f},-1.15f,-0.095f,"m23-loading.bmp");
+    const Vec3 overlook{9.75f,1.52f,-9.27f};
+    const auto before = frame(overlook,-1.50f,-0.08f,"m23-overlook.bmp");
+    const auto crate = std::find_if(scene.boxes.begin(),scene.boxes.end(),
+        [](const SceneBox& box) { return box.id == static_cast<ObjectId>(54); });
+    if (crate == scene.boxes.end()) throw std::runtime_error("Missing extraction cover");
+    crate->transform.center.x = -3.6f;
+    const auto after = frame(overlook,-1.50f,-0.08f,nullptr);
+    int changed = 0;
+    for (int y=height/3; y<2*height/3; ++y) for (int x=width/3; x<2*width/3; ++x) {
+        const int i=(y*width+x)*4;
+        if (std::abs(after[i+2]-before[i+2]) > 12) ++changed;
+    }
+    std::printf("Workshop overlook: %d changed cover pixels.\n",changed);
+    if (changed < 150) throw std::runtime_error("Extraction crate not visible through workshop window");
+}
+
 void Application::verifyMilestone22() {
     auto scene = world_.snapshot();
     const auto base = world_.transform(world_.definition().objective);
@@ -2671,21 +2729,7 @@ void Application::verifyMilestone22() {
         std::vector<unsigned char> pixels(static_cast<std::size_t>(width) * height * 4);
         glReadPixels(0, 0, width, height, GL_BGRA, GL_UNSIGNED_BYTE, pixels.data());
         if (filename) {
-            BITMAPINFOHEADER info{};
-            info.biSize = sizeof(info);
-            info.biWidth = width;
-            info.biHeight = height;
-            info.biPlanes = 1;
-            info.biBitCount = 32;
-            BITMAPFILEHEADER header{};
-            header.bfType = 0x4d42;
-            header.bfOffBits = sizeof(header) + sizeof(info);
-            header.bfSize = header.bfOffBits + static_cast<DWORD>(pixels.size());
-            std::ofstream file(filename, std::ios::binary);
-            file.write(reinterpret_cast<const char*>(&header), sizeof(header));
-            file.write(reinterpret_cast<const char*>(&info), sizeof(info));
-            if (!file.write(reinterpret_cast<const char*>(pixels.data()), pixels.size()))
-                throw std::runtime_error("Cannot save M22 comparison frame");
+            saveFrame(filename, width, height, pixels);
         }
         return pixels;
     };

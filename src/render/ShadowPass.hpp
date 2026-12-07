@@ -10,18 +10,20 @@ public:
     static constexpr int resolution = 1024;
 
     ShadowPass();
+    ShadowPass(int layers, int side);
     ~ShadowPass();
     ShadowPass(const ShadowPass&) = delete;
     ShadowPass& operator=(const ShadowPass&) = delete;
 
     void begin(int layer) const;
     void end() const;
-    void bindDepthTexture() const;
+    void bindDepthTexture(int unit = 0) const;
     void beginTiming();
     void endTiming();
     std::optional<double> gpuMilliseconds();
 
 private:
+    int side_;
     unsigned int framebuffer_ = 0;
     unsigned int depthTexture_ = 0;
     std::array<unsigned int, 4> timers_{};

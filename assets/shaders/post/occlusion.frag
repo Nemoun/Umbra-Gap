@@ -40,9 +40,9 @@ void main() {
         float surfaceDepth = viewDepth(texture(uDepth, uv).r);
         vec3 difference = viewPosition(uv, surfaceDepth) - position;
         float nearby = 1.0 - smoothstep(0.50 * radius, radius, length(difference));
-        if (surfaceDepth < samplePosition.z - 0.037 && dot(difference, normal) > 0.025) {
+        if (surfaceDepth < samplePosition.z - 0.025 && dot(difference, normal) > 0.019) {
             occlusion += nearby;
         }
     }
-    visibility = max(0.42, 1.0 - 2.65 * occlusion / float(count));
+    visibility = max(0.42, 1.0 - 2.90 * occlusion / float(count));
 }

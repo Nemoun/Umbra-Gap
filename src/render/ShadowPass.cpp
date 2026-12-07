@@ -7,11 +7,13 @@
 #include <stdexcept>
 
 namespace umbra {
-ShadowPass::ShadowPass() {
+ShadowPass::ShadowPass() : ShadowPass(maxSceneLights, resolution) {}
+
+ShadowPass::ShadowPass(int layers, int side) : side_(side) {
     glGenTextures(1, &depthTexture_);
     glBindTexture(GL_TEXTURE_2D_ARRAY, depthTexture_);
-    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_DEPTH_COMPONENT24, resolution, resolution,
-                 maxSceneLights, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_DEPTH_COMPONENT24, side_, side_,
+                 layers, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
@@ -46,7 +48,7 @@ void ShadowPass::begin(int layer) const {
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_);
     glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, depthTexture_, 0, layer);
-    glViewport(0, 0, resolution, resolution);
+    glViewport(0, 0, side_, side_);
     glEnable(GL_DEPTH_TEST);
     glClear(GL_DEPTH_BUFFER_BIT);
 }
@@ -55,8 +57,8 @@ void ShadowPass::end() const {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-void ShadowPass::bindDepthTexture() const {
-    glActiveTexture(GL_TEXTURE0);
+void ShadowPass::bindDepthTexture(int unit) const {
+    glActiveTexture(GL_TEXTURE0 + unit);
     glBindTexture(GL_TEXTURE_2D_ARRAY, depthTexture_);
 }
 

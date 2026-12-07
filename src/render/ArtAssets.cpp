@@ -71,6 +71,10 @@ constexpr struct Surface {
     {0.81f, 0.00f, 0.66f, 0.15f},  // Sandstone
     {0.56f, 0.00f, 1.00f, 0.00f},  // Amber lantern and window panes
     {0.93f, 0.00f, 3.00f, 0.14f},  // Scarf
+    {0.55f, 0.04f, 1.25f, 0.15f},  // Lacquered gallery panel
+    {0.88f, 0.00f, 1.60f, 0.22f},  // Workshop canvas
+    {0.79f, 0.00f, 1.00f, 0.00f},  // Printed exhibition card
+    {0.83f, 0.00f, 1.00f, 0.00f},  // Freight stencil
 };
 static_assert(std::size(surfaces) == materialNames.size());
 }
@@ -143,7 +147,8 @@ const ArtAssets::Material& ArtAssets::material(MaterialKind kind) const {
         const auto root = root_ / "textures";
         const std::string name = materialNames[index];
         if (!material.albedo) material.albedo = loadTexture(root / (name + ".tga"), true);
-        material.normal = loadTexture(root / (name + "-normal.tga"), false);
+        const bool printed = kind == MaterialKind::ExhibitLabel || kind == MaterialKind::FreightLabel;
+        material.normal = loadTexture(root / (printed ? "amber-normal.tga" : name + "-normal.tga"), false);
         const auto& surface = surfaces[index];
         material.roughness = surface.roughness;
         material.metalness = surface.metalness;

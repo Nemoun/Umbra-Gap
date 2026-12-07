@@ -85,6 +85,8 @@ private:
     void drawCharacter(Vec3 feet, float yaw, float height, CharacterPose pose, bool guard) const;
     void prepareGeometry(int width, int height, const CameraView& view, bool hdr) const;
     void drawGlass(const SceneSnapshot& scene) const;
+    void renderMoonCasters(const SceneSnapshot& scene, const ShadowMatrix& matrix, const Transform& player,
+                           const std::vector<GuardAI>& guards, const SceneOverlay& overlay);
     ShadowMatrices updateShadows(const SceneSnapshot& scene, const Transform* players, int count,
                                  bool showDepth = false);
     bool submitLightProbes(const SceneSnapshot& scene, const ShadowMatrices& matrices,
@@ -100,6 +102,7 @@ private:
     ShaderProgram depthShader_;
     ShaderProgram debugShader_;
     ShadowPass shadowPass_;
+    ShadowPass artMoonShadow_{1, 2048};
     LightProbePass lightProbePass_;
     VolumetricLightPass volumetricPass_;
     PostProcess postProcess_;
@@ -134,6 +137,8 @@ private:
     int accentRadiance_;
     int accentWall_;
     int useMaterialLocation_;
+    int artMoonLocation_;
+    int printedLocation_;
     int surfaceLocation_;
     int roughnessMaskLocation_;
     int environmentLocation_;
