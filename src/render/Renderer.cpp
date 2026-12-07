@@ -223,6 +223,8 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       accentWall_(shader_.uniformLocation("uAccentWall")),
       useMaterialLocation_(shader_.uniformLocation("uUseMaterial")),
       surfaceLocation_(shader_.uniformLocation("uSurface")),
+      roughnessMaskLocation_(shader_.uniformLocation("uRoughnessMask")),
+      environmentLocation_(shader_.uniformLocation("uGalleryProbe")),
       debugDepthRangeLocation_(debugShader_.uniformLocation("uDepthRange")) {
     const int debugDepthLocation = debugShader_.uniformLocation("uShadowDepth");
     debugShader_.bind();
@@ -231,6 +233,8 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
     glUniform1i(shader_.uniformLocation("uAlbedo"), 5);
     glUniform1i(shader_.uniformLocation("uNormalMap"), 6);
 
+    glUniform1i(shader_.uniformLocation("uGallery"), 7);
+    glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
     glGenVertexArrays(1, &vertexArray_);
     glGenBuffers(1, &vertexBuffer_);
     glGenBuffers(1, &indexBuffer_);
@@ -271,6 +275,7 @@ void Renderer::prepareGeometry(int width, int height, const CameraView& view, bo
     glUniform1i(useLightingLocation_, GL_FALSE);
     glUniform1i(useMaterialLocation_, GL_FALSE);
     setVector(cameraLocation_, view.eye);
+    glUniform4f(environmentLocation_, 0, 0, 0, 0);
     glUniform4f(accentPosition_, 0, 0, 0, 0);
     glUniform1i(hdrLocation_, hdr);
     glUniform1i(separateAmbientLocation_, hdr);
@@ -312,6 +317,9 @@ void Renderer::drawSurface(const Transform& transform, MeshKind mesh, MaterialKi
         glActiveTexture(GL_TEXTURE6);
         glBindTexture(GL_TEXTURE_2D, surface.normal);
         glActiveTexture(GL_TEXTURE0);
+        const bool masked = material == MaterialKind::Porcelain || material == MaterialKind::Brass ||
+                            material == MaterialKind::Marble;
+        glUniform1i(roughnessMaskLocation_, masked && roughnessMasks_ && !roughnessOverride_);
         glUniform4f(surfaceLocation_, roughnessOverride_ ? 0.72f : surface.roughness, surface.metalness,
                     surface.tileScale, normalMaps_ ? surface.relief : 0.0f);
     }
@@ -536,6 +544,17 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         beginFrame(width, height, view);
     }
     glUniform1i(useLightingLocation_, GL_TRUE);
+    if (museumArt_ && reflections_) {
+        const auto base = std::find_if(scene.boxes.begin(), scene.boxes.end(),
+            [](const SceneBox& box) { return box.id == ObjectId::DisplayBase; });
+        if (base != scene.boxes.end()) {
+            const auto center = base->transform.center;
+            glUniform4f(environmentLocation_, center.x, center.y, center.z, 1.0f);
+            glActiveTexture(GL_TEXTURE7);
+            glBindTexture(GL_TEXTURE_CUBE_MAP, art_.galleryEnvironment());
+            glActiveTexture(GL_TEXTURE0);
+        }
+    }
     lightUniforms_.upload(visualLights, matrices);
     shadowPass_.bindDepthTexture();
     if (museumArt_ && wallLamp_ && scene.accent) {

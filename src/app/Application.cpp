@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <stdexcept>
 #include <string>
 
@@ -56,12 +57,12 @@ Application::Application(RunMode mode)
       levelName_(mode == RunMode::Interactive || mode == RunMode::Milestone13Test ||
                   mode == RunMode::Milestone14Test || mode == RunMode::Milestone15Test ||
                   mode == RunMode::Milestone17Test || mode == RunMode::Milestone18Test ||
-                  (mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test) ? "museum" : "exhibition"),
+                  (mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test || mode == RunMode::Milestone22Test) ? "museum" : "exhibition"),
       window_(mode != RunMode::Interactive), renderer_(assetRoot_), session_(usesSession()),
       world_(loadLevel(assetRoot_ / "levels/museum.json", levelName_)) {
     resetPlayer();
     const bool useArt = mode == RunMode::Interactive || mode == RunMode::Milestone18Test ||
-                        mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test;
+                        mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test || mode == RunMode::Milestone22Test;
     const bool usePost = useArt || mode == RunMode::Milestone17Test;
     volumetricLighting_ = usePost || mode == RunMode::Milestone16Test;
     renderer_.setVolumetricLighting(volumetricLighting_);
@@ -171,6 +172,10 @@ void Application::run() {
         return;
     }
 
+    if (mode_ == RunMode::Milestone22Test) {
+        verifyMilestone22();
+        return;
+    }
     if (mode_ == RunMode::Milestone20Test) {
         verifyMilestone20();
         return;
@@ -290,6 +295,11 @@ void Application::advance(double elapsed, const InputActions& actions) {
     if (actions.toggleWallLamp) {
         wallLamp_ = !wallLamp_;
         renderer_.setWallLamp(wallLamp_);
+    }
+    if (actions.toggleMasks || actions.toggleReflections) {
+        masks_ ^= actions.toggleMasks;
+        reflections_ ^= actions.toggleReflections;
+        renderer_.setGalleryComparison(masks_, reflections_);
     }
     if (actions.toggleNormalMaps || actions.toggleRoughnessOverride) {
         normalMaps_ ^= actions.toggleNormalMaps;
@@ -852,6 +862,8 @@ void Application::updateExposureTitle(double now) {
     if (!postEffects_.bloom) baseTitle += " | Bloom off (F9)";
     if (!postEffects_.toneMapping) baseTitle += " | Tone map off (F10)";
     if (!normalMaps_) baseTitle += " | Normal maps off (F11)";
+    if (!masks_) baseTitle += " | Roughness mask off (M)";
+    if (!reflections_) baseTitle += " | Gallery reflection off (I)";
     if (roughnessOverride_) baseTitle += " | Roughness 0.72 (F12)";
     if (showShadowStats_ || showDebug_) {
         const auto stats = renderer_.shadowStats();
@@ -2639,6 +2651,67 @@ void Application::visitCaseSwitchForTest() {
     walk(1, 0, 50);
     walk(0, -1, 103);
     walk(-1, 0, 263);
+}
+
+void Application::verifyMilestone22() {
+    auto scene = world_.snapshot();
+    const auto base = world_.transform(world_.definition().objective);
+    const auto p = base.center;
+    const CameraView view{{p.x, p.y + base.halfSize.y + 0.37f, p.z + 1.85f},
+                          {1,0,0}, {0,1,0}, {0,0,-1}};
+    const Transform hidden{{-25,1,0},{0.25f,0.7f,0.22f}};
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    const auto capture = [&](bool masks, bool reflections, bool showExhibit, const char* filename) {
+        renderer_.setGalleryComparison(masks, reflections);
+        ++scene.frame;
+        renderer_.pollLightProbes(scene);
+        renderer_.drawLitScene(width, height, view, scene, hidden, false, {}, {},
+                               showExhibit ? std::optional<Transform>{base} : std::nullopt, {});
+        std::vector<unsigned char> pixels(static_cast<std::size_t>(width) * height * 4);
+        glReadPixels(0, 0, width, height, GL_BGRA, GL_UNSIGNED_BYTE, pixels.data());
+        if (filename) {
+            BITMAPINFOHEADER info{};
+            info.biSize = sizeof(info);
+            info.biWidth = width;
+            info.biHeight = height;
+            info.biPlanes = 1;
+            info.biBitCount = 32;
+            BITMAPFILEHEADER header{};
+            header.bfType = 0x4d42;
+            header.bfOffBits = sizeof(header) + sizeof(info);
+            header.bfSize = header.bfOffBits + static_cast<DWORD>(pixels.size());
+            std::ofstream file(filename, std::ios::binary);
+            file.write(reinterpret_cast<const char*>(&header), sizeof(header));
+            file.write(reinterpret_cast<const char*>(&info), sizeof(info));
+            if (!file.write(reinterpret_cast<const char*>(pixels.data()), pixels.size()))
+                throw std::runtime_error("Cannot save M22 comparison frame");
+        }
+        return pixels;
+    };
+    const auto full = capture(true, true, true, "m22-gallery.bmp");
+    const auto uniform = capture(false, true, true, "m22-no-mask.bmp");
+    const auto unreflected = capture(true, false, true, "m22-no-reflection.bmp");
+    const auto empty = capture(true, true, false, nullptr);
+    const auto changed = [&](const auto& other, int threshold) {
+        int count = 0;
+        for (int y = height / 2 - height / 6; y < height / 2 + height / 6; ++y) {
+            for (int x = width / 2 - height / 5; x < width / 2 + height / 5; ++x) {
+                const int offset = (y * width + x) * 4;
+                int delta = 0;
+                for (int c = 0; c < 3; ++c) delta += std::abs(full[offset+c] - other[offset+c]);
+                if (delta > threshold) ++count;
+            }
+        }
+        return count;
+    };
+    const int masks = changed(uniform, 4);
+    const int reflection = changed(unreflected, 8);
+    const int visible = changed(empty, 36);
+    std::printf("Gallery changed pixels: roughness %d, reflection %d, exhibit through glass %d.\n",
+                masks, reflection, visible);
+    if (masks < 50 || reflection < 200 || visible < 200)
+        throw std::runtime_error("M22 gallery surface or glass comparison failed");
 }
 
 void Application::verifyMilestone20() {

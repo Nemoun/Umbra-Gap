@@ -49,3 +49,6 @@ add_executable(obj_mesh_test ObjMeshTest.cpp ../src/render/ObjMesh.cpp)
 target_compile_features(obj_mesh_test PRIVATE cxx_std_17)
 target_link_options(obj_mesh_test PRIVATE -static)
 add_test(NAME m21_authored_model_normals COMMAND obj_mesh_test "${PROJECT_SOURCE_DIR}/assets/models")
+
+add_test(NAME m22_gallery_materials COMMAND umbra_gap --m22-test)
+set_tests_properties(m22_gallery_materials PROPERTIES TIMEOUT 20)

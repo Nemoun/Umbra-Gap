@@ -21,6 +21,7 @@ public:
     ArtAssets(const ArtAssets&) = delete;
     ArtAssets& operator=(const ArtAssets&) = delete;
 
+    unsigned int galleryEnvironment() const;
     void drawMesh(MeshKind kind) const;
     const Material& material(MaterialKind kind) const;
 
@@ -31,6 +32,7 @@ private:
         int vertices = 0;
     };
     std::filesystem::path root_;
+    mutable unsigned int environment_ = 0;
     mutable std::array<Mesh, meshNames.size()> meshes_{};
     mutable std::array<Material, materialNames.size()> materials_{};
 };

@@ -90,18 +90,27 @@ const surfaces = {
     leather: [[114, 85, 66], fabric],
 };
 const size = 128;
-function writeTga(name, pixels) {
+function writeTga(name, pixels, width = size, height = size, channels = 3) {
     const header = Buffer.alloc(18);
     header[2] = 2;
-    header.writeUInt16LE(size, 12);
-    header.writeUInt16LE(size, 14);
-    header[16] = 24;
+    header.writeUInt16LE(width, 12);
+    header.writeUInt16LE(height, 14);
+    header[16] = channels * 8;
+    header[17] = channels === 4 ? 8 : 0;
     fs.writeFileSync(path.join(assets, 'textures', name + '.tga'), Buffer.concat([header, pixels]));
 }
 function channel(value) { return Math.round(Math.max(0, Math.min(255, value))); }
+// Alpha stores absolute perceptual roughness in linear space.
+const roughnessMasks = {
+    porcelain: (x,y) => 0.18 + 0.14 * smooth(-0.3,0.45,stone(x,y)) + 0.025 * wave(x,y,1,9),
+    brass: (x,y) => 0.22 + 0.22 * smooth(-0.4,0.46,stone(x,y)) + 0.045 * wave(x,y,37,1),
+    marble: (x,y) => 0.38 + 0.22 * smooth(0.025,0.13,Math.abs(Math.sin(tau*(x-y+0.24*noise(x,y,3,4)+0.09*wave(x,y,1,1))))) + 0.05*stone(x,y),
+};
 for (const [name, [base, texture]] of Object.entries(surfaces)) {
     const color = Buffer.alloc(size * size * 3);
-    const normal = Buffer.alloc(color.length);
+    const roughness = roughnessMasks[name];
+    const channels = roughness ? 4 : 3;
+    const normal = Buffer.alloc(size * size * channels);
     for (let row = 0; row < size; ++row) {
         for (let column = 0; column < size; ++column) {
             const x = (column + 0.5) / size;
@@ -113,13 +122,15 @@ for (const [name, [base, texture]] of Object.entries(surfaces)) {
             const length = Math.hypot(dx, dy, 1);
             const index = (row * size + column) * 3;
             for (let c = 0; c < 3; ++c) color[index + c] = channel(base[2 - c] * shade);
-            normal[index] = channel((1 / length * 0.5 + 0.5) * 255);
-            normal[index + 1] = channel((-dy / length * 0.5 + 0.5) * 255);
-            normal[index + 2] = channel((-dx / length * 0.5 + 0.5) * 255);
+            const n = (row * size + column) * channels;
+            if (roughness) normal[n + 3] = channel(255 * roughness(x,y));
+            normal[n] = channel((1 / length * 0.5 + 0.5) * 255);
+            normal[n + 1] = channel((-dy / length * 0.5 + 0.5) * 255);
+            normal[n + 2] = channel((-dx / length * 0.5 + 0.5) * 255);
         }
     }
     writeTga(name, color);
-    writeTga(name + '-normal', normal);
+    writeTga(name + '-normal', normal, size, size, channels);
 }
 
 function writeMesh(name, build) {
@@ -296,3 +307,63 @@ writeMesh('escutcheon', face => {
         face([[0,0,-1],at(b,1,-1),at(a,1,-1)]);
     }
 });
+
+
+// Prefilter the static gallery probe across cube seams. Each TGA stacks the
+// mip faces vertically; unused columns are padding, never uploaded to GL.
+function gallery(direction) {
+    const [x,y,z] = direction;
+    const sky = smooth(-0.15,0.95,y);
+    const rgb = [0.054+0.038*sky,0.064+0.060*sky,0.080+0.13*sky];
+    function windowPane(facing, horizontal, center, halfWidth, halfHeight, tint) {
+        if (facing <= 0.05) return;
+        const u = horizontal / facing, v = y / facing - center;
+        const edge = Math.max(Math.abs(u)/halfWidth,Math.abs(v)/halfHeight);
+        const frame = (1-smooth(0.95,1.02,edge)) *
+            (0.09+0.91*smooth(0.018,0.035,Math.min(Math.abs(u),Math.abs(v))));
+        for (let i=0;i<3;++i) rgb[i] += tint[i]*frame;
+    }
+    windowPane(-x,z-0.30*(-x),0.48,0.55,0.36,[2.7,4.6,7.4]);
+    windowPane(z,x-0.46*z,0.24,0.28,0.30,[6.5,2.8,0.85]);
+    return rgb;
+}
+const unit = a => { const length=Math.hypot(...a); return a.map(v=>v/length); };
+const cubeAxes = [(u,v)=>[1,-v,-u],(u,v)=>[-1,-v,u],(u,v)=>[u,1,v],
+    (u,v)=>[u,-1,-v],(u,v)=>[u,-v,1],(u,v)=>[-u,-v,-1]];
+const faceNames = ['px','nx','py','ny','pz','nz'];
+function filteredWindow(n, samples) {
+    if (!samples.length) return gallery(n);
+    const t = Math.abs(n[1]) < 0.99 ? unit([n[2],0,-n[0]]) : unit([0,-n[2],n[1]]);
+    const b = [n[1]*t[2]-n[2]*t[1],n[2]*t[0]-n[0]*t[2],n[0]*t[1]-n[1]*t[0]];
+    const sum = [0,0,0];
+    let weight = 0;
+    for (const [lx,ly,lz] of samples) {
+        const c = gallery(n.map((v,i)=>lx*t[i]+ly*b[i]+lz*v));
+        for(let i=0;i<3;++i) sum[i] += c[i]*lz;
+        weight += lz;
+    }
+    return sum.map(v=>v/weight);
+}
+for (let face=0;face<6;++face) {
+    const atlas = Buffer.alloc(size*(2*size-1)*3);
+    for (let side=size,level=0;side>=1;side/=2,++level) {
+        const samples = [];
+        const rough = level/Math.log2(size);
+        for (let j=0;level && j<128;++j) {
+            const phi = tau*tile(j*0.61803398875), u = (j+0.5)/128;
+            const h = Math.sqrt((1-u)/(1+(rough**4-1)*u));
+            const z = 2*h*h-1, r = 2*h*Math.sqrt(1-h*h);
+            if (z>0) samples.push([r*Math.cos(phi),r*Math.sin(phi),z]);
+        }
+        for(let y=0;y<side;++y) for(let x=0;x<side;++x) {
+            const n = unit(cubeAxes[face](2*(x+0.5)/side-1,2*(y+0.5)/side-1));
+            const rgb = filteredWindow(n,samples);
+            const start = ((2*(size-side)+y)*size+x)*3;
+            for(let i=0;i<3;++i) {
+                const value=rgb[2-i]/8;
+                atlas[start+i]=channel(255*(value<=0.0031308 ? 12.92*value : 1.055*value**(1/2.4)-0.055));
+            }
+        }
+    }
+    writeTga('gallery-'+faceNames[face],atlas,size,2*size-1);
+}

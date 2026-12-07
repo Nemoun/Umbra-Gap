@@ -6,6 +6,8 @@ in vec3 vNormal;
 flat in vec3 vTangent;
 in vec2 vMaterialUv;
 in vec2 vPanelPosition;
+in vec3 vBoxPosition;
+uniform vec3 uHalfSize;
 layout(location = 0) out vec4 fragmentColor;
 layout(location = 1) out vec3 ambientColor;
 layout(location = 2) out vec3 surfaceNormal;
@@ -22,6 +24,9 @@ uniform vec4 uAccentWall;
 uniform bool uUseMaterial;
 uniform sampler2D uAlbedo;
 uniform sampler2D uNormalMap;
+uniform bool uRoughnessMask;
+uniform samplerCube uGallery;
+uniform vec4 uGalleryProbe;
 uniform vec4 uSurface; // roughness, metalness, repeats per meter, normal strength
 uniform float uBrightness;
 
@@ -45,11 +50,14 @@ void main() {
     vec3 baseColor = uHdr ? pow(max(vColor, vec3(0.0)), vec3(2.2)) : vColor;
     vec3 surfaceDirection = normalize(vNormal);
     vec3 normal = surfaceDirection;
+    float roughness = uSurface.x;
     if (uUseMaterial) {
         vec2 uv = vMaterialUv * uSurface.z;
         baseColor = texture(uAlbedo, uv).rgb * mix(0.72, 1.0, uBrightness);
+        vec4 detail = texture(uNormalMap, uv);
+        if (uRoughnessMask) roughness = clamp(detail.a, 0.08, 1.0);
         if (uSurface.w > 0.0) {
-            vec3 relief = texture(uNormalMap, uv).xyz * 2.0 - 1.0;
+            vec3 relief = detail.xyz * 2.0 - 1.0;
             relief.xy *= uSurface.w;
             vec3 tangent = normalize(vTangent - surfaceDirection * dot(vTangent, surfaceDirection));
             normal = normalize(mat3(tangent, cross(surfaceDirection, tangent), surfaceDirection) * relief);
@@ -86,7 +94,7 @@ void main() {
             vec3 shadowPosition = vWorldPosition + surfaceDirection * normalBias;
             vec3 response = diffuse;
             if (uUseMaterial && !monitor) {
-                response += 0.62 * specularResponse(normal, lightVector, eye, reflectance, uSurface.x);
+                response += 0.62 * specularResponse(normal, lightVector, eye, reflectance, roughness);
             }
             direct += uLights[i].color * strength * facing *
                       shadowVisibility(i, shadowPosition, geometricFacing) * response;
@@ -100,7 +108,7 @@ void main() {
         if (reach > 0.0 && wallDepth >= -0.005) {
             vec3 direction = offset * inversesqrt(max(d2, 0.0001));
             float incidence = max(dot(normal, direction), 0.0);
-            vec3 response = diffuse + 0.62 * specularResponse(normal, direction, eye, reflectance, uSurface.x);
+            vec3 response = diffuse + 0.62 * specularResponse(normal, direction, eye, reflectance, roughness);
             direct += uAccentRadiance * (incidence * reach * reach / (0.28 + d2)) * response;
         }
     }
@@ -110,9 +118,34 @@ void main() {
         float sky = smoothstep(-0.75, 0.9, surfaceDirection.y);
         ambient *= mix(vec3(0.53, 0.68, 0.89), vec3(0.87, 1.02, 1.12), sky);
     }
+    float nv = clamp(dot(normal, eye), 0.0, 1.0);
+    float grazing = pow(1.0 - nv, 5.0);
+    float influence = uGalleryProbe.w * (1.0 - smoothstep(2.5, 5.0,
+                            distance(vWorldPosition, uGalleryProbe.xyz)));
+    bool glass = uUseMaterial && uOpacity < 1.0;
+    vec3 windowReflection = vec3(0.0);
+    if (uUseMaterial && influence > 0.0) {
+        vec3 reflected = reflect(-eye, normal);
+        vec3 radiance = 8.0 * textureLod(uGallery, reflected, roughness * 7.0).rgb;
+        vec3 fresnel = mix(reflectance, max(vec3(1.0 - roughness), reflectance), grazing);
+        vec3 reflection = influence * radiance * fresnel * (1.0 - 0.5 * roughness);
+        if (glass) windowReflection = reflection;
+        else direct += reflection;
+    }
     ambientColor = uSeparateAmbient ? ambient : vec3(0.0);
-    float alpha = uUseMaterial && uOpacity < 1.0
-        ? mix(uOpacity * 0.31, uOpacity * 1.65, pow(1.0 - max(dot(surfaceDirection, eye), 0.0), 2.0)) : uOpacity;
+    float alpha = uOpacity;
+    if (glass) {
+        // On a box face the second-smallest distance is the distance to its nearest edge.
+        vec3 d = (1.0 - abs(vBoxPosition)) * uHalfSize;
+        float border = max(min(d.x, d.y), min(max(d.x, d.y), d.z));
+        float edge = 1.0 - smoothstep(0.018, 0.044 + fwidth(border), border);
+        float oblique = pow(1.0 - nv, 2.0);
+        alpha = clamp(0.65 * uOpacity + 0.45 * oblique + 0.28 * edge, 0.02, 0.85);
+        ambient += vec3(0.035, 0.16, 0.18) * (0.25 + 0.75 * oblique + edge);
+        // Straight-alpha blending attenuates the transmitted layer. The window
+        // radiance is already Fresnel-weighted and must only be weighted once.
+        direct += windowReflection / alpha;
+    }
     vec3 emission = uEmission;
     if (uUseMaterial) {
         // A broad pool of transmitted light gives panes and lenses a recessed, warm core.

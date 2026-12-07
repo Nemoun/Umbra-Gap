@@ -58,6 +58,10 @@ public:
         normalMaps_ = normalMaps;
         roughnessOverride_ = roughnessOverride;
     }
+    void setGalleryComparison(bool masks, bool reflections) {
+        roughnessMasks_ = masks;
+        reflections_ = reflections;
+    }
     ShadowStats shadowStats() const { return shadowStats_; }
     std::optional<double> shadowGpuMilliseconds() { return shadowPass_.gpuMilliseconds(); }
     void verifyDepth(int width, int height) const;
@@ -109,6 +113,8 @@ private:
     bool wallLamp_ = true;
     bool museumArt_ = false;
     bool normalMaps_ = true;
+    bool roughnessMasks_ = true;
+    bool reflections_ = true;
     bool roughnessOverride_ = false;
     PostEffects postEffects_;
     ShadowStats shadowStats_;
@@ -129,6 +135,8 @@ private:
     int accentWall_;
     int useMaterialLocation_;
     int surfaceLocation_;
+    int roughnessMaskLocation_;
+    int environmentLocation_;
     int debugDepthRangeLocation_;
     unsigned int vertexArray_ = 0;
     unsigned int vertexBuffer_ = 0;

@@ -20,6 +20,7 @@ out vec3 vNormal;
 flat out vec3 vTangent;
 out vec2 vMaterialUv;
 out vec2 vPanelPosition;
+out vec3 vBoxPosition;
 
 vec3 rotateYaw(vec3 value) {
     return vec3(uRotation.x * value.x + uRotation.y * value.z,
@@ -43,6 +44,7 @@ void main() {
     vNormal = orient(normalize(aNormal / uHalfSize));
     vTangent = orient(tangent);
     vMaterialUv = vec2(dot(local, tangent), dot(local, bitangent));
+    vBoxPosition = aPosition;
     vPanelPosition = aPosition.xy;
     vColor = aColor * uBrightness * uTint;
 }

@@ -11,24 +11,36 @@
 
 namespace umbra {
 namespace {
-GLuint loadTexture(const std::filesystem::path& path, bool srgb) {
+struct Image {
+    int width;
+    int height;
+    int channels;
+    std::vector<unsigned char> pixels;
+};
+
+Image readTga(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
     std::array<unsigned char, 18> header{};
     file.read(reinterpret_cast<char*>(header.data()), header.size());
     const int width = header[12] | (header[13] << 8);
     const int height = header[14] | (header[15] << 8);
     const auto fail = [&]() { return std::runtime_error("Invalid museum TGA: " + path.u8string()); };
-    if (!file || header[0] || header[1] || header[2] != 2 || header[16] != 24 || header[17] != 0 ||
+    if (!file || header[0] || header[1] || header[2] != 2 || !((header[16] == 24 && header[17] == 0) || (header[16] == 32 && header[17] == 8)) ||
         width < 1 || height < 1 || width > 2048 || height > 2048) throw fail();
-    std::vector<unsigned char> image(static_cast<std::size_t>(width) * height * 3);
+    std::vector<unsigned char> image(static_cast<std::size_t>(width) * height * (header[16] / 8));
     if (!file.read(reinterpret_cast<char*>(image.data()), image.size())) throw fail();
 
+    return {width, height, header[16] / 8, std::move(image)};
+}
+
+GLuint loadTexture(const std::filesystem::path& path, bool srgb) {
+    const auto image = readTga(path);
     GLuint texture;
     glGenTextures(1, &texture);
     glBindTexture(GL_TEXTURE_2D, texture);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexImage2D(GL_TEXTURE_2D, 0, srgb ? GL_SRGB8 : GL_RGB8,
-                 width, height, 0, GL_BGR, GL_UNSIGNED_BYTE, image.data());
+    glTexImage2D(GL_TEXTURE_2D, 0, srgb ? GL_SRGB8 : (image.channels == 4 ? GL_RGBA8 : GL_RGB8),
+                 image.width, image.height, 0, image.channels == 4 ? GL_BGRA : GL_BGR, GL_UNSIGNED_BYTE, image.pixels.data());
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -63,7 +75,33 @@ constexpr struct Surface {
 static_assert(std::size(surfaces) == materialNames.size());
 }
 
+unsigned int ArtAssets::galleryEnvironment() const {
+    if (environment_) return environment_;
+    constexpr std::array names{"px", "nx", "py", "ny", "pz", "nz"};
+    constexpr int size = 128;
+    glGenTextures(1, &environment_);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, environment_);
+    for (unsigned int face = 0; face < names.size(); ++face) {
+        const auto image = readTga(root_ / "textures" / (std::string("gallery-") + names[face] + ".tga"));
+        if (image.width != size || image.height != 2 * size - 1 || image.channels != 3)
+            throw std::runtime_error("Invalid gallery environment atlas");
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, size);
+        for (int side = size, level = 0; side >= 1; side /= 2, ++level) {
+            const auto* pixels = image.pixels.data() + 2 * (size - side) * size * 3;
+            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, level, GL_SRGB8, side, side,
+                         0, GL_BGR, GL_UNSIGNED_BYTE, pixels);
+        }
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    }
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    for (auto axis : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T, GL_TEXTURE_WRAP_R})
+        glTexParameteri(GL_TEXTURE_CUBE_MAP, axis, GL_CLAMP_TO_EDGE);
+    return environment_;
+}
+
 ArtAssets::~ArtAssets() {
+    glDeleteTextures(1, &environment_);
     for (const auto& mesh : meshes_) {
         glDeleteVertexArrays(1, &mesh.array);
         glDeleteBuffers(1, &mesh.buffer);
