@@ -18,6 +18,7 @@ add_executable(umbra_gap
     src/gameplay/LightExposure.cpp
     src/physics/CollisionWorld.cpp
     src/render/LightProbePass.cpp
+    src/render/ObjMesh.cpp
     src/render/ArtAssets.cpp
     src/render/PostProcess.cpp
     src/render/ShaderProgram.cpp

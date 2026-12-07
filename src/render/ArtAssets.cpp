@@ -1,67 +1,16 @@
 #include "ArtAssets.hpp"
 
-#include "../math/Vec3.hpp"
+#include "ObjMesh.hpp"
 
 #include <GL/glew.h>
 
-#include <cmath>
 #include <cstddef>
 #include <fstream>
-#include <sstream>
 #include <stdexcept>
 #include <vector>
 
 namespace umbra {
 namespace {
-struct Vertex {
-    Vec3 position;
-    Vec3 normal;
-};
-
-std::vector<Vertex> readObj(const std::filesystem::path& path) {
-    std::ifstream file(path);
-    const auto fail = [&]() { return std::runtime_error("Invalid museum OBJ: " + path.u8string()); };
-    if (!file) throw fail();
-    std::vector<Vec3> positions;
-    std::vector<Vertex> vertices;
-    std::string line;
-    // The authored assets use position-only OBJ with convex planar faces.
-    while (std::getline(file, line)) {
-        std::istringstream row(line);
-        std::string tag;
-        row >> tag;
-        if (tag == "v") {
-            Vec3 point;
-            if (!(row >> point.x >> point.y >> point.z) ||
-                !std::isfinite(point.x) || !std::isfinite(point.y) || !std::isfinite(point.z)) throw fail();
-            positions.push_back(point);
-        } else if (tag == "f") {
-            std::vector<std::size_t> face;
-            std::size_t index;
-            while (row >> index) {
-                if (index == 0 || index > positions.size()) throw fail();
-                face.push_back(index - 1);
-            }
-            if (!row.eof() || face.size() < 3) throw fail();
-            const Vec3 a = positions[face[0]];
-            for (std::size_t i = 2; i < face.size(); ++i) {
-                const Vec3 b = positions[face[i - 1]];
-                const Vec3 c = positions[face[i]];
-                const Vec3 ab{b.x - a.x, b.y - a.y, b.z - a.z};
-                const Vec3 ac{c.x - a.x, c.y - a.y, c.z - a.z};
-                const Vec3 cross{ab.y * ac.z - ab.z * ac.y, ab.z * ac.x - ab.x * ac.z,
-                                 ab.x * ac.y - ab.y * ac.x};
-                const float length = std::hypot(cross.x, cross.y, cross.z);
-                if (length <= 1e-7f) throw fail();
-                const Vec3 normal{cross.x / length, cross.y / length, cross.z / length};
-                vertices.insert(vertices.end(), {{a, normal}, {b, normal}, {c, normal}});
-            }
-        }
-    }
-    if (vertices.empty()) throw fail();
-    return vertices;
-}
-
 GLuint loadTexture(const std::filesystem::path& path, bool srgb) {
     std::ifstream file(path, std::ios::binary);
     std::array<unsigned char, 18> header{};
@@ -134,12 +83,15 @@ void ArtAssets::drawMesh(MeshKind kind) const {
         glGenBuffers(1, &mesh.buffer);
         glBindVertexArray(mesh.array);
         glBindBuffer(GL_ARRAY_BUFFER, mesh.buffer);
-        glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(Vertex), vertices.data(), GL_STATIC_DRAW);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), nullptr);
-        glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
-                              reinterpret_cast<const void*>(offsetof(Vertex, normal)));
+        glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(ObjVertex), vertices.data(), GL_STATIC_DRAW);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(ObjVertex), nullptr);
+        glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(ObjVertex),
+                              reinterpret_cast<const void*>(offsetof(ObjVertex, normal)));
         glEnableVertexAttribArray(0);
         glEnableVertexAttribArray(2);
+        glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, sizeof(ObjVertex),
+                              reinterpret_cast<const void*>(offsetof(ObjVertex, faceNormal)));
+        glEnableVertexAttribArray(3);
         mesh.vertices = static_cast<int>(vertices.size());
     }
     glBindVertexArray(mesh.array);

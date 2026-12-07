@@ -125,9 +125,15 @@ for (const [name, [base, texture]] of Object.entries(surfaces)) {
 function writeMesh(name, build) {
     const lines = ['# Original Umbra Gap low-poly asset'];
     let vertex = 0;
-    const face = (vertices) => {
+    let normalIndex = 0;
+    const face = (vertices, normals) => {
         for (const p of vertices) lines.push('v ' + p.map(x => x.toFixed(5)).join(' '));
-        lines.push('f ' + vertices.map((_, i) => vertex + i + 1).join(' '));
+        if (normals) {
+            for (const n of normals) lines.push('vn ' + n.map(x => x.toFixed(6)).join(' '));
+        }
+        lines.push('f ' + vertices.map((_, i) => String(vertex + i + 1) +
+            (normals ? '//' + (normalIndex + i + 1) : '')).join(' '));
+        if (normals) normalIndex += normals.length;
         vertex += vertices.length;
     };
     build(face);
@@ -153,8 +159,33 @@ writeMesh('column', face => lathe(face, [[-1,1],[-0.88,1],[-0.82,0.80],[-0.69,0.
     [0.62,0.59],[0.72,0.73],[0.86,1],[1,1]], octagon));
 writeMesh('plinth', face => lathe(face, [[-1,0.97],[-0.86,1],[-0.64,1],[-0.56,0.84],
     [0.66,0.84],[0.74,1],[0.92,1],[1,0.93]], octagon));
-writeMesh('vase', face => lathe(face, [[-1,0.48],[-0.83,0.60],[-0.52,0.82],[-0.08,1],
-    [0.31,0.91],[0.61,0.51],[0.78,0.40],[0.88,0.61],[1,0.59],[0.97,0.46],[0.71,0.36]], circle(12)));
+// In meridian space the outward normal is (dy, -dr). Creases use the
+// tangent on their own side of the ring, including the inward-facing lip.
+function turned(face, profile, sides, creases = []) {
+    const ring = circle(sides);
+    const point = (row, i) => [ring[i][0] * profile[row][1], profile[row][0], ring[i][1] * profile[row][1]];
+    function normal(row, i, segment) {
+        const a = profile[creases.includes(row) ? segment : Math.max(0, row - 1)];
+        const b = profile[creases.includes(row) ? segment + 1 : Math.min(profile.length - 1, row + 1)];
+        const dy = b[0] - a[0], dr = b[1] - a[1], len = Math.hypot(dy, dr);
+        return [ring[i][0] * dy / len, -dr / len, ring[i][1] * dy / len];
+    }
+    for (let row = 0; row + 1 < profile.length; ++row) {
+        for (let i = 0; i < sides; ++i) {
+            const next = (i + 1) % sides;
+            const corners = [[row,i],[row+1,i],[row+1,next],[row,next]];
+            face(corners.map(([r,c]) => point(r,c)), corners.map(([r,c]) => normal(r,c,row)));
+        }
+    }
+    face(ring.map((_,i) => point(0,i)));
+    face(ring.map((_,i) => point(profile.length-1,i)).reverse());
+}
+writeMesh('vase', face => turned(face, [
+    [-1,0.46],[-0.97,0.50],[-0.90,0.50],[-0.87,0.43],[-0.78,0.52],
+    [-0.58,0.76],[-0.34,0.93],[-0.12,1],[0.08,0.99],[0.28,0.91],
+    [0.43,0.76],[0.55,0.58],[0.65,0.43],[0.75,0.37],[0.85,0.38],
+    [0.91,0.46],[0.95,0.54],[0.99,0.54],[1,0.45],[0.96,0.42],
+    [0.85,0.31],[0.74,0.30],[0.63,0.36],[0.52,0.46]],32,[1,2,3,16,17,18]));
 
 function prism(face, polygon, back, front) {
     const layer = z => polygon.map(([x,y]) => [x,y,z]);
@@ -199,14 +230,23 @@ writeMesh('shade', face => lathe(face,[[-0.12,1.09],[0.06,1.12],[0.22,1.0],
 writeMesh('lantern', face => lathe(face,[[-1,0.42],[-0.85,0.65],[-0.28,0.94],
     [0.08,0.91],[0.17,0.73]],circle(8)));
 
-writeMesh('jacket',face => lathe(face,[[-1,0.83],[-0.9,0.93],[-0.23,0.84],[0.39,1],
-    [0.70,1.08],[0.86,0.96],[1,0.58]],octagon));
-writeMesh('cap',face => {
-    lathe(face,[[-0.44,0.77],[-0.38,0.96],[-0.25,1.04],[-0.12,0.85],[0.10,0.82],
-        [0.61,0.96],[0.83,0.89],[1,0.52]],circle(10));
+writeMesh('jacket', face => turned(face, [[-1,0.90],[-0.93,0.96],[-0.86,0.95],
+    [-0.44,0.85],[0.08,0.91],[0.45,1.02],[0.66,1.09],[0.79,1.03],[0.90,0.78],[1,0.53]],
+    16,[1,2]));
+writeMesh('cap', face => {
+    turned(face,[[-0.50,0.78],[-0.38,0.85],[-0.05,0.85],[0.02,0.91],
+        [0.49,1.0],[0.71,0.94],[0.87,0.73],[0.95,0.48]],16,[1,2,3]);
+    // Short, downturned visor projects toward the character's forward (+Z) axis.
+    const visor = circle(16).map(([x,z]) => [0.86*x,-0.32-0.16*z,0.72+0.62*z]);
+    const top = visor.map(([x,y,z]) => [x,y+0.11,z]);
+    face(visor); face(top.slice().reverse());
+    visor.forEach((p,i) => {
+        const j = (i+1)%visor.length;
+        face([p,top[i],top[j],visor[j]]);
+    });
 });
-writeMesh('hood',face => lathe(face,[[-1,0.64],[-0.76,0.94],[-0.12,1],[0.56,0.92],
-    [0.86,0.67],[1,0.36]],circle(10)));
+writeMesh('hood', face => turned(face,[[-1,0.69],[-0.83,0.91],[-0.60,0.98],
+    [-0.12,1],[0.37,0.98],[0.63,0.87],[0.84,0.68],[0.96,0.42],[1,0.22]],16,[1]));
 
 writeMesh('gable',face => prism(face,[[-1,-1],[1,-1],[1,-0.64],[0,1],[-1,-0.64]],-1,1));
 writeMesh('cypress',face => {
@@ -224,8 +264,8 @@ writeMesh('cypress',face => {
     face(rings[0]); face(rings.at(-1).slice().reverse());
 });
 
-writeMesh('sleeve',face => lathe(face,[[-1,0.59],[-0.86,0.83],[-0.26,0.86],[0.41,1.0],
-    [0.75,0.93],[1,0.65]],circle(8)));
+writeMesh('sleeve', face => turned(face,[[-1,0.65],[-0.91,0.80],[-0.79,0.80],[-0.74,0.75],
+    [-0.43,0.82],[-0.06,0.91],[0.41,1],[0.68,0.99],[0.85,0.89],[1,0.58]],12,[1,2,3]));
 writeMesh('rosette',face => {
     for(let i=0;i<8;i++){
         const a=i*tau/8, b=a+tau/16, c=a+tau/8;

@@ -2,7 +2,7 @@
 
 in vec3 vColor;
 in vec3 vWorldPosition;
-flat in vec3 vNormal;
+in vec3 vNormal;
 flat in vec3 vTangent;
 in vec2 vMaterialUv;
 in vec2 vPanelPosition;
@@ -43,18 +43,20 @@ vec3 specularResponse(vec3 normal, vec3 light, vec3 view, vec3 reflectance, floa
 
 void main() {
     vec3 baseColor = uHdr ? pow(max(vColor, vec3(0.0)), vec3(2.2)) : vColor;
-    vec3 normal = vNormal;
+    vec3 surfaceDirection = normalize(vNormal);
+    vec3 normal = surfaceDirection;
     if (uUseMaterial) {
         vec2 uv = vMaterialUv * uSurface.z;
         baseColor = texture(uAlbedo, uv).rgb * mix(0.72, 1.0, uBrightness);
         if (uSurface.w > 0.0) {
             vec3 relief = texture(uNormalMap, uv).xyz * 2.0 - 1.0;
             relief.xy *= uSurface.w;
-            normal = normalize(mat3(vTangent, cross(vNormal, vTangent), vNormal) * relief);
+            vec3 tangent = normalize(vTangent - surfaceDirection * dot(vTangent, surfaceDirection));
+            normal = normalize(mat3(tangent, cross(surfaceDirection, tangent), surfaceDirection) * relief);
         }
     }
     ambientColor = vec3(0.0);
-    surfaceNormal = vNormal;
+    surfaceNormal = surfaceDirection;
     if (!uUseLighting) {
         fragmentColor = vec4(baseColor + uEmission, uOpacity);
         return;
@@ -72,7 +74,7 @@ void main() {
         float strength = monitor ? monitorStrength(uLights[i], vWorldPosition, lightVector)
                                  : lightStrength(uLights[i], vWorldPosition, lightVector);
         float facing = max(dot(normal, lightVector), 0.0);
-        float geometricFacing = max(dot(vNormal, lightVector), 0.0);
+        float geometricFacing = max(dot(surfaceDirection, lightVector), 0.0);
         if (strength > 0.0 && facing > 0.0 && geometricFacing > 0.0) {
             // Bias the surface lookup away from the receiver to reduce grazing-angle self-shadowing.
             float normalBias = monitor ? 0.012 : 0.025;
@@ -81,7 +83,7 @@ void main() {
                 float texelSize = uLights[i].range / float(textureSize(uShadowDepth, 0).x);
                 normalBias = max(normalBias, 1.6 * texelSize * sqrt(max(1.0 - geometricFacing * geometricFacing, 0.0)));
             }
-            vec3 shadowPosition = vWorldPosition + vNormal * normalBias;
+            vec3 shadowPosition = vWorldPosition + surfaceDirection * normalBias;
             vec3 response = diffuse;
             if (uUseMaterial && !monitor) {
                 response += 0.62 * specularResponse(normal, lightVector, eye, reflectance, uSurface.x);
@@ -105,12 +107,12 @@ void main() {
     vec3 ambient = baseColor * mix(0.28, 0.23, metallic);
     if (uUseMaterial && uHdr) {
         // Cool skylight fills upward planes while vertical recesses retain deep blue shadow.
-        float sky = smoothstep(-0.75, 0.9, vNormal.y);
+        float sky = smoothstep(-0.75, 0.9, surfaceDirection.y);
         ambient *= mix(vec3(0.53, 0.68, 0.89), vec3(0.87, 1.02, 1.12), sky);
     }
     ambientColor = uSeparateAmbient ? ambient : vec3(0.0);
     float alpha = uUseMaterial && uOpacity < 1.0
-        ? mix(uOpacity * 0.31, uOpacity * 1.65, pow(1.0 - max(dot(vNormal, eye), 0.0), 2.0)) : uOpacity;
+        ? mix(uOpacity * 0.31, uOpacity * 1.65, pow(1.0 - max(dot(surfaceDirection, eye), 0.0), 2.0)) : uOpacity;
     vec3 emission = uEmission;
     if (uUseMaterial) {
         // A broad pool of transmitted light gives panes and lenses a recessed, warm core.

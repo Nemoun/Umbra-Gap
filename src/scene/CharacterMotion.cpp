@@ -77,7 +77,7 @@ std::array<CharacterPart, 21> characterParts(Vec3 feet, float yaw, float height,
                 0.0f, MaterialKind::Leather);
 
         const float armPitch = guard && side > 0 ? -0.54f : -swing * side * 0.52f - 0.39f * crouch;
-        const Vec3 shoulder = torso(side * 0.165f, 0.268f, 0);
+        const Vec3 shoulder = torso(side * (guard ? 0.155f : 0.139f), 0.268f, 0);
         const Vec3 elbow = add(shoulder, rotatePitch({0, -0.141f, 0}, armPitch));
         const float forearmPitch = armPitch - (guard && side > 0 ? 0.73f : 0.19f) - 0.57f * crouch;
         addPart(add(shoulder, rotatePitch({0, -0.072f, 0}, armPitch)), {0.048f, 0.083f, 0.053f},
@@ -94,7 +94,7 @@ std::array<CharacterPart, 21> characterParts(Vec3 feet, float yaw, float height,
             {0.019f, 0.023f, 0.008f}, lean, MaterialKind::Brass);
     const auto collar = guard ? MaterialKind::Uniform : MaterialKind::Scarf;
     addPart(torso(0, 0.302f, 0), {0.108f, 0.034f, 0.098f}, lean, collar, MeshKind::Hood);
-    addPart(torso(-0.10f, 0.235f, -0.095f), {0.03f, 0.073f, 0.018f},
+    addPart(torso(-0.10f, 0.235f, guard ? -0.095f : -0.121f), {0.03f, guard ? 0.073f : 0.096f, 0.018f},
             lean + 0.17f * swing, collar, MeshKind::Sleeve);
     return parts;
 }

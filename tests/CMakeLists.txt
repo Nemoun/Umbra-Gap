@@ -44,3 +44,8 @@ add_test(NAME m19_workshop_route COMMAND umbra_gap --m19-test)
 set_tests_properties(m19_workshop_route PROPERTIES TIMEOUT 20)
 add_test(NAME m20_reception_window COMMAND umbra_gap --m20-test)
 set_tests_properties(m20_reception_window PROPERTIES TIMEOUT 20)
+
+add_executable(obj_mesh_test ObjMeshTest.cpp ../src/render/ObjMesh.cpp)
+target_compile_features(obj_mesh_test PRIVATE cxx_std_17)
+target_link_options(obj_mesh_test PRIVATE -static)
+add_test(NAME m21_authored_model_normals COMMAND obj_mesh_test "${PROJECT_SOURCE_DIR}/assets/models")
