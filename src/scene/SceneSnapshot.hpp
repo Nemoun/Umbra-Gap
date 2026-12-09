@@ -92,5 +92,6 @@ struct SceneSnapshot {
     SceneBoxes boxes;
     SceneLights lights;
     std::optional<WallLamp> accent{};
+    bool lampBroken = false;
 };
 }

@@ -20,17 +20,22 @@ std::optional<SoundEvent> NoiseActions::footsteps(Vec3 before, Vec3 after, bool 
     return SoundEvent{after, crouch ? 1.4f : sprint ? 7.0f : 4.0f, false};
 }
 
-void NoiseActions::throwDecoy(Vec3 feet, Vec3 heading) {
+void NoiseActions::throwDecoy(Vec3 feet, Vec3 heading, std::optional<Vec3> aim) {
     if (flightTime_ > 0.0f) {
         return;
     }
     decoy_ = {feet.x, feet.y + 0.75f, feet.z};
     velocity_ = {heading.x * 5.8f, 2.8f, heading.z * 5.8f};
+    if (aim) {
+        const float dx = aim->x - decoy_.x, dz = aim->z - decoy_.z;
+        const float time = std::clamp(std::hypot(dx, dz) / 5.8f, 0.34f, 1.1f);
+        velocity_ = {dx / time, (aim->y - decoy_.y) / time + 4.9f * time, dz / time};
+    }
     flightTime_ = 2.0f;
     markerTime_ = 0.0f;
 }
 
-std::optional<SoundEvent> NoiseActions::stepDecoy(float seconds, const CollisionWorld& collision) {
+std::optional<DecoyImpact> NoiseActions::stepDecoy(float seconds, const CollisionWorld& collision) {
     markerTime_ = std::max(0.0f, markerTime_ - seconds);
     if (flightTime_ <= 0.0f) {
         return std::nullopt;
@@ -47,6 +52,9 @@ std::optional<SoundEvent> NoiseActions::stepDecoy(float seconds, const Collision
         return std::nullopt;
     }
 
+    const Vec3 contact{decoy_.x + (end.x - decoy_.x) * hit->fraction,
+                       decoy_.y + (end.y - decoy_.y) * hit->fraction,
+                       decoy_.z + (end.z - decoy_.z) * hit->fraction};
     const float t = std::max(0.0f, hit->fraction - 0.01f);
     decoy_ = {decoy_.x + (end.x - decoy_.x) * t, decoy_.y + (end.y - decoy_.y) * t,
               decoy_.z + (end.z - decoy_.z) * t};
@@ -56,7 +64,7 @@ std::optional<SoundEvent> NoiseActions::stepDecoy(float seconds, const Collision
     }
     flightTime_ = 0.0f;
     markerTime_ = 5.0f;
-    return SoundEvent{decoy_, 8.0f, true};
+    return DecoyImpact{{decoy_, 8.0f, true}, contact, hit->object};
 }
 
 std::optional<DecoyPose> NoiseActions::decoyPose() const {

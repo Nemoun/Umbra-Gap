@@ -11,6 +11,8 @@ public:
     Transform transform(ObjectId id) const;
     void setTransform(ObjectId id, const Transform& transform);
     void toggleLight();
+    bool breakLight(ObjectId target);
+    bool lampBroken() const { return lampBroken_; }
     void reset();
     void reload(LevelDefinition level);
     SceneSnapshot snapshot();
@@ -26,6 +28,7 @@ private:
     SceneBoxes boxes_;
     std::uint64_t frame_ = 0;
     std::uint64_t generation_ = 1;
+    bool lampBroken_ = false;
     bool lightEnabled_ = true;
 };
 }

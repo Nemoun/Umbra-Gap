@@ -513,3 +513,45 @@ for(let i=0;i<samples;++i) {
 }
 fs.mkdirSync(path.join(assets,'audio'),{recursive:true});
 fs.writeFileSync(path.join(assets,'audio','bell.wav'),wav);
+
+writeMesh('glass-shard', face => {
+    const a = [-0.76, -0.69, 0.11], b = [0.59,-0.42,-0.17];
+    const c = [0.29,0.91,0.19], d = [0.48,-0.08,0.43];
+    face([a,b,c]); face([a,d,b]); face([b,d,c]); face([c,d,a]);
+});
+
+writeMesh('impact-ring', face => {
+    const ring = circle(48);
+    // Four interruptions make the brass pulse readable over patterned floors.
+    for (let i = 0; i < ring.length; ++i) {
+        if (i % 12 === 0) continue;
+        const a = ring[i], b = ring[(i+1) % ring.length];
+        face([[a[0],0,a[1]],[a[0]*0.947,0,a[1]*0.947],
+              [b[0]*0.947,0,b[1]*0.947],[b[0],0,b[1]]]);
+    }
+});
+
+writeMesh('broken-bulb', face => {
+    const ring = circle(16);
+    const tips = [0.40,0.11,0.79,0.31,0.16,1.0,0.24,0.17,0.57,0.29,0.89,0.22,0.36,0.75,0.18,0.62];
+    for (let i = 0; i < ring.length; ++i) {
+        const j = (i+1) % ring.length;
+        const a = ring[i], b = ring[j];
+        const rim = [[a[0],a[1],-0.48],[b[0],b[1],-0.48],
+                     [b[0],b[1],tips[j]],[a[0],a[1],tips[i]]];
+        face(rim);
+        face(rim.slice().reverse());
+    }
+});
+
+const crack = Buffer.from(wav);
+let breakSeed = 217;
+for (let i = 0; i < samples; ++i) {
+    const t = i/sampleRate;
+    breakSeed = (Math.imul(breakSeed,1664525)+1013904223) >>> 0;
+    const r = breakSeed/4294967296 * 2 - 1;
+    const snap = 0.70*r*Math.exp(-46*t)*(1-Math.exp(-t*1000));
+    const fragments = 0.19*strike(t-0.025) + 0.16*strike(t-0.079) + 0.08*strike(t-0.145);
+    crack.writeInt16LE(Math.round(13200*(snap+fragments)*Math.min(1,(samples-1-i)/240)),44+i*2);
+}
+fs.writeFileSync(path.join(assets,'audio','glass-break.wav'),crack);

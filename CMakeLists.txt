@@ -26,6 +26,7 @@ add_executable(umbra_gap
     src/render/ShadowPass.cpp
     src/render/LightUniforms.cpp
     src/render/VolumetricLightPass.cpp
+    src/scene/EventParticles.cpp
     src/scene/CharacterMotion.cpp
     src/scene/World.cpp
     src/ui/SessionPanel.cpp)

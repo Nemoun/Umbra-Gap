@@ -453,6 +453,66 @@ void Renderer::drawOpaqueScene(const SceneSnapshot& scene, float eyeHeight) cons
     }
 }
 
+void Renderer::drawParticles(const std::vector<EventParticle>& particles, const CameraView& view) const {
+    if (particles.empty()) return;
+    std::vector<const EventParticle*> sorted;
+    sorted.reserve(particles.size());
+    for (const auto& p : particles) sorted.push_back(&p);
+    const auto depth = [&](const EventParticle* p) {
+        const auto& c = p->body.center;
+        return (c.x - view.eye.x) * view.forward.x + (c.y - view.eye.y) * view.forward.y +
+               (c.z - view.eye.z) * view.forward.z;
+    };
+    std::sort(sorted.begin(), sorted.end(), [&](const EventParticle* a, const EventParticle* b) {
+        return depth(a) > depth(b);
+    });
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    glUniform1i(useLightingLocation_, GL_FALSE);
+    glUniform1i(useMaterialLocation_, GL_FALSE);
+    glUniform1f(brightnessLocation_, 0.0f);
+    for (const auto* p : sorted) {
+        const float remaining = p->life / p->duration;
+        Vec3 color;
+        float alpha;
+        MeshKind mesh = MeshKind::GlassShard;
+        switch (p->kind) {
+        case ParticleKind::Glass: {
+            const float glint = 0.42f + 0.58f * std::abs(std::sin(p->pitch + p->body.yaw));
+            color = {0.11f * glint, 0.77f * glint, 1.18f * glint};
+            alpha = 0.75f * std::min(1.0f, remaining * 2.4f);
+            break;
+        }
+        case ParticleKind::Spark:
+            color = {3.8f, 0.52f + 1.5f * remaining, 0.14f};
+            alpha = remaining;
+            break;
+        case ParticleKind::Dust:
+            color = {0.42f, 0.33f, 0.22f};
+            alpha = 0.32f * remaining;
+            break;
+        case ParticleKind::Ring:
+            mesh = MeshKind::ImpactRing;
+            color = {1.8f, 1.0f, 0.30f};
+            alpha = 0.68f * remaining * remaining;
+            break;
+        case ParticleKind::Flash:
+            color = {5.4f, 3.5f, 1.0f};
+            alpha = 0.95f * remaining;
+            break;
+        }
+        glUniform1f(opacityLocation_, alpha);
+        setVector(emissionLocation_, color);
+        setPose(p->body, boxUniforms_, mesh == MeshKind::ImpactRing ? 0.0f : p->pitch);
+        art_.drawMesh(mesh);
+    }
+    setVector(emissionLocation_, {});
+    glUniform1f(opacityLocation_, 1.0f);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+}
+
 void Renderer::drawGlass(const SceneSnapshot& scene) const {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -659,7 +719,10 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
             const Vec3 lens{housing.center.x + std::sin(housing.yaw) * offset,
                             housing.center.y - housing.halfSize.y * 0.18f,
                             housing.center.z + std::cos(housing.yaw) * offset};
-            if (museumArt_) {
+            if (museumArt_ && scene.lampBroken) {
+                drawSurface({lens, {housing.halfSize.x * 0.62f, housing.halfSize.y * 0.58f, 0.043f}, housing.yaw},
+                            MeshKind::BrokenBulb, MaterialKind::Glass);
+            } else if (museumArt_) {
                 const float glow = light.enabled && light.intensity > 0.0f ? 2.4f : 0.0f;
                 setVector(emissionLocation_, {glow, glow * 0.61f, glow * 0.23f});
                 drawSurface(housing, MeshKind::Lantern, MaterialKind::Brass);
@@ -753,6 +816,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     }
     glUniform1i(useLightingLocation_, GL_TRUE);
     drawGlass(scene);
+    if (overlay.particles) drawParticles(*overlay.particles, view);
     if (postProcessing_) postProcess_.present(postEffects_);
 }
 

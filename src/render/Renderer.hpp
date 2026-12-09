@@ -8,6 +8,7 @@
 #include "ShadowPass.hpp"
 #include "VolumetricLightPass.hpp"
 #include "../scene/CharacterMotion.hpp"
+#include "../scene/EventParticles.hpp"
 #include "../math/Vec3.hpp"
 
 namespace umbra {
@@ -22,6 +23,7 @@ struct SceneOverlay {
     std::vector<Transform> exposedPoints;
     std::vector<Transform> blockedPoints;
     std::optional<std::uint32_t> viewingGuard;
+    const std::vector<EventParticle>* particles = nullptr;
     CharacterPose playerPose;
     std::vector<CharacterPose> guardPoses;
 };
@@ -86,6 +88,7 @@ private:
     void drawOptic(const SceneLight& light, bool handheld) const;
     void drawCharacter(Vec3 feet, float yaw, float height, CharacterPose pose, bool guard) const;
     void prepareGeometry(int width, int height, const CameraView& view, bool hdr) const;
+    void drawParticles(const std::vector<EventParticle>& particles, const CameraView& view) const;
     void drawGlass(const SceneSnapshot& scene) const;
     void renderMoonCasters(const SceneSnapshot& scene, const ShadowMatrix& matrix, const Transform& player,
                            const std::vector<GuardAI>& guards, const SceneOverlay& overlay);

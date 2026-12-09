@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../math/Vec3.hpp"
+#include "../scene/SceneSnapshot.hpp"
 
 #include <array>
 #include <optional>
@@ -16,6 +16,12 @@ struct SoundEvent {
 
 using StepSounds = std::array<std::optional<SoundEvent>, 2>;
 
+struct DecoyImpact {
+    SoundEvent sound;
+    Vec3 contact;
+    ObjectId object;
+};
+
 struct DecoyPose {
     Vec3 center;
     float yaw;
@@ -25,8 +31,8 @@ struct DecoyPose {
 class NoiseActions {
 public:
     std::optional<SoundEvent> footsteps(Vec3 before, Vec3 after, bool sprint, bool crouch);
-    void throwDecoy(Vec3 feet, Vec3 heading);
-    std::optional<SoundEvent> stepDecoy(float seconds, const CollisionWorld& collision);
+    void throwDecoy(Vec3 feet, Vec3 heading, std::optional<Vec3> aim = std::nullopt);
+    std::optional<DecoyImpact> stepDecoy(float seconds, const CollisionWorld& collision);
     std::optional<DecoyPose> decoyPose() const;
     std::optional<Vec3> decoyPosition() const;
 

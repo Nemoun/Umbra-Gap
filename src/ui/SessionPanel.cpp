@@ -63,6 +63,7 @@ SessionPanel::SessionPanel(const std::filesystem::path& assetRoot)
     SetTextColor(bitmap.dc, RGB(255, 255, 255));
 
     const int sampler = shader_.uniformLocation("uText");
+    reticle_ = shader_.uniformLocation("uReticle");
     meters_ = shader_.uniformLocation("uMeters");
     shader_.bind();
     glUniform1i(sampler, 0);
@@ -79,6 +80,22 @@ SessionPanel::SessionPanel(const std::filesystem::path& assetRoot)
 SessionPanel::~SessionPanel() {
     glDeleteTextures(1, &texture_);
     glDeleteVertexArrays(1, &vertexArray_);
+}
+
+void SessionPanel::drawReticle(int width, int height, bool target) {
+    constexpr int size = 19;
+    if (width < size || height < size) return;
+    glViewport((width - size) / 2, (height - size) / 2, size, size);
+    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    shader_.bind();
+    glUniform1i(reticle_, target ? 2 : 1);
+    glBindVertexArray(vertexArray_);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glUniform1i(reticle_, 0);
+    glDisable(GL_BLEND);
+    glViewport(0, 0, width, height);
 }
 
 void SessionPanel::draw(int width, int height, const std::string& heading,

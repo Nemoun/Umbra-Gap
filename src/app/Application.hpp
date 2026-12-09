@@ -17,7 +17,7 @@ enum class RunMode {
     Interactive, SmokeTest, Milestone2Test, Milestone3Test, Milestone4Test, Milestone5Test,
     Milestone6Test, Milestone7Test, Milestone8Test, Milestone9Test, Milestone10Test, Milestone11Test,
     Milestone12Test, Milestone13Test, Milestone14Test, Milestone15Test, Milestone16Test, Milestone17Test,
-    Milestone18Test, Milestone19Test, Milestone20Test, Milestone22Test, Milestone23Test
+    Milestone18Test, Milestone19Test, Milestone20Test, Milestone22Test, Milestone23Test, Milestone24Test
 };
 
 class Application {
@@ -51,10 +51,12 @@ private:
     void verifyMilestone20();
     void verifyMilestone22();
     void verifyMilestone23();
+    void verifyMilestone24();
     Transform playerTransform() const;
     void updateGuards(const StepSounds& sounds);
     void addFlashlights(SceneLights& lights) const;
     void addMonitorLights(SceneLights& lights) const;
+    std::optional<Vec3> aimedLamp() const;
     CameraView currentView(const Transform& player) const;
     bool caseSwitchInReach() const;
     void visitCaseSwitchForTest();
@@ -85,6 +87,7 @@ private:
     CollisionWorld collision_{world_.boxes()};
     GrabInteraction grab_;
     NoiseActions noises_;
+    EventParticles particles_;
     std::vector<GuardAI> guards_;
     CharacterMotion playerMotion_;
     std::vector<CharacterMotion> guardMotions_;

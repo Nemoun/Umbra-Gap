@@ -28,6 +28,7 @@ void World::setTransform(ObjectId id, const Transform& transform) {
 
 void World::reset() {
     boxes_ = initial_.boxes;
+    lampBroken_ = false;
     lightEnabled_ = initial_.light.enabled;
     ++generation_;
 }
@@ -36,12 +37,20 @@ void World::reload(LevelDefinition level) {
     SceneBoxes boxes = level.boxes;
     initial_ = std::move(level);
     boxes_ = std::move(boxes);
+    lampBroken_ = false;
     lightEnabled_ = initial_.light.enabled;
     ++generation_;
 }
 
 void World::toggleLight() {
-    lightEnabled_ = !lightEnabled_;
+    if (!lampBroken_) lightEnabled_ = !lightEnabled_;
+}
+
+bool World::breakLight(ObjectId target) {
+    if (lampBroken_ || initial_.light.source != target) return false;
+    lampBroken_ = true;
+    lightEnabled_ = false;
+    return true;
 }
 
 SceneLight World::light() const {
@@ -60,6 +69,6 @@ SceneLights World::lights() const {
 }
 
 SceneSnapshot World::snapshot() {
-    return {++frame_, generation_, boxes_, lights(), initial_.accent};
+    return {++frame_, generation_, boxes_, lights(), initial_.accent, lampBroken_};
 }
 }

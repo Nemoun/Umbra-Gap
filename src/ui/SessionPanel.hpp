@@ -12,6 +12,7 @@ class SessionPanel {
 public:
     explicit SessionPanel(const std::filesystem::path& assetRoot);
     ~SessionPanel();
+    void drawReticle(int width, int height, bool target);
 
     void draw(int width, int height, const std::string& heading,
               const std::string& detail, const std::string& controls, PanelPosition position,
@@ -23,6 +24,7 @@ private:
     std::unique_ptr<Bitmap> bitmap_;
     unsigned int texture_ = 0;
     unsigned int vertexArray_ = 0;
+    int reticle_ = -1;
     int meters_ = -1;
     std::string previousText_;
 };

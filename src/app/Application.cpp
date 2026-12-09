@@ -76,12 +76,12 @@ Application::Application(RunMode mode)
       levelName_(mode == RunMode::Interactive || mode == RunMode::Milestone13Test ||
                   mode == RunMode::Milestone14Test || mode == RunMode::Milestone15Test ||
                   mode == RunMode::Milestone17Test || mode == RunMode::Milestone18Test ||
-                  (mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test || mode == RunMode::Milestone22Test || mode == RunMode::Milestone23Test) ? "museum" : "exhibition"),
+                  (mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test || mode == RunMode::Milestone22Test || mode == RunMode::Milestone23Test || mode == RunMode::Milestone24Test) ? "museum" : "exhibition"),
       window_(mode != RunMode::Interactive), renderer_(assetRoot_), session_(usesSession()),
       world_(loadLevel(assetRoot_ / "levels/museum.json", levelName_)) {
     resetPlayer();
     const bool useArt = mode == RunMode::Interactive || mode == RunMode::Milestone18Test ||
-                        mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test || mode == RunMode::Milestone22Test || mode == RunMode::Milestone23Test;
+                        mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test || mode == RunMode::Milestone22Test || mode == RunMode::Milestone23Test || mode == RunMode::Milestone24Test;
     const bool usePost = useArt || mode == RunMode::Milestone17Test;
     volumetricLighting_ = usePost || mode == RunMode::Milestone16Test;
     renderer_.setVolumetricLighting(volumetricLighting_);
@@ -191,6 +191,10 @@ void Application::run() {
         return;
     }
 
+    if (mode_ == RunMode::Milestone24Test) {
+        verifyMilestone24();
+        return;
+    }
     if (mode_ == RunMode::Milestone23Test) {
         verifyMilestone23();
         return;
@@ -369,6 +373,7 @@ void Application::advance(double elapsed, const InputActions& actions) {
             interactPending_ = false;
             decoyPending_ = false;
             noises_ = {};
+            particles_ = {};
             grab_ = {};
             if (!showExposure_) {
                 updateExposureTitle(0.0);
@@ -422,7 +427,7 @@ void Application::advance(double elapsed, const InputActions& actions) {
         };
         const Vec3 before = player_.position();
         if (decoyPending_ && !grab_.held()) {
-            noises_.throwDecoy(before, heading);
+            noises_.throwDecoy(before, heading, aimedLamp());
         }
         decoyPending_ = false;
         if (grab_.held()) {
@@ -431,14 +436,27 @@ void Application::advance(double elapsed, const InputActions& actions) {
         } else {
             player_.step(direction, actions.sprint, actions.crouch, static_cast<float>(fixedStep), collision_);
         }
-        const StepSounds sounds{noises_.stepDecoy(static_cast<float>(fixedStep), collision_),
-            noises_.footsteps(before, player_.position(), actions.sprint && !grab_.held(), player_.crouching())};
+        particles_.step(static_cast<float>(fixedStep), collision_);
+        const auto impact = noises_.stepDecoy(static_cast<float>(fixedStep), collision_);
+        const auto footstep = noises_.footsteps(before, player_.position(), actions.sprint && !grab_.held(),
+                                                player_.crouching());
+        const StepSounds sounds{impact ? std::optional<SoundEvent>{impact->sound} : std::nullopt, footstep};
+        if (footstep && actions.sprint && !player_.crouching() && !grab_.held())
+            particles_.footstep(footstep->position);
         const auto after = player_.position();
         playerMotion_.step(std::hypot(after.x - before.x, after.z - before.z), player_.crouching(),
                            static_cast<float>(fixedStep));
-        if (sounds[0] && mode_ == RunMode::Interactive) {
-            const auto bell = assetRoot_ / "audio/bell.wav";
-            PlaySoundW(bell.c_str(), nullptr, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
+        if (impact) {
+            const bool broken = world_.breakLight(impact->object);
+            particles_.impact(impact->sound.position);
+            if (broken) {
+                particles_.shatter(impact->contact);
+                playerExposure_ = {};
+            }
+            if (mode_ == RunMode::Interactive) {
+                const auto clip = assetRoot_ / (broken ? "audio/glass-break.wav" : "audio/bell.wav");
+                PlaySoundW(clip.c_str(), nullptr, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
+            }
         }
         updateGuards(sounds);
         accumulator_ = std::max(0.0, accumulator_ - fixedStep);
@@ -569,6 +587,7 @@ bool Application::canCollectExhibit() const {
 
 SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transform& player) const {
     SceneOverlay overlay;
+    overlay.particles = &particles_.active();
     overlay.playerPose = playerMotion_.pose();
     for (const auto& motion : guardMotions_) overlay.guardPoses.push_back(motion.pose());
     const auto line = [&](Vec3 a, Vec3 b, float thickness) {
@@ -647,6 +666,20 @@ SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transfo
         }
     }
     return overlay;
+}
+
+std::optional<Vec3> Application::aimedLamp() const {
+    if (fixedCamera_ || guardView_ || world_.lampBroken()) return std::nullopt;
+    const auto lamp = world_.light();
+    const auto feet = player_.position();
+    constexpr float reach = 6.5f;
+    if (std::hypot(lamp.position.x - feet.x, lamp.position.y - feet.y - 0.75f,
+                   lamp.position.z - feet.z) > reach) return std::nullopt;
+    const auto view = currentView(playerTransform());
+    const Vec3 end{view.eye.x + 13.0f * view.forward.x, view.eye.y + 13.0f * view.forward.y,
+                   view.eye.z + 13.0f * view.forward.z};
+    const auto hit = collision_.castSegment(view.eye, end, CollisionMask::Solid);
+    return hit && hit->object == lamp.source ? std::optional<Vec3>{lamp.position} : std::nullopt;
 }
 
 CameraView Application::currentView(const Transform& player) const {
@@ -731,11 +764,14 @@ void Application::drawSessionPanel(int width, int height) {
         for (const auto& monitor : monitors_) {
             shutdown = std::max(shutdown, monitor.remaining());
         }
+        const bool lampTarget = !held && aimedLamp().has_value();
         std::string detail;
         if (guardView_) {
             detail = "Guard " + std::to_string(guards_[*guardView_].id()) + " view  |  Tab  Next view";
         } else if (held) {
             detail = "Move along the arrows  |  E  Release";
+        } else if (lampTarget) {
+            detail = "Q  Throw bell at the lamp";
         } else if (device && monitorFor(world_.definition().switches[*device]).active()) {
             detail = "E  Disable monitor";
         } else if (outsideHall && !workshop && shutdown > 0.0f) {
@@ -779,6 +815,8 @@ void Application::drawSessionPanel(int width, int height) {
         std::snprintf(meters, sizeof(meters), "Light %.0f%%                    %s alert %.0f%%",
                       exposure * 100.0f, alertName, alert * 100.0f);
         panel_.draw(width, height, goal, detail, meters, PanelPosition::TopLeft, exposure, alert);
+        if (camera_.firstPerson() && !guardView_ && !fixedCamera_ && !showShadowDepth_)
+            panel_.drawReticle(width, height, lampTarget);
         break;
     }
     }
@@ -2691,6 +2729,88 @@ void Application::visitCaseSwitchForTest() {
     walk(1, 0, 50);
     walk(0, -1, 103);
     walk(-1, 0, 263);
+}
+
+void Application::verifyMilestone24() {
+    const auto lamp = world_.light().position;
+    const Vec3 feet{lamp.x + 0.80f, 0.0f, lamp.z + 3.15f};
+    player_.spawn(feet, 0.0f);
+    camera_.face(std::atan2(lamp.x - feet.x, feet.z - lamp.z));
+    InputActions aim;
+    aim.togglePerspective = true;
+    const auto body = playerTransform();
+    const float eyeY = body.center.y + body.halfSize.y - 0.10f;
+    const float pitch = -std::atan2(lamp.y - eyeY, std::hypot(lamp.x - feet.x, lamp.z - feet.z));
+    aim.lookY = (pitch - 0.22f) / 0.003f;
+    advance(fixedStep, aim);
+    if (!aimedLamp()) throw std::runtime_error("M24 aim did not acquire the main lamp");
+
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    const auto capture = [&](const char* filename) {
+        drawFrame(width, height);
+        std::vector<unsigned char> pixels(static_cast<std::size_t>(width)*height*4);
+        glReadPixels(0,0,width,height,GL_BGRA,GL_UNSIGNED_BYTE,pixels.data());
+        saveFrame(filename, width, height, pixels);
+        return pixels;
+    };
+
+    InputActions toggle;
+    toggle.toggleLight = true;
+    advance(fixedStep, toggle);
+    if (world_.light().enabled || world_.lampBroken()) throw std::runtime_error("M24 L damaged the intact lamp");
+    advance(fixedStep, toggle);
+    if (!world_.light().enabled) throw std::runtime_error("M24 intact lamp did not relight");
+    const auto before = capture("m24-lamp-before.bmp");
+
+    InputActions toss;
+    toss.throwDecoy = true;
+    advance(fixedStep, toss);
+    if (world_.lampBroken()) throw std::runtime_error("M24 lamp broke before impact");
+    for (int i = 0; i < 90 && !world_.lampBroken(); ++i) advance(fixedStep, {});
+    if (world_.light().enabled || !world_.lampBroken())
+        throw std::runtime_error("M24 bell did not break the lamp on contact");
+    const auto count = [&](ParticleKind kind) {
+        return std::count_if(particles_.active().begin(), particles_.active().end(),
+                             [kind](const EventParticle& p) { return p.kind == kind; });
+    };
+    if (count(ParticleKind::Glass) != 15 || count(ParticleKind::Spark) != 15 ||
+        count(ParticleKind::Ring) != 1) throw std::runtime_error("M24 impact did not emit the expected particles");
+
+    advance(fixedStep, toggle);
+    if (world_.light().enabled) throw std::runtime_error("M24 L relit the broken lamp");
+    for (int i = 0; i < 6; ++i) advance(fixedStep, {});
+    const auto burst = capture("m24-shatter.bmp");
+    for (int i = 0; i < 155; ++i) advance(fixedStep, {});
+    if (!particles_.active().empty()) throw std::runtime_error("M24 particles were not reclaimed");
+    const auto after = capture("m24-lamp-broken.bmp");
+    int burstPixels = 0;
+    int darkenedPixels = 0;
+    for (std::size_t i = 0; i < before.size(); i += 4) {
+        if (burst[i+1] > after[i+1] + 20) ++burstPixels;
+        if (before[i+1] > after[i+1] + 20) ++darkenedPixels;
+    }
+    std::printf("Lamp impact: %d bright burst pixels, %d darkened pixels.\n", burstPixels, darkenedPixels);
+    if (burstPixels < 30 || darkenedPixels < 100)
+        throw std::runtime_error("M24 rendered burst or lamp shutoff was not visible");
+
+    particles_.impact(feet);
+    InputActions restart;
+    restart.resetScene = true;
+    advance(fixedStep, restart);
+    if (!world_.light().enabled || world_.lampBroken() || !particles_.active().empty() || noises_.decoyPosition())
+        throw std::runtime_error("M24 restart did not restore the lamp and clear effects");
+
+    // A solid obstacle wins over the aimed lamp even on the assisted path.
+    NoiseActions blocked;
+    SceneBoxes boxes = world_.boxes();
+    boxes.push_back({ObjectId::Crate, {{feet.x,1.7f,feet.z-0.52f},{0.65f,1.7f,0.10f}},1.0f});
+    const CollisionWorld collision(boxes);
+    blocked.throwDecoy(feet, {0,0,-1}, lamp);
+    std::optional<DecoyImpact> hit;
+    for (int i = 0; i < 90 && !hit; ++i) hit = blocked.stepDecoy(fixedStep, collision);
+    if (!hit || hit->object != ObjectId::Crate || world_.breakLight(hit->object))
+        throw std::runtime_error("M24 aimed bell passed through cover");
 }
 
 void Application::verifyMilestone23() {

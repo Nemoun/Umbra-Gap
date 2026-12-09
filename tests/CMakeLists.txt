@@ -55,3 +55,6 @@ set_tests_properties(m22_gallery_materials PROPERTIES TIMEOUT 20)
 
 add_test(NAME m23_interior_art COMMAND umbra_gap --m23-test)
 set_tests_properties(m23_interior_art PROPERTIES TIMEOUT 20)
+
+add_test(NAME m24_event_particles COMMAND umbra_gap --m24-test)
+set_tests_properties(m24_event_particles PROPERTIES TIMEOUT 20)
