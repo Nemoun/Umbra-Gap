@@ -59,6 +59,14 @@ std::optional<SoundEvent> NoiseActions::stepDecoy(float seconds, const Collision
     return SoundEvent{decoy_, 8.0f, true};
 }
 
+std::optional<DecoyPose> NoiseActions::decoyPose() const {
+    if (!decoyPosition()) return std::nullopt;
+    const float yaw = std::atan2(velocity_.x, velocity_.z);
+    const bool flying = flightTime_ > 0.0f;
+    const float pitch = flying ? 0.3f + (2.0f - flightTime_) * 9.0f : 1.5707963f;
+    return DecoyPose{{decoy_.x, decoy_.y + (flying ? 0.0f : 0.132f), decoy_.z}, yaw, pitch};
+}
+
 std::optional<Vec3> NoiseActions::decoyPosition() const {
     return flightTime_ > 0.0f || markerTime_ > 0.0f ? std::optional<Vec3>{decoy_} : std::nullopt;
 }

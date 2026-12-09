@@ -580,7 +580,7 @@ std::optional<LightProbeResult> Renderer::pollLightProbes(const SceneSnapshot& s
 
 void Renderer::drawLitScene(int width, int height, const CameraView& view, const SceneSnapshot& scene,
                             const Transform& player, bool showDepth,
-                            const std::vector<GuardAI>& guards, std::optional<Vec3> decoy,
+                            const std::vector<GuardAI>& guards, std::optional<DecoyPose> decoy,
                             const std::optional<Transform>& exhibit, const std::optional<Transform>& exit,
                             const SceneOverlay& overlay) {
     const SceneLight& light = scene.lights[0];
@@ -672,7 +672,11 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     }
     glUniform1i(useLightingLocation_, GL_FALSE);
     if (decoy) {
-        drawBox({decoy->x, decoy->y + 0.09f, decoy->z}, {0.11f, 0.09f, 0.11f});
+        glUniform1i(useLightingLocation_, GL_TRUE);
+        const Transform bell{decoy->center, {0.13f, 0.13f, 0.13f}, decoy->yaw};
+        drawSurface(bell, MeshKind::Bell, MaterialKind::SatinBrass, 1.0f, decoy->pitch);
+        drawSurface(bell, MeshKind::BellRibbon, MaterialKind::Scarf, 1.0f, decoy->pitch);
+        glUniform1i(useLightingLocation_, GL_FALSE);
     }
     if (exhibit) {
         const auto p = exhibit->center;

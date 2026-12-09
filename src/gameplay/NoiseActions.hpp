@@ -16,11 +16,18 @@ struct SoundEvent {
 
 using StepSounds = std::array<std::optional<SoundEvent>, 2>;
 
+struct DecoyPose {
+    Vec3 center;
+    float yaw;
+    float pitch;
+};
+
 class NoiseActions {
 public:
     std::optional<SoundEvent> footsteps(Vec3 before, Vec3 after, bool sprint, bool crouch);
     void throwDecoy(Vec3 feet, Vec3 heading);
     std::optional<SoundEvent> stepDecoy(float seconds, const CollisionWorld& collision);
+    std::optional<DecoyPose> decoyPose() const;
     std::optional<Vec3> decoyPosition() const;
 
 private:

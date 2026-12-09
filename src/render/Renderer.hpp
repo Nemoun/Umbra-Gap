@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ArtAssets.hpp"
+#include "../gameplay/NoiseActions.hpp"
 #include "LightProbePass.hpp"
 #include "PostProcess.hpp"
 #include "ShaderProgram.hpp"
@@ -43,7 +44,7 @@ public:
     void drawOpaqueScene(const SceneSnapshot& scene, float eyeHeight = 0.0f) const;
     void drawLitScene(int width, int height, const CameraView& view, const SceneSnapshot& scene,
                       const Transform& player, bool showDepth,
-                      const std::vector<GuardAI>& guards, std::optional<Vec3> decoy,
+                      const std::vector<GuardAI>& guards, std::optional<DecoyPose> decoy,
                       const std::optional<Transform>& exhibit, const std::optional<Transform>& exit,
                       const SceneOverlay& overlay = {});
     bool captureLightProbes(const SceneSnapshot& scene, const Transform* players, int count);

@@ -3,6 +3,7 @@
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
 #include <windows.h>
+#include <mmsystem.h>
 
 #include <algorithm>
 #include <array>
@@ -435,6 +436,10 @@ void Application::advance(double elapsed, const InputActions& actions) {
         const auto after = player_.position();
         playerMotion_.step(std::hypot(after.x - before.x, after.z - before.z), player_.crouching(),
                            static_cast<float>(fixedStep));
+        if (sounds[0] && mode_ == RunMode::Interactive) {
+            const auto bell = assetRoot_ / "audio/bell.wav";
+            PlaySoundW(bell.c_str(), nullptr, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
+        }
         updateGuards(sounds);
         accumulator_ = std::max(0.0, accumulator_ - fixedStep);
         if (!session_.playing()) {
@@ -683,7 +688,7 @@ void Application::drawFrame(int width, int height, bool useLighting) {
             ? std::optional<Transform>{world_.transform(world_.definition().objective)} : std::nullopt;
         const auto exit = showObjectives ? std::optional<Transform>{world_.definition().exit} : std::nullopt;
         renderer_.drawLitScene(width, height, view, scene, player, showShadowDepth_, guards_,
-                               noises_.decoyPosition(), exhibit, exit, sceneOverlay(scene, player));
+                               noises_.decoyPose(), exhibit, exit, sceneOverlay(scene, player));
         return;
     }
     renderer_.beginFrame(width, height, view);
@@ -1674,6 +1679,10 @@ void Application::verifyMilestone11() {
     if (!noises_.decoyPosition() || guards_.front().activity() != GuardActivity::Patrol) {
         throw std::runtime_error("M11 test failed: decoy should fly before emitting sound");
     }
+    const float launchPitch = noises_.decoyPose()->pitch;
+    advance(fixedStep, {});
+    if (!noises_.decoyPose() || noises_.decoyPose()->pitch == launchPitch)
+        throw std::runtime_error("M11 test failed: airborne bell did not rotate");
     for (int i = 0; i < 60 && guards_.front().activity() == GuardActivity::Patrol; ++i) {
         advance(fixedStep, {});
     }
@@ -1686,11 +1695,19 @@ void Application::verifyMilestone11() {
     glfwGetFramebufferSize(window_.handle(), &width, &height);
     drawFrame(width, height);
     const float pixelScale = height * 1.73f / (2.0f * (10.0f - landing->y - 0.18f));
-    const int markerGreen = readGreen(width / 2 + static_cast<int>(landing->x * pixelScale),
-                                     height / 2 + static_cast<int>((-2.0f - landing->z) * pixelScale));
-    if (markerGreen < 169 || markerGreen > 178) {
-        throw std::runtime_error("M11 test failed: landing marker missing from the courtyard");
-    }
+    const int px = width / 2 + static_cast<int>(landing->x * pixelScale);
+    const int py = height / 2 + static_cast<int>((-2.0f - landing->z) * pixelScale);
+    std::array<unsigned char, 20 * 20 * 4> visible{}, background{};
+    glReadPixels(px-10, py-10, 20, 20, GL_RGBA, GL_UNSIGNED_BYTE, visible.data());
+    const auto savedNoises = noises_;
+    noises_ = {};
+    drawFrame(width,height);
+    glReadPixels(px-10, py-10, 20, 20, GL_RGBA, GL_UNSIGNED_BYTE, background.data());
+    noises_ = savedNoises;
+    int bellPixels = 0;
+    for (std::size_t i=0; i<visible.size(); i+=4)
+        if (std::abs(visible[i]-background[i]) + std::abs(visible[i+1]-background[i+1]) > 12) ++bellPixels;
+    if (bellPixels < 12) throw std::runtime_error("M11 test failed: bell missing at the sound source");
     for (int i = 0; i < 150 && guards_.front().activity() == GuardActivity::Investigate; ++i) {
         advance(fixedStep, {});
     }
@@ -2683,18 +2700,27 @@ void Application::verifyMilestone23() {
     int width, height;
     glfwGetFramebufferSize(window_.handle(), &width, &height);
     const Transform hidden{{-30,1,0},{0.25f,0.7f,0.22f}};
-    const auto frame = [&](Vec3 eye, float yaw, float pitch, const char* filename) {
+    const auto frame = [&](Vec3 eye, float yaw, float pitch, const char* filename,
+                           std::optional<DecoyPose> decoy = {}) {
         const float c = std::cos(yaw), s = std::sin(yaw), h = std::cos(pitch), v = std::sin(pitch);
         const CameraView view{eye,{c,0,s},{-s*v,h,c*v},{s*h,v,-c*h}};
         ++scene.frame;
         renderer_.pollLightProbes(scene);
-        renderer_.drawLitScene(width,height,view,scene,hidden,false,guards_,{},
+        renderer_.drawLitScene(width,height,view,scene,hidden,false,guards_,decoy,
                                world_.transform(world_.definition().objective),{},sceneOverlay(scene,hidden));
         std::vector<unsigned char> pixels(static_cast<std::size_t>(width)*height*4);
         glReadPixels(0,0,width,height,GL_BGRA,GL_UNSIGNED_BYTE,pixels.data());
         if (filename) saveFrame(filename,width,height,pixels);
         return pixels;
     };
+    NoiseActions toss;
+    toss.throwDecoy({0,0,13.6f},{0,0,-1});
+    for (int i=0; i<90 && !toss.stepDecoy(fixedStep,collision_); ++i) {}
+    if (const auto bell = toss.decoyPose()) {
+        const auto center = bell->center;
+        frame({center.x-0.88f,center.y+0.56f,center.z-0.32f},1.92f,-0.54f,
+              "brass-bell.bmp",bell);
+    }
     frame({2.52f,1.56f,2.6f},0.53f,0.14f,"monitor-mount.bmp");
     frame({-4.85f,1.24f,-2.78f},-2.95f,-0.06f,"guard-flashlight.bmp");
     frame({3.9f,1.50f,-1.3f},0.05f,-0.09f,"m23-gallery.bmp");

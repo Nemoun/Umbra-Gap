@@ -451,3 +451,65 @@ writeMesh('optic-housing', face => optic(face, [
     [0.93,1],[1,0.89],[0.94,0.75]], [1,2,3,4,5,6,7,9,10,11]));
 writeMesh('optic-lens', face => optic(face, [
     [-1,0.90],[-0.56,1],[0.18,0.97],[0.77,0.61],[1,0.20]], [1]));
+
+// A split sleigh bell. The two lower cheeks leave a real opening along the
+// meridian; the rolled equator and hanging eye are part of the brass mesh.
+writeMesh('bell', face => {
+    turned(face,[[-0.04,0.96],[-0.025,1],[0.045,1],[0.075,0.95],[0.29,0.88],
+        [0.48,0.73],[0.62,0.49],[0.70,0.23],[0.73,0.17]],24,[1,2,3]);
+    for (const side of [-1,1]) {
+        function cheek(row,col,inner) {
+            const a=(row/8)*1.50, b=col*Math.PI/16;
+            const radius=(inner?0.87:0.96)*Math.cos(a);
+            return [side*radius*Math.cos(b),-0.035-(inner?0.64:0.71)*Math.sin(a),
+                side*(radius*Math.sin(b)+0.065*Math.sin(a))];
+        }
+        for (let r=0;r<8;++r) for(let c=0;c<16;++c) {
+            const quad=[[r,c],[r,c+1],[r+1,c+1],[r+1,c]];
+            face(quad.map(([i,j])=>cheek(i,j,false)));
+            face(quad.slice().reverse().map(([i,j])=>cheek(i,j,true)));
+        }
+        for(let c=0;c<16;++c)
+            face([cheek(8,c,false),cheek(8,c+1,false),cheek(8,c+1,true),cheek(8,c,true)]);
+        for (const end of [0,16]) for(let r=0;r<8;++r) {
+            const edge=[cheek(r,end,false),cheek(r+1,end,false),cheek(r+1,end,true),cheek(r,end,true)];
+            face(end===0 ? edge : edge.reverse());
+        }
+    }
+    const eye=(i,j)=>{
+        const a=tau*i/20,b=tau*j/8;
+        return [(0.239+0.071*Math.cos(b))*Math.cos(a),
+            0.91+(0.26+0.071*Math.cos(b))*Math.sin(a),0.071*Math.sin(b)];
+    };
+    for(let i=0;i<20;++i) for(let j=0;j<8;++j)
+        face([eye(i,j),eye(i+1,j),eye(i+1,j+1),eye(i,j+1)]);
+});
+writeMesh('bell-ribbon',face=>{
+    // Fold the strip through the eye and turn it outward so its tail reads in silhouette.
+    const folds=[[0.06,1.12,-0.12],[0.14,1.23,-0.03],[0.23,1.16,0.13],
+        [0.45,1.01,0.28],[0.76,0.98,0.55],[1.08,0.79,0.80],[1.30,0.73,0.98]];
+    const edge=(i,side)=>{ const [x,y,z]=folds[i];return [x-0.045*side,y+0.13*side,z+0.05*side]; };
+    for(let i=1;i<folds.length;++i) {
+        const cloth=[edge(i-1,-1),edge(i-1,1),edge(i,1),edge(i,-1)];
+        face(cloth); face(cloth.slice().reverse());
+    }
+});
+
+// Original short bell strike with a softer second contact from the loose pellet.
+const sampleRate=22050, samples=Math.round(0.72*sampleRate);
+const wav=Buffer.alloc(44+samples*2);
+wav.write('RIFF'); wav.writeUInt32LE(wav.length-8,4); wav.write('WAVEfmt ',8);
+wav.writeUInt32LE(16,16); wav.writeUInt16LE(1,20); wav.writeUInt16LE(1,22);
+wav.writeUInt32LE(sampleRate,24); wav.writeUInt32LE(sampleRate*2,28);
+wav.writeUInt16LE(2,32); wav.writeUInt16LE(16,34); wav.write('data',36); wav.writeUInt32LE(samples*2,40);
+function strike(t) {
+    if(t<0) return 0;
+    return (1-Math.exp(-t*1100))*(Math.sin(tau*1180*t)*Math.exp(-7*t)
+        +0.45*Math.sin(tau*2940*t)*Math.exp(-12*t)+0.22*Math.sin(tau*4920*t)*Math.exp(-25*t));
+}
+for(let i=0;i<samples;++i) {
+    const t=i/sampleRate, tail=Math.min(1,(samples-1-i)/240);
+    wav.writeInt16LE(Math.round(7000*tail*(strike(t)+0.36*strike(t-0.058))),44+i*2);
+}
+fs.mkdirSync(path.join(assets,'audio'),{recursive:true});
+fs.writeFileSync(path.join(assets,'audio','bell.wav'),wav);
