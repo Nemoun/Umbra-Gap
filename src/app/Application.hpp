@@ -62,6 +62,8 @@ private:
     void visitCaseSwitchForTest();
     void distractLookoutForTest();
     bool caseOpen_ = false;
+    float caseLiftProgress_ = 1.0f;
+    float caseLiftStartY_ = 0.0f;
     bool canCollectExhibit() const;
     bool usesSession() const;
     std::optional<std::size_t> switchTarget() const;

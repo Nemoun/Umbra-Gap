@@ -89,7 +89,7 @@ private:
     void drawCharacter(Vec3 feet, float yaw, float height, CharacterPose pose, bool guard) const;
     void prepareGeometry(int width, int height, const CameraView& view, bool hdr) const;
     void drawParticles(const std::vector<EventParticle>& particles, const CameraView& view) const;
-    void drawGlass(const SceneSnapshot& scene) const;
+    void drawGlass(const SceneSnapshot& scene, float eyeHeight) const;
     void renderMoonCasters(const SceneSnapshot& scene, const ShadowMatrix& matrix, const Transform& player,
                            const std::vector<GuardAI>& guards, const SceneOverlay& overlay);
     ShadowMatrices updateShadows(const SceneSnapshot& scene, const Transform* players, int count,

@@ -513,12 +513,13 @@ void Renderer::drawParticles(const std::vector<EventParticle>& particles, const 
     glDisable(GL_BLEND);
 }
 
-void Renderer::drawGlass(const SceneSnapshot& scene) const {
+void Renderer::drawGlass(const SceneSnapshot& scene, float eyeHeight) const {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glEnable(GL_CULL_FACE);
     glDepthMask(GL_FALSE);
     for (const SceneBox& box : scene.boxes) {
+        if (box.cutawayAbove && eyeHeight >= box.transform.center.y - box.transform.halfSize.y) continue;
         if (box.opacity < 1.0f) {
             glUniform1f(opacityLocation_, box.opacity);
             drawSceneBox(box);
@@ -815,7 +816,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         drawBox(point.center, point.halfSize, point.yaw, 1.0f, {0.4f, 1.4f, 0.6f});
     }
     glUniform1i(useLightingLocation_, GL_TRUE);
-    drawGlass(scene);
+    drawGlass(scene, view.eye.y);
     if (overlay.particles) drawParticles(*overlay.particles, view);
     if (postProcessing_) postProcess_.present(postEffects_);
 }

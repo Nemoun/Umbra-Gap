@@ -92,6 +92,7 @@ Application::Application(RunMode mode)
 
 void Application::resetPlayer() {
     caseOpen_ = !world_.definition().caseSwitch;
+    caseLiftProgress_ = 1.0f;
     const auto& spawn = world_.definition().playerSpawn;
     player_.spawn(spawn.position, spawn.yaw);
     const bool firstPerson = camera_.firstPerson();
@@ -390,9 +391,8 @@ void Application::advance(double elapsed, const InputActions& actions) {
                 monitorFor(config).suspend(config.seconds);
             } else if (!grab_.held() && !caseOpen_ && caseSwitchInReach()) {
                 caseOpen_ = true;
-                auto glass = world_.transform(ObjectId::DisplayGlass);
-                glass.center.y += 2.2f;
-                world_.setTransform(ObjectId::DisplayGlass, glass);
+                caseLiftStartY_ = world_.transform(ObjectId::DisplayGlass).center.y;
+                caseLiftProgress_ = 0.0f;
             } else if (!grab_.held() && canCollectExhibit()) {
                 session_.collect();
             } else {
@@ -403,6 +403,14 @@ void Application::advance(double elapsed, const InputActions& actions) {
             if (!showExposure_) {
                 updateExposureTitle(0.0);
             }
+        }
+        if (caseLiftProgress_ < 1.0f) {
+            constexpr float liftSeconds = 1.2f;
+            caseLiftProgress_ = std::min(1.0f, caseLiftProgress_ + static_cast<float>(fixedStep) / liftSeconds);
+            const float t = caseLiftProgress_;
+            auto glass = world_.transform(ObjectId::DisplayGlass);
+            glass.center.y = caseLiftStartY_ + 2.2f * t * t * (3.0f - 2.0f * t);
+            world_.setTransform(ObjectId::DisplayGlass, glass);
         }
         if (moveCratePending_ && !grab_.held()) {
             Transform crate = world_.transform(ObjectId::Crate);
@@ -571,7 +579,7 @@ bool Application::caseSwitchInReach() const {
 }
 
 bool Application::canCollectExhibit() const {
-    if (!caseOpen_) return false;
+    if (!caseOpen_ || caseLiftProgress_ < 1.0f) return false;
     if (session_.carrying() || !usesSession()) {
         return false;
     }
@@ -2718,12 +2726,15 @@ void Application::visitCaseSwitchForTest() {
     InputActions use;
     use.interact = true;
     advance(fixedStep, use);
-    if (!caseOpen_ || world_.transform(ObjectId::DisplayGlass).center.y < 3.0f) {
+    if (!caseOpen_ || caseLiftProgress_ >= 1.0f) {
         const Vec3 feet = player_.position();
         std::fprintf(stderr, "Release failed at %.2f %.2f, state %d\n",feet.x,feet.z,int(session_.state()));
         throw std::runtime_error("Workshop release failed to lift display cover");
     }
     walk(0, -1, 76);
+    if (world_.transform(ObjectId::DisplayGlass).center.y < 3.0f) {
+        throw std::runtime_error("Display cover did not complete its lift");
+    }
     walk(-1, 0, 19);
     walk(0, -1, 122);
     walk(1, 0, 50);
@@ -2817,6 +2828,50 @@ void Application::verifyMilestone23() {
     auto scene = world_.snapshot();
     addMonitorLights(scene.lights);
     addFlashlights(scene.lights);
+    const Vec3 belowSkylight{-2.35f, 3.8f, -4.65f};
+    const Vec3 aboveSkylight{-2.35f, 4.9f, -4.65f};
+    if (!collision_.castSegment(belowSkylight, aboveSkylight, CollisionMask::Camera) ||
+        collision_.castSegment(belowSkylight, aboveSkylight, CollisionMask::Light)) {
+        throw std::runtime_error("Gallery skylight must stop the camera and transmit light");
+    }
+    const Vec3 moonDirection = scene.lights[1].direction;
+    const auto moonBlocked = [&](Vec3 point) {
+        const Vec3 sky{point.x - 15.0f * moonDirection.x, point.y - 15.0f * moonDirection.y,
+                       point.z - 15.0f * moonDirection.z};
+        return collision_.castSegment(point, sky, CollisionMask::Light).has_value();
+    };
+    if (moonBlocked({5.3f, 0.06f, -5.65f}) || !moonBlocked({4.4f, 1.4f, -1.5f}) ||
+        !collision_.castSegment({10.5f, 2.7f, -3.4f}, {10.5f, 4.1f, -3.4f}, CollisionMask::Light)) {
+        throw std::runtime_error("Museum roof failed to separate the moonlit opening from the ceilings");
+    }
+    if (collision_.castSegment({3.3f, 1.2f, -7.2f}, {3.3f, 1.2f, -8.4f}, CollisionMask::Solid, 0.25f) ||
+        !collision_.castSegment({3.3f, 2.7f, -7.2f}, {3.3f, 2.7f, -8.4f}, CollisionMask::Solid)) {
+        throw std::runtime_error("Loading doorway lost its clear passage or header");
+    }
+    ThirdPersonCamera loadingCamera;
+    loadingCamera.face(1.5708f);
+    const Vec3 loadingTarget{6.2f, 0.95f, -8.65f};
+    const auto shallow = loadingCamera.view(loadingTarget, collision_);
+    loadingCamera.orbit(0.0f, 310.0f);
+    const auto steep = loadingCamera.view(loadingTarget, collision_);
+    if (shallow.eye.y >= 2.95f || steep.eye.y >= 2.95f ||
+        steep.forward.y >= shallow.forward.y - 0.4f ||
+        std::hypot(steep.eye.x - loadingTarget.x, steep.eye.y - loadingTarget.y) < 1.0f) {
+        throw std::runtime_error("Loading ceiling clipped or locked the third-person camera");
+    }
+    if (collision_.castSegment({0.0f,1.2f,7.6f}, {0.0f,1.2f,5.3f}, CollisionMask::Solid, 0.25f) ||
+        !collision_.castSegment({0.0f,2.55f,7.6f}, {0.0f,2.55f,5.3f}, CollisionMask::Light)) {
+        throw std::runtime_error("Entrance reveal blocked the walkway or leaked light through its lintel");
+    }
+    const Vec3 releaseEye{11.6f,1.30f,-9.65f};
+    const Vec3 closedCover{4.4f,1.25f,-4.8f};
+    const Vec3 raisedCover{4.4f,3.45f,-4.8f};
+    const auto inspectionPane = collision_.castSegment(releaseEye, closedCover, CollisionMask::Solid);
+    if (!inspectionPane || inspectionPane->object != static_cast<ObjectId>(899) ||
+        collision_.castSegment(releaseEye, closedCover, CollisionMask::Sight) ||
+        collision_.castSegment(releaseEye, raisedCover, CollisionMask::Sight)) {
+        throw std::runtime_error("Case release sightline is obscured or its window is passable");
+    }
     int width, height;
     glfwGetFramebufferSize(window_.handle(), &width, &height);
     const Transform hidden{{-30,1,0},{0.25f,0.7f,0.22f}};
@@ -2846,6 +2901,28 @@ void Application::verifyMilestone23() {
     frame({3.9f,1.50f,-1.3f},0.05f,-0.09f,"m23-gallery.bmp");
     frame({10.0f,1.55f,0.75f},0.56f,-0.07f,"m23-workshop.bmp");
     frame({6.65f,1.55f,-8.50f},-1.15f,-0.095f,"m23-loading.bmp");
+    frame({-1.5f,1.55f,0.5f},0.05f,0.56f,"gallery-skylight.bmp");
+    frame({10.0f,1.55f,0.75f},0.64f,0.28f,"workshop-ceiling.bmp");
+    frame({5.8f,1.55f,-9.3f},-1.57f,0.12f,"loading-ceiling.bmp");
+    frame({-0.42f,1.40f,9.15f},0.19f,-0.09f,"reception-approach.bmp");
+    frame({0.52f,1.35f,4.65f},-2.89f,-0.12f,"reception-return.bmp");
+    frame({3.62f,1.44f,5.85f},-0.02f,-0.085f,"security-station.bmp");
+    frame({2.20f,1.47f,-8.66f},-1.09f,-0.52f,"freight-lane.bmp");
+    const auto cover = std::find_if(scene.boxes.begin(), scene.boxes.end(),
+        [](const SceneBox& box) { return box.id == ObjectId::DisplayGlass; });
+    if (cover == scene.boxes.end()) throw std::runtime_error("Missing exhibit cover");
+    const auto closed = frame(releaseEye,-2.16f,0.12f,"case-inspection-closed.bmp");
+    cover->transform.center.y = raisedCover.y;
+    const auto opened = frame(releaseEye,-2.16f,0.12f,"case-inspection-open.bmp");
+    cover->transform.center.y = closedCover.y;
+    int coverPixels = 0;
+    for (int y = height / 3; y < height * 2 / 3; ++y) {
+        for (int x = width / 3; x < width * 2 / 3; ++x) {
+            const int i = (y * width + x) * 4;
+            if (std::abs(closed[i + 2] - opened[i + 2]) > 12) ++coverPixels;
+        }
+    }
+    if (coverPixels < 100) throw std::runtime_error("Display cover movement is not visible from the release");
     const Vec3 overlook{9.75f,1.52f,-9.27f};
     const auto before = frame(overlook,-1.50f,-0.08f,"m23-overlook.bmp");
     const auto crate = std::find_if(scene.boxes.begin(),scene.boxes.end(),
