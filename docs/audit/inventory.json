@@ -1,0 +1,1357 @@
+{
+  "map": {
+    "courtyard": {
+      "nominal": [
+        15.6,
+        7.8
+      ],
+      "inner": [
+        15.3,
+        7.5
+      ],
+      "wall": 2.2,
+      "opening": 2.388
+    },
+    "reception": {
+      "nominal": [
+        12.95,
+        5.3
+      ],
+      "inner": [
+        12.65,
+        5
+      ],
+      "ceiling": 3.48,
+      "galleryOpening": 2.3,
+      "staffOpening": 2.36
+    },
+    "gallery": {
+      "nominal": [
+        15.6,
+        9.3
+      ],
+      "inner": [
+        15.3,
+        9
+      ],
+      "ceiling": 4.239999999999999,
+      "opening": 2.45
+    },
+    "workshop": {
+      "nominal": [
+        6.4,
+        17.75
+      ],
+      "inner": [
+        6.1,
+        17.45
+      ],
+      "ceiling": 3.6
+    },
+    "loading": {
+      "nominal": [
+        15.6,
+        3.15
+      ],
+      "inner": [
+        15.3,
+        2.85
+      ],
+      "ceiling": 2.95
+    }
+  },
+  "entities": 423,
+  "visualOnly": 158,
+  "collision": {
+    "opaque": 188,
+    "glass": 12,
+    "none": 223
+  },
+  "regions": {
+    "courtyard": {
+      "entities": 54,
+      "visualOnly": 37,
+      "collision": {
+        "opaque": 15,
+        "none": 39
+      },
+      "meshes": {
+        "box": 14,
+        "column": 6,
+        "arch": 1,
+        "plinth": 14,
+        "bevel": 10,
+        "cypress": 4,
+        "lantern": 2,
+        "shade": 2,
+        "rosette": 1
+      }
+    },
+    "reception": {
+      "entities": 98,
+      "visualOnly": 21,
+      "collision": {
+        "opaque": 57,
+        "none": 40,
+        "glass": 1
+      },
+      "meshes": {
+        "box": 34,
+        "plinth": 10,
+        "bevel": 39,
+        "arch": 1,
+        "column": 3,
+        "gable": 2,
+        "rosette": 5,
+        "vase": 1,
+        "escutcheon": 1,
+        "opal": 1,
+        "shade": 1
+      }
+    },
+    "gallery": {
+      "entities": 105,
+      "visualOnly": 44,
+      "collision": {
+        "opaque": 47,
+        "glass": 5,
+        "none": 53
+      },
+      "meshes": {
+        "box": 57,
+        "crate": 1,
+        "lamppost": 1,
+        "shade": 1,
+        "plinth": 1,
+        "bevel": 38,
+        "column": 5,
+        "rosette": 1
+      }
+    },
+    "workshop": {
+      "entities": 64,
+      "visualOnly": 20,
+      "collision": {
+        "opaque": 37,
+        "glass": 3,
+        "none": 24
+      },
+      "meshes": {
+        "box": 36,
+        "workbench": 2,
+        "plinth": 1,
+        "bevel": 23,
+        "vase": 2
+      }
+    },
+    "overlook": {
+      "entities": 20,
+      "visualOnly": 5,
+      "collision": {
+        "none": 13,
+        "opaque": 6,
+        "glass": 1
+      },
+      "meshes": {
+        "bevel": 8,
+        "plinth": 1,
+        "box": 10,
+        "crate": 1
+      }
+    },
+    "loading": {
+      "entities": 82,
+      "visualOnly": 31,
+      "collision": {
+        "opaque": 26,
+        "glass": 2,
+        "none": 54
+      },
+      "meshes": {
+        "box": 52,
+        "crate": 4,
+        "bevel": 26
+      }
+    }
+  },
+  "levelMeshes": {
+    "museum": {
+      "box": 203,
+      "crate": 6,
+      "lamppost": 1,
+      "shade": 4,
+      "plinth": 27,
+      "bevel": 144,
+      "column": 14,
+      "arch": 2,
+      "gable": 2,
+      "cypress": 4,
+      "lantern": 2,
+      "rosette": 7,
+      "workbench": 2,
+      "vase": 3,
+      "escutcheon": 1,
+      "opal": 1
+    },
+    "exhibition": {
+      "box": 5,
+      "crate": 1,
+      "lamppost": 1,
+      "shade": 1,
+      "plinth": 1,
+      "bevel": 1
+    },
+    "courtyard": {
+      "box": 1,
+      "crate": 1,
+      "lamppost": 1,
+      "shade": 1,
+      "column": 4,
+      "plinth": 1
+    }
+  },
+  "levelMaterials": {
+    "museum": {
+      "limestone": 30,
+      "timber": 81,
+      "steel": 53,
+      "brass": 56,
+      "plaster": 61,
+      "marble": 4,
+      "glass": 12,
+      "porcelain": 4,
+      "sandstone": 37,
+      "amber": 8,
+      "slate": 17,
+      "yew": 4,
+      "leather": 7,
+      "teal-panel": 15,
+      "exhibit-label": 3,
+      "canvas": 11,
+      "freight-label": 1,
+      "satin-brass": 19
+    },
+    "exhibition": {
+      "marble": 2,
+      "timber": 1,
+      "steel": 2,
+      "brass": 3,
+      "plaster": 1,
+      "glass": 1
+    },
+    "courtyard": {
+      "limestone": 5,
+      "timber": 1,
+      "steel": 1,
+      "brass": 1,
+      "marble": 1
+    }
+  },
+  "meshes": [
+    {
+      "name": "box",
+      "source": "Renderer.cpp",
+      "objFaces": null,
+      "triangles": 12,
+      "instances": {
+        "museum": 203,
+        "exhibition": 5,
+        "courtyard": 1
+      },
+      "codeRefs": 6
+    },
+    {
+      "name": "bevel",
+      "objFaces": 26,
+      "triangles": 60,
+      "instances": {
+        "museum": 144,
+        "exhibition": 1,
+        "courtyard": 0
+      },
+      "codeRefs": 2,
+      "matchesGenerator": true
+    },
+    {
+      "name": "crate",
+      "objFaces": 58,
+      "triangles": 124,
+      "instances": {
+        "museum": 6,
+        "exhibition": 1,
+        "courtyard": 1
+      },
+      "codeRefs": 2,
+      "matchesGenerator": true
+    },
+    {
+      "name": "column",
+      "objFaces": 58,
+      "triangles": 124,
+      "instances": {
+        "museum": 14,
+        "exhibition": 0,
+        "courtyard": 4
+      },
+      "codeRefs": 0,
+      "matchesGenerator": true
+    },
+    {
+      "name": "plinth",
+      "objFaces": 58,
+      "triangles": 124,
+      "instances": {
+        "museum": 27,
+        "exhibition": 1,
+        "courtyard": 1
+      },
+      "codeRefs": 1,
+      "matchesGenerator": true
+    },
+    {
+      "name": "vase",
+      "objFaces": 738,
+      "triangles": 1532,
+      "instances": {
+        "museum": 3,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 1,
+      "matchesGenerator": true
+    },
+    {
+      "name": "arch",
+      "objFaces": 78,
+      "triangles": 156,
+      "instances": {
+        "museum": 2,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 0,
+      "matchesGenerator": true
+    },
+    {
+      "name": "lamppost",
+      "objFaces": 123,
+      "triangles": 258,
+      "instances": {
+        "museum": 1,
+        "exhibition": 1,
+        "courtyard": 1
+      },
+      "codeRefs": 0,
+      "matchesGenerator": true
+    },
+    {
+      "name": "shade",
+      "objFaces": 42,
+      "triangles": 92,
+      "instances": {
+        "museum": 4,
+        "exhibition": 1,
+        "courtyard": 1
+      },
+      "codeRefs": 0,
+      "matchesGenerator": true
+    },
+    {
+      "name": "lantern",
+      "objFaces": 34,
+      "triangles": 76,
+      "instances": {
+        "museum": 2,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 1,
+      "matchesGenerator": true
+    },
+    {
+      "name": "jacket",
+      "objFaces": 146,
+      "triangles": 316,
+      "instances": {
+        "museum": 0,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 1,
+      "matchesGenerator": true
+    },
+    {
+      "name": "cap",
+      "objFaces": 132,
+      "triangles": 312,
+      "instances": {
+        "museum": 0,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 1,
+      "matchesGenerator": true
+    },
+    {
+      "name": "hood",
+      "objFaces": 130,
+      "triangles": 284,
+      "instances": {
+        "museum": 0,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 3,
+      "matchesGenerator": true
+    },
+    {
+      "name": "gable",
+      "objFaces": 7,
+      "triangles": 16,
+      "instances": {
+        "museum": 2,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 0,
+      "matchesGenerator": true
+    },
+    {
+      "name": "cypress",
+      "objFaces": 100,
+      "triangles": 108,
+      "instances": {
+        "museum": 4,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 0,
+      "matchesGenerator": true
+    },
+    {
+      "name": "sleeve",
+      "objFaces": 110,
+      "triangles": 236,
+      "instances": {
+        "museum": 0,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 5,
+      "matchesGenerator": true
+    },
+    {
+      "name": "rosette",
+      "objFaces": 48,
+      "triangles": 96,
+      "instances": {
+        "museum": 7,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 0,
+      "matchesGenerator": true
+    },
+    {
+      "name": "opal",
+      "objFaces": 194,
+      "triangles": 444,
+      "instances": {
+        "museum": 1,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 0,
+      "matchesGenerator": true
+    },
+    {
+      "name": "escutcheon",
+      "objFaces": 56,
+      "triangles": 84,
+      "instances": {
+        "museum": 1,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 0,
+      "matchesGenerator": true
+    },
+    {
+      "name": "workbench",
+      "objFaces": 84,
+      "triangles": 168,
+      "instances": {
+        "museum": 2,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 0,
+      "matchesGenerator": true
+    },
+    {
+      "name": "optic-housing",
+      "objFaces": 290,
+      "triangles": 620,
+      "instances": {
+        "museum": 0,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 1,
+      "matchesGenerator": true
+    },
+    {
+      "name": "optic-lens",
+      "objFaces": 98,
+      "triangles": 236,
+      "instances": {
+        "museum": 0,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 1,
+      "matchesGenerator": true
+    },
+    {
+      "name": "bell",
+      "objFaces": 930,
+      "triangles": 1900,
+      "instances": {
+        "museum": 0,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 1,
+      "matchesGenerator": true
+    },
+    {
+      "name": "bell-ribbon",
+      "objFaces": 12,
+      "triangles": 24,
+      "instances": {
+        "museum": 0,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 1,
+      "matchesGenerator": true
+    },
+    {
+      "name": "glass-shard",
+      "objFaces": 4,
+      "triangles": 4,
+      "instances": {
+        "museum": 0,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 1,
+      "matchesGenerator": true
+    },
+    {
+      "name": "impact-ring",
+      "objFaces": 44,
+      "triangles": 88,
+      "instances": {
+        "museum": 0,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 2,
+      "matchesGenerator": true
+    },
+    {
+      "name": "broken-bulb",
+      "objFaces": 32,
+      "triangles": 64,
+      "instances": {
+        "museum": 0,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 1,
+      "matchesGenerator": true
+    }
+  ],
+  "textures": [
+    {
+      "name": "teal-panel",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "teal-panel-normal",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "canvas",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "canvas-normal",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "slate",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "slate-normal",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "amber",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "amber-normal",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "scarf",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "scarf-normal",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "yew",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "yew-normal",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "sandstone",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "sandstone-normal",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "marble",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "marble-normal",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 32,
+      "matchesGenerator": true
+    },
+    {
+      "name": "limestone",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "limestone-normal",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "plaster",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "plaster-normal",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "brass",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "brass-normal",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 32,
+      "matchesGenerator": true
+    },
+    {
+      "name": "steel",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "steel-normal",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "timber",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "timber-normal",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "glass",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "glass-normal",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "charcoal",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "charcoal-normal",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "uniform",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "uniform-normal",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "porcelain",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "porcelain-normal",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 32,
+      "matchesGenerator": true
+    },
+    {
+      "name": "leather",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "leather-normal",
+      "size": [
+        128,
+        128
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "gallery-px",
+      "size": [
+        128,
+        255
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "gallery-nx",
+      "size": [
+        128,
+        255
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "gallery-py",
+      "size": [
+        128,
+        255
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "gallery-ny",
+      "size": [
+        128,
+        255
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "gallery-pz",
+      "size": [
+        128,
+        255
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "gallery-nz",
+      "size": [
+        128,
+        255
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "exhibit-label",
+      "size": [
+        256,
+        160
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    },
+    {
+      "name": "freight-label",
+      "size": [
+        256,
+        160
+      ],
+      "bpp": 24,
+      "matchesGenerator": true
+    }
+  ],
+  "materials": [
+    {
+      "name": "graybox",
+      "albedo": null,
+      "normal": null,
+      "size": null,
+      "repeatPerMeter": null,
+      "texelsPerMeter": null,
+      "instances": {
+        "museum": 0,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 2
+    },
+    {
+      "name": "marble",
+      "albedo": "marble",
+      "normal": "marble-normal",
+      "size": [
+        128,
+        128
+      ],
+      "repeatPerMeter": 1.02,
+      "texelsPerMeter": 130.56,
+      "instances": {
+        "museum": 4,
+        "exhibition": 2,
+        "courtyard": 1
+      },
+      "codeRefs": 1
+    },
+    {
+      "name": "limestone",
+      "albedo": "limestone",
+      "normal": "limestone-normal",
+      "size": [
+        128,
+        128
+      ],
+      "repeatPerMeter": 0.36,
+      "texelsPerMeter": 46.08,
+      "instances": {
+        "museum": 30,
+        "exhibition": 0,
+        "courtyard": 5
+      },
+      "codeRefs": 1
+    },
+    {
+      "name": "plaster",
+      "albedo": "plaster",
+      "normal": "plaster-normal",
+      "size": [
+        128,
+        128
+      ],
+      "repeatPerMeter": 0.55,
+      "texelsPerMeter": 70.4,
+      "instances": {
+        "museum": 61,
+        "exhibition": 1,
+        "courtyard": 0
+      },
+      "codeRefs": 1
+    },
+    {
+      "name": "brass",
+      "albedo": "brass",
+      "normal": "brass-normal",
+      "size": [
+        128,
+        128
+      ],
+      "repeatPerMeter": 2.1,
+      "texelsPerMeter": 268.8,
+      "instances": {
+        "museum": 56,
+        "exhibition": 3,
+        "courtyard": 1
+      },
+      "codeRefs": 7
+    },
+    {
+      "name": "steel",
+      "albedo": "steel",
+      "normal": "steel-normal",
+      "size": [
+        128,
+        128
+      ],
+      "repeatPerMeter": 2.1,
+      "texelsPerMeter": 268.8,
+      "instances": {
+        "museum": 53,
+        "exhibition": 2,
+        "courtyard": 1
+      },
+      "codeRefs": 2
+    },
+    {
+      "name": "timber",
+      "albedo": "timber",
+      "normal": "timber-normal",
+      "size": [
+        128,
+        128
+      ],
+      "repeatPerMeter": 1.02,
+      "texelsPerMeter": 130.56,
+      "instances": {
+        "museum": 81,
+        "exhibition": 1,
+        "courtyard": 1
+      },
+      "codeRefs": 2
+    },
+    {
+      "name": "glass",
+      "albedo": "glass",
+      "normal": "glass-normal",
+      "size": [
+        128,
+        128
+      ],
+      "repeatPerMeter": 1,
+      "texelsPerMeter": 128,
+      "instances": {
+        "museum": 12,
+        "exhibition": 1,
+        "courtyard": 0
+      },
+      "codeRefs": 3
+    },
+    {
+      "name": "charcoal",
+      "albedo": "charcoal",
+      "normal": "charcoal-normal",
+      "size": [
+        128,
+        128
+      ],
+      "repeatPerMeter": 4,
+      "texelsPerMeter": 512,
+      "instances": {
+        "museum": 0,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 4
+    },
+    {
+      "name": "uniform",
+      "albedo": "uniform",
+      "normal": "uniform-normal",
+      "size": [
+        128,
+        128
+      ],
+      "repeatPerMeter": 4,
+      "texelsPerMeter": 512,
+      "instances": {
+        "museum": 0,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 2
+    },
+    {
+      "name": "porcelain",
+      "albedo": "porcelain",
+      "normal": "porcelain-normal",
+      "size": [
+        128,
+        128
+      ],
+      "repeatPerMeter": 2,
+      "texelsPerMeter": 256,
+      "instances": {
+        "museum": 4,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 2
+    },
+    {
+      "name": "leather",
+      "albedo": "leather",
+      "normal": "leather-normal",
+      "size": [
+        128,
+        128
+      ],
+      "repeatPerMeter": 3,
+      "texelsPerMeter": 384,
+      "instances": {
+        "museum": 7,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 7
+    },
+    {
+      "name": "slate",
+      "albedo": "slate",
+      "normal": "slate-normal",
+      "size": [
+        128,
+        128
+      ],
+      "repeatPerMeter": 0.42,
+      "texelsPerMeter": 53.76,
+      "instances": {
+        "museum": 17,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 0
+    },
+    {
+      "name": "yew",
+      "albedo": "yew",
+      "normal": "yew-normal",
+      "size": [
+        128,
+        128
+      ],
+      "repeatPerMeter": 0.64,
+      "texelsPerMeter": 81.92,
+      "instances": {
+        "museum": 4,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 0
+    },
+    {
+      "name": "sandstone",
+      "albedo": "sandstone",
+      "normal": "sandstone-normal",
+      "size": [
+        128,
+        128
+      ],
+      "repeatPerMeter": 0.66,
+      "texelsPerMeter": 84.48,
+      "instances": {
+        "museum": 37,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 0
+    },
+    {
+      "name": "amber",
+      "albedo": "amber",
+      "normal": "amber-normal",
+      "size": [
+        128,
+        128
+      ],
+      "repeatPerMeter": 1,
+      "texelsPerMeter": 128,
+      "instances": {
+        "museum": 8,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 1
+    },
+    {
+      "name": "scarf",
+      "albedo": "scarf",
+      "normal": "scarf-normal",
+      "size": [
+        128,
+        128
+      ],
+      "repeatPerMeter": 3,
+      "texelsPerMeter": 384,
+      "instances": {
+        "museum": 0,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 2
+    },
+    {
+      "name": "teal-panel",
+      "albedo": "teal-panel",
+      "normal": "teal-panel-normal",
+      "size": [
+        128,
+        128
+      ],
+      "repeatPerMeter": 1.25,
+      "texelsPerMeter": 160,
+      "instances": {
+        "museum": 15,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 0
+    },
+    {
+      "name": "canvas",
+      "albedo": "canvas",
+      "normal": "canvas-normal",
+      "size": [
+        128,
+        128
+      ],
+      "repeatPerMeter": 1.6,
+      "texelsPerMeter": 204.8,
+      "instances": {
+        "museum": 11,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 0
+    },
+    {
+      "name": "exhibit-label",
+      "albedo": "exhibit-label",
+      "normal": "amber-normal",
+      "size": [
+        256,
+        160
+      ],
+      "repeatPerMeter": null,
+      "texelsPerMeter": null,
+      "instances": {
+        "museum": 3,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 1
+    },
+    {
+      "name": "freight-label",
+      "albedo": "freight-label",
+      "normal": "amber-normal",
+      "size": [
+        256,
+        160
+      ],
+      "repeatPerMeter": null,
+      "texelsPerMeter": null,
+      "instances": {
+        "museum": 1,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 2
+    },
+    {
+      "name": "satin-brass",
+      "albedo": "brass",
+      "normal": "brass-normal",
+      "size": [
+        128,
+        128
+      ],
+      "repeatPerMeter": 2.1,
+      "texelsPerMeter": 268.8,
+      "instances": {
+        "museum": 19,
+        "exhibition": 0,
+        "courtyard": 0
+      },
+      "codeRefs": 1
+    }
+  ],
+  "audio": [
+    {
+      "name": "bell",
+      "matchesGenerator": true
+    },
+    {
+      "name": "glass-break",
+      "matchesGenerator": true
+    }
+  ]
+}

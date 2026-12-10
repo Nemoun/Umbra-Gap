@@ -1,0 +1,309 @@
+// Node.js standard library only. Run from any directory.
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const zlib = require('node:zlib');
+
+const root = path.resolve(__dirname, '..');
+const resolve = (...parts) => path.join(root, ...parts);
+const read = (...parts) => fs.readFileSync(resolve(...parts), 'utf8');
+const museum = JSON.parse(read('assets', 'levels', 'museum.json')).levels;
+const entities = museum.museum.entities;
+const byId = new Map(entities.map(entity => [entity.id, entity]));
+const round = value => Number(value.toFixed(3));
+
+function counts(values) {
+    const total = {};
+    for (const value of values) total[value] = (total[value] ?? 0) + 1;
+    return total;
+}
+
+function region({position: [x, , z]}) {
+    if (x > 7.8) return z < -7.8 ? 'overlook' : 'workshop';
+    if (z < -7.8) return 'loading';
+    if (z > 6.8) return 'courtyard';
+    return z > 1.5 ? 'reception' : 'gallery';
+}
+
+function edge(id, axis, side) {
+    const entity = byId.get(id);
+    if (entity.yaw) throw new Error(`ID ${id} is rotated. Axis-aligned edge is invalid.`);
+    return entity.position[axis] + side * entity.halfSize[axis];
+}
+
+function extent(id, axis) {
+    return round(edge(id, axis, 1) - edge(id, axis, -1));
+}
+
+function gap(a, b, axis) {
+    return round(edge(b, axis, -1) - edge(a, axis, 1));
+}
+
+function generatedAssets() {
+    const files = new Map();
+    const filename = resolve('tools', 'author-museum-assets.js');
+    vm.runInNewContext(read('tools', 'author-museum-assets.js'), {
+        __dirname, Buffer, console,
+        require(name) {
+            if (name === 'node:path') return path;
+            if (name === 'node:fs') return {
+                mkdirSync() {},
+                writeFileSync(file, data) { files.set(file, Buffer.from(data)); },
+            };
+            throw new Error(`Unexpected generator dependency: ${name}`);
+        },
+    }, {filename});
+    return files;
+}
+
+function references(type) {
+    return Object.fromEntries(Object.entries(museum).map(([name, area]) => [
+        name, counts(area.entities.map(entity => entity[type] ?? (type === 'mesh' ? 'box' : 'graybox'))),
+    ]));
+}
+
+function inventory() {
+    const levelMeshes = references('mesh');
+    const levelMaterials = references('material');
+    const kinds = read('src', 'scene', 'Appearance.hpp');
+    const renderer = read('src', 'render', 'Renderer.cpp');
+    const motion = read('src', 'scene', 'CharacterMotion.cpp');
+    const runtimeRefs = (kind, name) => {
+        // Counts enum mentions in the renderer and character generator. These are
+        // source occurrences, not per-frame mesh draws or effective instances.
+        const enumNames = kinds.match(new RegExp(`enum class ${kind} \\{([^}]+)\\}`))[1]
+            .split(',').map(s => s.trim());
+        const array = kind === 'MeshKind' ? 'meshNames' : 'materialNames';
+        const names = [...kinds.match(new RegExp(`${array}\\{([^}]+)\\}`))[1].matchAll(/"([^"]+)"/g)];
+        const enumName = enumNames[names.findIndex(match => match[1] === name)];
+        if (!enumName) return 0;
+        const regex = new RegExp(`\\b${kind}::${enumName}\\b`, 'g');
+        return [...renderer.matchAll(regex), ...motion.matchAll(regex)].length;
+    };
+    const levelRefs = (lookup, name) =>
+        Object.fromEntries(Object.entries(lookup).map(([area, areaCounts]) => [area, areaCounts[name] ?? 0]));
+
+    const meshes = [{name: 'box', source: 'Renderer.cpp', objFaces: null, triangles: 12,
+        instances: levelRefs(levelMeshes, 'box'), codeRefs: runtimeRefs('MeshKind', 'box')}];
+    const textures = [];
+    const audio = [];
+    for (const [file, generated] of generatedAssets()) {
+        const name = path.basename(file, path.extname(file));
+        const stored = fs.readFileSync(file);
+        const matchesGenerator = stored.equals(generated);
+        if (file.endsWith('.obj')) {
+            const faces = stored.toString().split(/\r?\n/).filter(line => /^f\s/.test(line));
+            meshes.push({name, objFaces: faces.length,
+                triangles: faces.reduce((sum, face) => sum + face.trim().split(/\s+/).length - 3, 0),
+                instances: levelRefs(levelMeshes, name), codeRefs: runtimeRefs('MeshKind', name), matchesGenerator});
+        } else if (file.endsWith('.tga')) {
+            textures.push({name, size: [stored.readUInt16LE(12), stored.readUInt16LE(14)],
+                bpp: stored[16], matchesGenerator});
+        } else {
+            audio.push({name, matchesGenerator});
+        }
+    }
+    const materialData = [...kinds.match(/materialNames\{([^}]+)\}/)[1].matchAll(/"([^"]+)"/g)];
+    const scales = [...read('src', 'render', 'ArtAssets.cpp').match(/surfaces\[\] = \{([^}]+\}[\s\S]*?)\n\};/)[1]
+        .matchAll(/\{[\d.f]+,\s*[\d.f]+,\s*([\d.]+)f,/g)].map(match => Number(match[1]));
+    const materials = materialData.map(([, name], index) => {
+        const albedo = name === 'satin-brass' ? 'brass' : name;
+        const printed = name === 'exhibit-label' || name === 'freight-label';
+        const texture = textures.find(entry => entry.name === albedo);
+        const normal = (printed ? 'amber' : albedo) + '-normal';
+        return {name, albedo: texture?.name ?? null, normal: texture ? normal : null,
+            size: texture?.size ?? null, repeatPerMeter: texture && !printed ? scales[index] : null,
+            texelsPerMeter: texture && !printed ? round(texture.size[0] * scales[index]) : null,
+            instances: levelRefs(levelMaterials, name), codeRefs: runtimeRefs('MaterialKind', name)};
+    });
+    const regions = {};
+    for (const name of ['courtyard', 'reception', 'gallery', 'workshop', 'overlook', 'loading']) {
+        const members = entities.filter(entity => region(entity) === name);
+        regions[name] = {entities: members.length, visualOnly: members.filter(e => e.visualOnly).length,
+            collision: counts(members.map(e => e.collision)), meshes: counts(members.map(e => e.mesh ?? 'box'))};
+    }
+    return {map: {
+        courtyard: {nominal: [extent(34, 0), round(byId.get(34).position[2] - byId.get(29).position[2])],
+            inner: [gap(32, 33, 0), gap(29, 34, 2)], wall: extent(34, 1), opening: gap(887, 888, 0)},
+        reception: {nominal: [round(byId.get(26).position[0] - byId.get(25).position[0]),
+            round(byId.get(29).position[2] - byId.get(23).position[2])],
+            inner: [gap(25, 26, 0), gap(23, 29, 2)], ceiling: edge(400, 1, -1),
+            galleryOpening: gap(301, 24, 0), staffOpening: gap(360, 361, 2)},
+        gallery: {nominal: [round(byId.get(306).position[0] - byId.get(20).position[0]),
+            round(byId.get(23).position[2] - byId.get(50).position[2])],
+            inner: [gap(20, 306, 0), gap(50, 23, 2)], ceiling: edge(828, 1, -1), opening: gap(50, 51, 0)},
+        workshop: {nominal: [extent(313, 0), extent(313, 2)], inner: [gap(306, 661, 0), gap(316, 314, 2)],
+            ceiling: edge(740, 1, -1)},
+        loading: {nominal: [extent(52, 0), round(byId.get(50).position[2] - byId.get(52).position[2])],
+            inner: [gap(20, 312, 0), gap(52, 50, 2)], ceiling: edge(757, 1, -1)},
+    }, entities: entities.length, visualOnly: entities.filter(e => e.visualOnly).length,
+    collision: counts(entities.map(e => e.collision)), regions, levelMeshes, levelMaterials, meshes, textures, materials, audio};
+}
+
+const width = 1920, height = 1080;
+const crcTable = Array.from({length: 256}, (_, byte) => {
+    for (let bit = 0; bit < 8; bit += 1) byte = (byte >>> 1) ^ ((byte & 1) ? 0xedb88320 : 0);
+    return byte;
+});
+function pngChunk(type, data) {
+    const name = Buffer.from(type);
+    let crc = 0xffffffff;
+    for (const bytes of [name, data]) {
+        for (const byte of bytes) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 255];
+    }
+    const length = Buffer.alloc(4), checksum = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    checksum.writeUInt32BE((crc ^ 0xffffffff) >>> 0);
+    return Buffer.concat([length, name, data, checksum]);
+}
+
+function savePng(file, rgb) {
+    const header = Buffer.alloc(13);
+    header.writeUInt32BE(width);
+    header.writeUInt32BE(height, 4);
+    header[8] = 8;
+    header[9] = 2;
+    const rows = Buffer.alloc(height * (width * 3 + 1));
+    // Sub filter, one byte per RGB channel. Modulo arithmetic is applied on write.
+    for (let y = 0; y < height; ++y) {
+        const start = y * width * 3;
+        rows[start + y] = 1;
+        for (let x = 0; x < width * 3; ++x) {
+            rows[start + y + x + 1] = rgb[start + x] - (x >= 3 ? rgb[start + x - 3] : 0);
+        }
+    }
+    fs.writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+        pngChunk('IHDR', header), pngChunk('IDAT', zlib.deflateSync(rows)), pngChunk('IEND', Buffer.alloc(0))]));
+}
+
+function readFrame(directory, name) {
+    const data = fs.readFileSync(path.join(directory, name + '.bgra'));
+    if (data.length !== width * height * 4) throw new Error(`Unexpected framebuffer size: ${name}`);
+    const rgb = Buffer.alloc(width * height * 3);
+    for (let y = 0; y < height; ++y) {
+        for (let x = 0; x < width; ++x) {
+            const source = ((height - 1 - y) * width + x) * 4;
+            const destination = (y * width + x) * 3;
+            rgb[destination] = data[source + 2];
+            rgb[destination + 1] = data[source + 1];
+            rgb[destination + 2] = data[source];
+        }
+    }
+    return rgb;
+}
+
+const luma = (rgb, i) => 0.2126 * rgb[i] + 0.7152 * rgb[i + 1] + 0.0722 * rgb[i + 2];
+function effect(scene, off) {
+    let total = 0, changed = 0;
+    for (let i = 0; i < scene.length; i += 3) {
+        const delta = Math.abs(luma(scene, i) - luma(off, i));
+        total += delta;
+        if (delta >= 2) ++changed;
+    }
+    return {meanDeltaLuma8: round(total / (width * height)), pixelsDeltaAtLeast2Pct: round(100 * changed / (width * height))};
+}
+
+function summarize(scene, noPlayer) {
+    const hue = Array(12).fill(0), saturation = Array(5).fill(0), value = Array(5).fill(0);
+    let sumS = 0, sumV = 0, foreground = 0, contrast = 0, weakContrast = 0;
+    let minX = width, minY = height, maxX = 0, maxY = 0;
+    for (let i = 0; i < scene.length; i += 3) {
+        const [r, g, b] = [scene[i], scene[i + 1], scene[i + 2]];
+        const high = Math.max(r, g, b), spread = high - Math.min(r, g, b);
+        const s = high === 0 ? 0 : spread / high;
+        const v = high / 255;
+        sumS += s;
+        sumV += v;
+        ++saturation[Math.min(4, Math.floor(s * 5))];
+        ++value[Math.min(4, Math.floor(v * 5))];
+        if (s >= 0.1 && high >= 13) {
+            const sector = high === r ? (g - b) / spread : high === g ? 2 + (b - r) / spread : 4 + (r - g) / spread;
+            ++hue[Math.floor(((sector + 6) % 6) * 2)];
+        }
+        if (Math.max(Math.abs(r - noPlayer[i]), Math.abs(g - noPlayer[i + 1]), Math.abs(b - noPlayer[i + 2])) >= 8) {
+            const pixel = i / 3, x = pixel % width, y = Math.floor(pixel / width);
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            maxX = Math.max(maxX, x);
+            maxY = Math.max(maxY, y);
+            ++foreground;
+            const delta = Math.abs(luma(scene, i) - luma(noPlayer, i));
+            contrast += delta;
+            if (delta < 16) ++weakContrast;
+        }
+    }
+    const pct = histogram => histogram.map(bin => round(100 * bin / (width * height)));
+    return {dominantHueStart: 30 * hue.indexOf(Math.max(...hue)), huePct: pct(hue),
+        meanS: round(sumS / (width * height)), meanV: round(sumV / (width * height)),
+        saturationPct: pct(saturation), valuePct: pct(value),
+        changedPixels: foreground, contrastMean8: foreground ? round(contrast / foreground) : null,
+        lowLumaContrastPct: foreground ? round(100 * weakContrast / foreground) : null,
+        playerBounds: foreground ? [minX, minY, maxX, maxY] : null};
+}
+
+function shots(input, output) {
+    const destination = path.join(output, 'shots', 'P0');
+    fs.mkdirSync(destination, {recursive: true});
+    const data = {};
+    const frames = fs.readdirSync(input).filter(file => file.endsWith('-baseline.bgra')).sort();
+    if (frames.length !== 6) throw new Error('Expected six fixed camera baselines');
+    for (const frame of frames) {
+        const name = frame.replace('-baseline.bgra', '');
+        const scene = readFrame(input, name + '-scene');
+        data[name] = {...summarize(scene, readFrame(input, name + '-no-player')),
+            bloom: effect(scene, readFrame(input, name + '-no-bloom')),
+            volumetric: effect(scene, readFrame(input, name + '-no-volume'))};
+        savePng(path.join(destination, 'before_' + name + '.png'), readFrame(input, name + '-baseline'));
+    }
+    const stride = path.join(input, '01-courtyard-stride.bgra');
+    if (fs.existsSync(stride)) {
+        savePng(path.join(destination, 'detail_01-rest.png'), readFrame(input, '01-courtyard-scene'));
+        savePng(path.join(destination, 'detail_01-stride.png'), readFrame(input, '01-courtyard-stride'));
+    }
+    fs.copyFileSync(path.join(input, 'hud.csv'), path.join(output, 'hud.csv'));
+    fs.writeFileSync(path.join(output, 'shots-metrics.json'), JSON.stringify(data, null, 2) + '\n');
+}
+
+function replayStats(file) {
+    const [header, ...lines] = fs.readFileSync(file, 'utf8').trim().split(/\r?\n/);
+    const fields = header.split(',');
+    const rows = lines.map(line => Object.fromEntries(line.split(',').map((v, i) =>
+        [fields[i], fields[i] === 'section' ? v : Number(v)])));
+    if (!rows.length || rows.at(-1).state !== 4) throw new Error('Replay did not escape');
+    const time = ticks => round(ticks / 60);
+    const distance = samples => round(samples.reduce((sum, row) => sum + row.moved_m, 0));
+    const walk = rows.filter(row => !row.held && row.moved_m >= 0.0001);
+    const drag = rows.filter(row => row.held && row.moved_m >= 0.0001);
+    const stats = values => {
+        const sorted = values.slice().sort((a, b) => a - b);
+        const middle = Math.floor(sorted.length / 2);
+        return {min: round(sorted[0]), median: round(sorted.length % 2 ? sorted[middle] :
+            (sorted[middle - 1] + sorted[middle]) / 2),
+        p95: round(sorted[Math.ceil(sorted.length * 0.95) - 1]), max: round(sorted.at(-1))};
+    };
+    const sections = [...new Set(rows.map(row => row.section))].map(section => {
+        const matches = rows.filter(row => row.section === section);
+        const last = matches.at(-1);
+        const threats = Object.fromEntries(fields.filter(field => /^(guard|monitor)_/.test(field))
+            .map(field => [field, round(Math.max(...matches.map(row => row[field])))]));
+        return {section, fromTick: matches[0].tick, toTick: last.tick,
+            meters: distance(matches), seconds: time(matches.length), x: last.x, z: last.z, threats};
+    });
+    const perf = rows[0].frame_ms > 0 ? {
+        frames: rows.length, frameMs: stats(rows.map(row => row.frame_ms)),
+        sceneDraws: stats(rows.map(row => row.scene_draws)), allDraws: stats(rows.map(row => row.all_draws)),
+        shadowMainMs: stats(rows.map(row => row.shadow_main_ms)), shadowArtMs: stats(rows.map(row => row.shadow_art_ms)),
+        shadowTotalMs: stats(rows.map(row => row.shadow_main_ms + row.shadow_art_ms)),
+        shadowUpdated: stats(rows.map(row => row.shadow_updated)), shadowReused: stats(rows.map(row => row.shadow_reused)),
+    } : null;
+    return {meters: rows.at(-1).distance_m, seconds: time(rows.length), walkMeters: distance(walk),
+        walkSeconds: time(walk.length), dragMeters: distance(drag), dragSeconds: time(drag.length),
+        stationarySeconds: time(rows.length - walk.length - drag.length), peakAlert: rows.at(-1).peak_alert,
+        sections, perf};
+}
+
+const [mode = 'inventory', input, output] = process.argv.slice(2);
+if (mode === 'inventory') process.stdout.write(JSON.stringify(inventory(), null, 2) + '\n');
+else if (mode === 'shots' && input && output) shots(input, output);
+else if (mode === 'replay' && input) process.stdout.write(JSON.stringify(replayStats(input), null, 2) + '\n');
+else throw new Error('Usage: node tools/museum-audit.js inventory | shots RAW_DIR OUTPUT_DIR | replay CSV');

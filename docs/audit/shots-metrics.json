@@ -1,0 +1,302 @@
+{
+  "01-courtyard": {
+    "dominantHueStart": 180,
+    "huePct": [
+      2.1,
+      7.692,
+      3.898,
+      0.334,
+      0.103,
+      1.532,
+      57.735,
+      26.19,
+      0.065,
+      0.015,
+      0,
+      0.042
+    ],
+    "meanS": 0.429,
+    "meanV": 0.446,
+    "saturationPct": [
+      5.959,
+      43.262,
+      37.122,
+      12.422,
+      1.235
+    ],
+    "valuePct": [
+      3.458,
+      35.704,
+      50.712,
+      8.005,
+      2.122
+    ],
+    "changedPixels": 49720,
+    "contrastMean8": 45.375,
+    "lowLumaContrastPct": 30.217,
+    "playerBounds": [
+      837,
+      643,
+      1098,
+      1046
+    ],
+    "bloom": {
+      "meanDeltaLuma8": 0,
+      "pixelsDeltaAtLeast2Pct": 0
+    },
+    "volumetric": {
+      "meanDeltaLuma8": 0.217,
+      "pixelsDeltaAtLeast2Pct": 0.894
+    }
+  },
+  "02-reception": {
+    "dominantHueStart": 0,
+    "huePct": [
+      33.94,
+      3.138,
+      0.021,
+      0.021,
+      0.027,
+      0.077,
+      21.539,
+      3.934,
+      2.494,
+      2.203,
+      4.913,
+      19.299
+    ],
+    "meanS": 0.401,
+    "meanV": 0.436,
+    "saturationPct": [
+      17.739,
+      26.876,
+      36.408,
+      15.844,
+      3.134
+    ],
+    "valuePct": [
+      1.725,
+      54.812,
+      28.041,
+      7.811,
+      7.611
+    ],
+    "changedPixels": 89096,
+    "contrastMean8": 54.245,
+    "lowLumaContrastPct": 27.195,
+    "playerBounds": [
+      611,
+      578,
+      973,
+      1079
+    ],
+    "bloom": {
+      "meanDeltaLuma8": 0.037,
+      "pixelsDeltaAtLeast2Pct": 0.292
+    },
+    "volumetric": {
+      "meanDeltaLuma8": 10.065,
+      "pixelsDeltaAtLeast2Pct": 73.898
+    }
+  },
+  "03-workshop": {
+    "dominantHueStart": 180,
+    "huePct": [
+      26.491,
+      2.216,
+      0.26,
+      0.075,
+      0.103,
+      0.635,
+      68.479,
+      0.805,
+      0,
+      0,
+      0.001,
+      0.017
+    ],
+    "meanS": 0.494,
+    "meanV": 0.334,
+    "saturationPct": [
+      2.616,
+      13.987,
+      56.475,
+      26.865,
+      0.056
+    ],
+    "valuePct": [
+      2.854,
+      82.79,
+      13.943,
+      0.405,
+      0.007
+    ],
+    "changedPixels": 46308,
+    "contrastMean8": 32.089,
+    "lowLumaContrastPct": 36.97,
+    "playerBounds": [
+      880,
+      573,
+      1147,
+      974
+    ],
+    "bloom": {
+      "meanDeltaLuma8": 0.001,
+      "pixelsDeltaAtLeast2Pct": 0.005
+    },
+    "volumetric": {
+      "meanDeltaLuma8": 0.015,
+      "pixelsDeltaAtLeast2Pct": 0.31
+    }
+  },
+  "04-display": {
+    "dominantHueStart": 180,
+    "huePct": [
+      3.364,
+      2.655,
+      0.271,
+      0.119,
+      0.16,
+      1.042,
+      60.728,
+      2.734,
+      0.003,
+      0,
+      0,
+      0.012
+    ],
+    "meanS": 0.249,
+    "meanV": 0.422,
+    "saturationPct": [
+      48.414,
+      27.08,
+      22.377,
+      2.103,
+      0.026
+    ],
+    "valuePct": [
+      4.689,
+      42.251,
+      42.306,
+      10.601,
+      0.152
+    ],
+    "changedPixels": 91784,
+    "contrastMean8": 27.135,
+    "lowLumaContrastPct": 47.632,
+    "playerBounds": [
+      797,
+      541,
+      1122,
+      1079
+    ],
+    "bloom": {
+      "meanDeltaLuma8": 0,
+      "pixelsDeltaAtLeast2Pct": 0
+    },
+    "volumetric": {
+      "meanDeltaLuma8": 16.544,
+      "pixelsDeltaAtLeast2Pct": 94.878
+    }
+  },
+  "05-gallery-top": {
+    "dominantHueStart": 180,
+    "huePct": [
+      1.621,
+      3.973,
+      0.158,
+      0.119,
+      0.076,
+      0.772,
+      79.744,
+      0.472,
+      0,
+      0,
+      0.002,
+      0.204
+    ],
+    "meanS": 0.355,
+    "meanV": 0.38,
+    "saturationPct": [
+      25.913,
+      18.725,
+      47.17,
+      8.166,
+      0.027
+    ],
+    "valuePct": [
+      6.25,
+      59.322,
+      28.616,
+      5.578,
+      0.234
+    ],
+    "changedPixels": 1421,
+    "contrastMean8": 53.64,
+    "lowLumaContrastPct": 0,
+    "playerBounds": [
+      1215,
+      606,
+      1273,
+      644
+    ],
+    "bloom": {
+      "meanDeltaLuma8": 0,
+      "pixelsDeltaAtLeast2Pct": 0
+    },
+    "volumetric": {
+      "meanDeltaLuma8": 1.632,
+      "pixelsDeltaAtLeast2Pct": 17.806
+    }
+  },
+  "06-loading": {
+    "dominantHueStart": 180,
+    "huePct": [
+      16.894,
+      5.433,
+      0.006,
+      0.001,
+      0.001,
+      0.02,
+      58.875,
+      14.435,
+      0.065,
+      0.04,
+      0.13,
+      4.035
+    ],
+    "meanS": 0.503,
+    "meanV": 0.297,
+    "saturationPct": [
+      0.493,
+      12.373,
+      60.093,
+      26.982,
+      0.06
+    ],
+    "valuePct": [
+      18.045,
+      75.162,
+      5.136,
+      1.42,
+      0.238
+    ],
+    "changedPixels": 72601,
+    "contrastMean8": 44.924,
+    "lowLumaContrastPct": 33.216,
+    "playerBounds": [
+      799,
+      658,
+      1196,
+      1079
+    ],
+    "bloom": {
+      "meanDeltaLuma8": 0,
+      "pixelsDeltaAtLeast2Pct": 0
+    },
+    "volumetric": {
+      "meanDeltaLuma8": 0.589,
+      "pixelsDeltaAtLeast2Pct": 5.462
+    }
+  }
+}
