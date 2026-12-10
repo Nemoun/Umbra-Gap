@@ -427,7 +427,32 @@ void Renderer::verifyDepth(int width, int height) const {
 }
 
 void Renderer::drawOpaqueScene(const SceneSnapshot& scene, float eyeHeight) const {
-    for (const SceneBox& box : scene.boxes) {
+    drawOpaqueBoxes(scene.boxes, eyeHeight);
+}
+
+bool Renderer::intersectsCamera(const Transform& bounds, const CameraView& view, float aspect) {
+    const Vec3 offset{bounds.center.x - view.eye.x, bounds.center.y - view.eye.y, bounds.center.z - view.eye.z};
+    const auto extent = [&](Vec3 axis) {
+        return std::abs(axis.x) * bounds.halfSize.x + std::abs(axis.y) * bounds.halfSize.y +
+               std::abs(axis.z) * bounds.halfSize.z;
+    };
+    const float depth = dot(offset, view.forward);
+    const float depthExtent = extent(view.forward);
+    if (depth - depthExtent > cameraFar || depth + depthExtent < cameraNear) return false;
+    const auto sideVisible = [&](Vec3 direction, float tangent) {
+        for (float sign : {-1.0f, 1.0f}) {
+            const Vec3 plane{tangent * view.forward.x + sign * direction.x,
+                             tangent * view.forward.y + sign * direction.y,
+                             tangent * view.forward.z + sign * direction.z};
+            if (dot(offset, plane) + extent(plane) < -.002f) return false;
+        }
+        return true;
+    };
+    return sideVisible(view.right, aspect / cameraFocal) && sideVisible(view.up, 1.0f / cameraFocal);
+}
+
+void Renderer::drawOpaqueBoxes(const SceneBoxes& boxes, float eyeHeight) const {
+    for (const SceneBox& box : boxes) {
         if (box.cutawayAbove && eyeHeight >= box.transform.center.y - box.transform.halfSize.y) continue;
         if (box.visualOnly && !museumArt_) continue;
         if (box.opacity >= 1.0f) {
@@ -513,12 +538,12 @@ void Renderer::drawParticles(const std::vector<EventParticle>& particles, const 
     glDisable(GL_BLEND);
 }
 
-void Renderer::drawGlass(const SceneSnapshot& scene, float eyeHeight) const {
+void Renderer::drawGlass(const SceneBoxes& boxes, float eyeHeight) const {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glEnable(GL_CULL_FACE);
     glDepthMask(GL_FALSE);
-    for (const SceneBox& box : scene.boxes) {
+    for (const SceneBox& box : boxes) {
         if (box.cutawayAbove && eyeHeight >= box.transform.center.y - box.transform.halfSize.y) continue;
         if (box.opacity < 1.0f) {
             glUniform1f(opacityLocation_, box.opacity);
@@ -643,8 +668,9 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
                             const Transform& player, bool showDepth,
                             const std::vector<GuardAI>& guards, std::optional<DecoyPose> decoy,
                             const std::optional<Transform>& exhibit, const std::optional<Transform>& exit,
-                            const SceneOverlay& overlay) {
+                            const SceneOverlay& overlay, const SceneBoxes* cameraBoxes) {
     const SceneLight& light = scene.lights[0];
+    const SceneBoxes& surfaces = cameraBoxes ? *cameraBoxes : scene.boxes;
     const auto matrices = updateShadows(scene, &player, 1, showDepth);
     submitLightProbes(scene, matrices, &player, 1);
     if (showDepth) {
@@ -673,7 +699,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     } else {
         beginFrame(width, height, view);
     }
-    glUniform1i(useLightingLocation_, GL_TRUE);
+    glUniform1i(useLightingLocation_, geometryPreview_ ? GL_FALSE : GL_TRUE);
     glUniform1i(artMoonLocation_, artMoon);
     if (artMoon) artMoonShadow_.bindDepthTexture(8);
     glActiveTexture(GL_TEXTURE0);
@@ -696,7 +722,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         setVector(accentRadiance_, lamp.radiance);
         glUniform4f(accentWall_, lamp.wallNormal.x, lamp.wallNormal.y, lamp.wallNormal.z, lamp.wallDistance);
     }
-    drawOpaqueScene(scene, view.eye.y);
+    drawOpaqueBoxes(surfaces, view.eye.y);
     for (const auto& emitter : overlay.monitorEmitters) drawOptic(emitter, false);
     // A retracted camera can sit inside the avatar's silhouette.
     constexpr float nearPlane = 0.10f;
@@ -815,8 +841,8 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     for (const auto& point : overlay.blockedPoints) {
         drawBox(point.center, point.halfSize, point.yaw, 1.0f, {0.4f, 1.4f, 0.6f});
     }
-    glUniform1i(useLightingLocation_, GL_TRUE);
-    drawGlass(scene, view.eye.y);
+    glUniform1i(useLightingLocation_, geometryPreview_ ? GL_FALSE : GL_TRUE);
+    drawGlass(surfaces, view.eye.y);
     if (overlay.particles) drawParticles(*overlay.particles, view);
     if (postProcessing_) postProcess_.present(postEffects_);
 }

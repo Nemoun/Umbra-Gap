@@ -44,11 +44,12 @@ public:
     void drawBox(Vec3 center, Vec3 halfSize, float yaw = 0.0f, float brightness = 1.0f,
                  Vec3 tint = {1.0f, 1.0f, 1.0f}) const;
     void drawOpaqueScene(const SceneSnapshot& scene, float eyeHeight = 0.0f) const;
+    static bool intersectsCamera(const Transform& bounds, const CameraView& view, float aspect);
     void drawLitScene(int width, int height, const CameraView& view, const SceneSnapshot& scene,
                       const Transform& player, bool showDepth,
                       const std::vector<GuardAI>& guards, std::optional<DecoyPose> decoy,
                       const std::optional<Transform>& exhibit, const std::optional<Transform>& exit,
-                      const SceneOverlay& overlay = {});
+                      const SceneOverlay& overlay = {}, const SceneBoxes* cameraBoxes = nullptr);
     bool captureLightProbes(const SceneSnapshot& scene, const Transform* players, int count);
     std::optional<LightProbeResult> pollLightProbes(const SceneSnapshot& scene);
     void setShadowCaching(bool enabled) { shadowCaching_ = enabled; }
@@ -57,6 +58,7 @@ public:
     void setPostEffects(PostEffects effects) { postEffects_ = effects; }
     void setWallLamp(bool enabled) { wallLamp_ = enabled; }
     void setMuseumArt(bool enabled) { museumArt_ = enabled; }
+    void setGeometryPreview(bool enabled) { geometryPreview_ = enabled; }
     void setMaterialComparison(bool normalMaps, bool roughnessOverride) {
         normalMaps_ = normalMaps;
         roughnessOverride_ = roughnessOverride;
@@ -89,7 +91,8 @@ private:
     void drawCharacter(Vec3 feet, float yaw, float height, CharacterPose pose, bool guard) const;
     void prepareGeometry(int width, int height, const CameraView& view, bool hdr) const;
     void drawParticles(const std::vector<EventParticle>& particles, const CameraView& view) const;
-    void drawGlass(const SceneSnapshot& scene, float eyeHeight) const;
+    void drawOpaqueBoxes(const SceneBoxes& boxes, float eyeHeight) const;
+    void drawGlass(const SceneBoxes& boxes, float eyeHeight) const;
     void renderMoonCasters(const SceneSnapshot& scene, const ShadowMatrix& matrix, const Transform& player,
                            const std::vector<GuardAI>& guards, const SceneOverlay& overlay);
     ShadowMatrices updateShadows(const SceneSnapshot& scene, const Transform* players, int count,
@@ -120,6 +123,7 @@ private:
     bool postProcessing_ = false;
     bool wallLamp_ = true;
     bool museumArt_ = false;
+    bool geometryPreview_ = false;
     bool normalMaps_ = true;
     bool roughnessMasks_ = true;
     bool reflections_ = true;

@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('route', 'benchmark', 'shots')][string]$Mode = 'route',
+    [ValidateSet('route', 'benchmark', 'shots', 'v2-benchmark', 'v2-shots')][string]$Mode = 'route',
     [string]$Build = 'build',
     [string]$Output = 'docs/audit',
     [ValidateSet('reference', 'short', 'search')][string]$Route = 'short'
@@ -33,6 +33,25 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $rawPath = Join-Path $buildPath 'museum-audit-data'
 $null = New-Item -ItemType Directory -Force $rawPath
+if ($Mode -eq 'v2-benchmark') {
+    $replay = Join-Path $rawPath 'museum-v2-route.txt'
+    & (Join-Path $buildPath 'tests/museum_v2_geometry.exe') (Join-Path $repo 'assets/levels/museum-v2.json') $replay
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    & $executable $Mode $rawPath $replay
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    & node (Join-Path $PSScriptRoot 'museum-audit.js') v2-benchmark $rawPath $outputPath
+    exit $LASTEXITCODE
+}
+if ($Mode -eq 'v2-shots') {
+    & $executable v2-verify-unlock $rawPath $Route
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    foreach ($phase in @('before', 'after')) {
+        & $executable "v2-shots-$phase" $rawPath $Route
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
+    & node (Join-Path $PSScriptRoot 'museum-audit.js') v2-shots $rawPath $outputPath
+    exit $LASTEXITCODE
+}
 & $executable $Mode $rawPath $Route
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($Mode -eq 'shots') {

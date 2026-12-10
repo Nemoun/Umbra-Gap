@@ -264,6 +264,43 @@ function shots(input, output) {
     fs.writeFileSync(path.join(output, 'shots-metrics.json'), JSON.stringify(data, null, 2) + '\n');
 }
 
+function sampleStats(values) {
+    const sorted = values.slice().sort((a, b) => a - b);
+    const middle = Math.floor(sorted.length / 2);
+    return {min: round(sorted[0]), median: round(sorted.length % 2 ? sorted[middle] :
+        (sorted[middle - 1] + sorted[middle]) / 2),
+    p95: round(sorted[Math.ceil(sorted.length * 0.95) - 1]), max: round(sorted.at(-1))};
+}
+
+function grayboxStats(input, output) {
+    const [, ...lines] = fs.readFileSync(path.join(input, 'v2-benchmark.csv'), 'utf8').trim().split(/\r?\n/);
+    const rows = lines.map(line => line.split(',').map(Number));
+    const stats = samples => ({frames: samples.length, frameMs: sampleStats(samples.map(row => row[10])),
+        sceneDraws: sampleStats(samples.map(row => row[7])), allDraws: sampleStats(samples.map(row => row[8])),
+        shadowUpdates: Math.max(...samples.map(row => row[9]))});
+    const results = [];
+    for (const cull of [1, 0]) {
+        for (const run of [1, 2, 3]) {
+            const samples = rows.filter(row => row[0] === cull && row[1] === run);
+            if (!samples.length || samples.at(-1)[2] !== 8) throw Error('Incomplete graybox benchmark');
+            const sections = Array.from({length: 8}, (_, index) => {
+                const section = samples.filter(row => row[2] === index + 1);
+                if (!section.length) throw Error(`Missing graybox segment ${index + 1}`);
+                return {section: `D${index}-D${index + 1}`, ...stats(section)};
+            });
+            results.push({cull: Boolean(cull), run, meters: samples.at(-1)[6], ...stats(samples), sections});
+        }
+    }
+    const summary = path.join(output, 'v2-performance.json');
+    fs.writeFileSync(summary, JSON.stringify(results, null, 2) + '\n');
+    for (const run of results) {
+        console.log(`Cull ${run.cull}, run ${run.run}: ${run.frameMs.median}/${run.frameMs.p95} ms median/P95, ${run.sceneDraws.median}/${run.sceneDraws.p95} scene draws`);
+    }
+    if (results.some(run => run.cull && (run.frameMs.p95 > 4.5 || run.sections.some(section => section.frameMs.p95 > 4.5)))) {
+        throw Error('Graybox performance exceeded 4.5 ms P95');
+    }
+}
+
 function replayStats(file) {
     const [header, ...lines] = fs.readFileSync(file, 'utf8').trim().split(/\r?\n/);
     const fields = header.split(',');
@@ -274,13 +311,7 @@ function replayStats(file) {
     const distance = samples => round(samples.reduce((sum, row) => sum + row.moved_m, 0));
     const walk = rows.filter(row => !row.held && row.moved_m >= 0.0001);
     const drag = rows.filter(row => row.held && row.moved_m >= 0.0001);
-    const stats = values => {
-        const sorted = values.slice().sort((a, b) => a - b);
-        const middle = Math.floor(sorted.length / 2);
-        return {min: round(sorted[0]), median: round(sorted.length % 2 ? sorted[middle] :
-            (sorted[middle - 1] + sorted[middle]) / 2),
-        p95: round(sorted[Math.ceil(sorted.length * 0.95) - 1]), max: round(sorted.at(-1))};
-    };
+    const stats = sampleStats;
     const sections = [...new Set(rows.map(row => row.section))].map(section => {
         const matches = rows.filter(row => row.section === section);
         const last = matches.at(-1);
@@ -305,5 +336,14 @@ function replayStats(file) {
 const [mode = 'inventory', input, output] = process.argv.slice(2);
 if (mode === 'inventory') process.stdout.write(JSON.stringify(inventory(), null, 2) + '\n');
 else if (mode === 'shots' && input && output) shots(input, output);
+else if (mode === 'v2-shots' && input && output) {
+    for (const view of ['overview', 'courtyard_overlap', 'plan']) {
+        for (const phase of ['before', 'after']) {
+            const name = `${phase}_${view}`;
+            savePng(path.join(output, `${name}.png`), readFrame(input, name));
+        }
+    }
+}
+else if (mode === 'v2-benchmark' && input && output) grayboxStats(input, output);
 else if (mode === 'replay' && input) process.stdout.write(JSON.stringify(replayStats(input), null, 2) + '\n');
-else throw new Error('Usage: node tools/museum-audit.js inventory | shots RAW_DIR OUTPUT_DIR | replay CSV');
+else throw new Error('Usage: node tools/museum-audit.js inventory | shots RAW_DIR OUTPUT_DIR | v2-shots RAW_DIR OUTPUT_DIR | v2-benchmark RAW_DIR OUTPUT_DIR | replay CSV');

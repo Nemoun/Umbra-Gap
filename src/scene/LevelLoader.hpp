@@ -38,6 +38,12 @@ struct CoverTrack {
     float maxX;
 };
 
+struct LevelRegion {
+    std::string name;
+    PlayerSpawn spawn;
+    std::vector<ObjectId> geometry;
+};
+
 struct LevelDefinition {
     SceneBoxes boxes;
     SceneLight light;
@@ -51,6 +57,7 @@ struct LevelDefinition {
     std::vector<CoverTrack> coverTracks;
     std::optional<SceneLight> moon;
     std::optional<WallLamp> accent;
+    std::vector<LevelRegion> regions;
 };
 
 LevelDefinition loadLevel(const std::filesystem::path& path, const std::string& name);

@@ -209,6 +209,31 @@ LevelDefinition decodeLevel(const Field& level) {
     definition.exit = transform(level.at("exit"));
     const auto spawn = level.at("playerSpawn");
     definition.playerSpawn = {spawn.at("position").vector(), spawn.at("yaw").number() * radians};
+    if (level.has("regions")) {
+        const auto regions = level.at("regions");
+        std::unordered_set<std::string> names;
+        std::unordered_set<std::uint32_t> regionGeometry;
+        for (std::size_t i = 0; i < regions.size(); ++i) {
+            const auto region = regions.at(i);
+            auto name = region.at("name").text();
+            if (name.empty() || !names.insert(name).second) {
+                region.at("name").fail("expected a unique nonempty region name");
+            }
+            LevelRegion entry{std::move(name), {region.at("position").vector(), region.at("yaw").number() * radians}, {}};
+            if (region.has("geometry")) {
+                const auto geometry = region.at("geometry");
+                for (std::size_t j = 0; j < geometry.size(); ++j) {
+                    const auto reference = geometry.at(j);
+                    const auto id = reference.id();
+                    if (!ids.count(id) || !regionGeometry.insert(id).second) {
+                        reference.fail("expected an existing entity used by only one region");
+                    }
+                    entry.geometry.push_back(static_cast<ObjectId>(id));
+                }
+            }
+            definition.regions.push_back(std::move(entry));
+        }
+    }
 
     const auto lights = level.at("lights");
     if (lights.size() != 1) {

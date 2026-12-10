@@ -20,9 +20,14 @@ enum class RunMode {
     Milestone18Test, Milestone19Test, Milestone20Test, Milestone22Test, Milestone23Test, Milestone24Test
 };
 
+struct GrayboxOptions {
+    std::string region;
+    bool unlock = false;
+};
+
 class Application {
 public:
-    explicit Application(RunMode mode);
+    explicit Application(RunMode mode, std::optional<GrayboxOptions> graybox = std::nullopt);
     void run();
 
 private:
@@ -74,9 +79,20 @@ private:
     void drawSessionPanel(int width, int height);
     void resetPlayer();
     void updateExposureTitle(double now);
+    LevelDefinition readLevel(const std::string& name) const;
+    void buildGrayboxRegions();
+    SceneBoxes grayboxCameraBoxes(const SceneBoxes& boxes, const CameraView& view, float aspect) const;
+
+    struct GrayboxRegion {
+        Transform bounds;
+        std::vector<std::size_t> indices;
+    };
 
     RunMode mode_;
     std::filesystem::path assetRoot_;
+    std::optional<GrayboxOptions> graybox_;
+    std::vector<GrayboxRegion> grayboxRegions_;
+    bool cullGraybox_ = true;
     std::string levelName_ = "exhibition";
     Window window_;
     Renderer renderer_;

@@ -83,6 +83,12 @@ constexpr Shot shots[] = {
     {"06-loading", {6.85f, 2.10f, -8.35f}, {-3.5f, 1.1f, -9.6f}, {3.9f, 0, -8.7f}, -1.5708f}
 };
 
+constexpr Shot grayboxShots[] = {
+    {"overview", {3, 64, -20}, {3, 0, -20}, {}, 0},
+    {"courtyard_overlap", {6, 18, -1}, {6, 0, -1}, {}, 0},
+    {"plan", {3, 53, -27}, {3, 0, -27}, {}, 0},
+};
+
 CameraView camera(const Shot& shot) {
     const Vec3 forward = unit({shot.focus.x - shot.eye.x, shot.focus.y - shot.eye.y, shot.focus.z - shot.eye.z});
     const Vec3 referenceUp = shot.eye.x == shot.focus.x && shot.eye.z == shot.focus.z
@@ -98,6 +104,141 @@ void rawFrame(const std::filesystem::path& path) {
     std::ofstream output(path, std::ios::binary);
     if (!output.write(reinterpret_cast<const char*>(pixels.data()), pixels.size()))
         throw std::runtime_error("Cannot save " + path.string());
+}
+
+void captureGraybox(Application& app, const std::filesystem::path& output, bool after) {
+    for (const auto& shot : grayboxShots) {
+        auto view = camera(shot);
+        view.hidePlayer = true;
+        auto scene = app.world_.snapshot();
+        scene.lights = {};
+        auto render = [&](bool cull) {
+            const auto boxes = cull ? app.grayboxCameraBoxes(scene.boxes, view, float(width) / height) : SceneBoxes{};
+            app.renderer_.drawLitScene(width, height, view, scene, {}, false, {}, {}, {}, {}, {}, cull ? &boxes : nullptr);
+        };
+        render(after);
+        rawFrame(output / (std::string(after ? "after_" : "before_") + shot.name + ".bgra"));
+        if (after) {
+            std::vector<unsigned char> culled(width * height * 4), full(culled.size());
+            glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, culled.data());
+            render(false);
+            glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, full.data());
+            if (culled != full) throw std::runtime_error(std::string("Culling changes pixels at ") + shot.name);
+        }
+    }
+}
+
+void verifyGrayboxPreview(Application& app) {
+    const auto original = app.world_.definition().playerSpawn.position;
+    const auto glass = app.world_.transform(ObjectId::DisplayGlass);
+    InputActions input;
+    input.forward = 1;
+    input.pause = true;
+    app.advance(step, input);
+    input.pause = false;
+    app.advance(.1, input);
+    if (planar(original, app.player_.position()) > .0001f) throw std::runtime_error("Graybox moved while paused");
+    input.pause = true;
+    app.advance(step, input);
+    input.pause = false;
+    input.switchLevel = true;
+    app.advance(.1, input);
+    if (app.levelName_ != "museum-v2" || planar(original, app.player_.position()) < .01f || app.caseOpen_) {
+        throw std::runtime_error("Graybox preview controls or default lock state changed");
+    }
+    input = {};
+    input.resetScene = true;
+    app.advance(step, input);
+    if (planar(original, app.player_.position()) > .0001f || app.world_.transform(ObjectId::DisplayGlass).center.y != glass.center.y) {
+        throw std::runtime_error("Graybox reset did not restore its spawn and case");
+    }
+}
+
+void verifyGrayboxUnlock(Application& app) {
+    const Vec3 spawn = app.world_.definition().playerSpawn.position;
+    const float raised = app.world_.transform(ObjectId::DisplayGlass).center.y;
+    if (planar(spawn, {17.8f, 0, -39.6f}) > .001f || !app.caseOpen_ || raised < 3.0f) {
+        throw std::runtime_error("Graybox debug start or case unlock did not apply");
+    }
+    app.player_.spawn({28, 0, -52}, 0);
+    InputActions use;
+    use.interact = true;
+    app.advance(step, use);
+    if (app.grab_.held() != static_cast<ObjectId>(54)) throw std::runtime_error("Graybox debug grab is unavailable");
+    app.camera_.face(-1.5707963f);
+    InputActions drag;
+    drag.forward = 1;
+    app.advance(.15, drag);
+    if (app.player_.position().x > 27.9f) throw std::runtime_error("Graybox debug track did not move the player");
+    InputActions reset;
+    reset.resetScene = true;
+    app.advance(step, reset);
+    if (planar(spawn, app.player_.position()) > .001f || app.grab_.held() ||
+        app.world_.transform(static_cast<ObjectId>(54)).center.x != 28 ||
+        app.world_.transform(ObjectId::DisplayGlass).center.y != raised) {
+        throw std::runtime_error("Graybox debug reset did not restore the selected spawn and props");
+    }
+    std::cout << "Graybox debug start H, unlock, grab, and reset passed\n";
+}
+
+void benchmarkGraybox(Application& app, const std::filesystem::path& output, const std::filesystem::path& routeFile) {
+    struct Waypoint { int section; Vec3 feet; };
+    std::vector<Waypoint> route;
+    std::ifstream file(routeFile);
+    Waypoint next{};
+    while (file >> next.section >> next.feet.x >> next.feet.z) route.push_back(next);
+    if (route.empty() || !file.eof() || route.back().section != 8) throw std::runtime_error("Missing or invalid graybox route");
+    verifyGrayboxPreview(app);
+    useProgram = __glewUseProgram;
+    __glewUseProgram = recordProgram;
+    sceneProgram = app.renderer_.shader_.handle_;
+    std::ofstream csv(output / "v2-benchmark.csv");
+    if (!csv) throw std::runtime_error("Cannot open graybox benchmark CSV");
+    csv << "cull,run,section,tick,x,z,distance_m,scene_draws,all_draws,shadow_updated,frame_ms\n";
+    for (const bool cull : {true, false}) {
+        app.cullGraybox_ = cull;
+        for (int run = 1; run <= 3; ++run) {
+            InputActions reset;
+            reset.resetScene = true;
+            app.advance(step, reset);
+            for (int i = 0; i < 90; ++i) {
+                app.drawFrame(width, height);
+                app.drawSessionPanel(width, height);
+            }
+            glFinish();
+            int tick = 0;
+            double distance = 0;
+            for (const auto& waypoint : route) {
+                for (int attempt = 0;; ++attempt) {
+                    const auto from = app.player_.position();
+                    const float remaining = planar(from, waypoint.feet);
+                    if (remaining < .0004f) break;
+                    if (attempt >= 1800) throw std::runtime_error("Replay stuck in segment " + std::to_string(waypoint.section) +
+                        " at " + std::to_string(from.x) + ", " + std::to_string(from.z) + " aiming at " +
+                        std::to_string(waypoint.feet.x) + ", " + std::to_string(waypoint.feet.z));
+                    const auto begin = std::chrono::steady_clock::now();
+                    app.camera_.face(std::atan2(waypoint.feet.x - from.x, from.z - waypoint.feet.z));
+                    InputActions input;
+                    input.forward = std::min(1.0f, remaining / float(3 * step));
+                    app.advance(step, input);
+                    surfaceDraws = allDraws = 0;
+                    app.drawFrame(width, height);
+                    app.drawSessionPanel(width, height);
+                    glFinish();
+                    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
+                    const auto after = app.player_.position();
+                    distance += planar(from, after);
+                    csv << cull << ',' << run << ',' << waypoint.section << ',' << ++tick << ',' << after.x << ',' << after.z
+                        << ',' << distance << ',' << surfaceDraws << ',' << allDraws << ','
+                        << app.renderer_.shadowStats().updated << ',' << ms << '\n';
+                }
+            }
+            Vec3 exit = app.world_.definition().exit.center;
+            if (planar(app.player_.position(), exit) > .005f) throw std::runtime_error("Graybox replay did not reach D8 landing");
+            std::cout << "Graybox cull=" << cull << " run=" << run << ": " << distance << " m / " << tick << " frames\n";
+        }
+    }
+    if (!csv) throw std::runtime_error("Cannot write graybox benchmark CSV");
 }
 
 void measureHud(std::ostream& csv, const char* shot, const std::string& text) {
@@ -398,13 +539,27 @@ int main(int argc, char** argv) {
         if (argc != 4) throw std::runtime_error("usage: museum-audit MODE OUTPUT ROUTE");
         const std::string mode = argv[1], route = argv[3];
         const std::filesystem::path output = argv[2];
-        Application app(RunMode::Milestone19Test);
+        const bool graybox = mode == "v2-benchmark" || mode == "v2-shots-after" || mode == "v2-verify-unlock";
+        std::optional<GrayboxOptions> preview;
+        if (graybox) preview.emplace();
+        if (mode == "v2-verify-unlock") preview = GrayboxOptions{"H", true};
+        Application app(RunMode::Milestone19Test, preview);
         auto* window = app.window_.handle();
         glfwSetWindowSize(window, width, height);
         int w = 0, h = 0;
         glfwGetFramebufferSize(window, &w, &h);
         if (w != width || h != height) throw std::runtime_error("1080p framebuffer unavailable");
         std::cout << glGetString(GL_RENDERER) << " | " << glGetString(GL_VERSION) << '\n';
+        if (mode == "v2-verify-unlock") { verifyGrayboxUnlock(app); return 0; }
+        if (mode == "v2-benchmark") { benchmarkGraybox(app, output, route); return 0; }
+        if (mode == "v2-shots-before" || mode == "v2-shots-after") {
+            app.renderer_.setMuseumArt(false);
+            app.renderer_.setGeometryPreview(true);
+            app.renderer_.setPostProcessing(false);
+            app.renderer_.setVolumetricLighting(false);
+            captureGraybox(app, output, graybox);
+            return 0;
+        }
         InputActions start;
         start.confirm = true;
         app.advance(step, start);

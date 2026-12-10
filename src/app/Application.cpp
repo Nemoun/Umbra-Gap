@@ -71,28 +71,94 @@ std::filesystem::path assetDirectory() {
 }
 }
 
-Application::Application(RunMode mode)
-    : mode_(mode), assetRoot_(assetDirectory()),
-      levelName_(mode == RunMode::Interactive || mode == RunMode::Milestone13Test ||
+Application::Application(RunMode mode, std::optional<GrayboxOptions> graybox)
+    : mode_(mode), assetRoot_(assetDirectory()), graybox_(std::move(graybox)),
+      levelName_(graybox_ ? "museum-v2" : (mode == RunMode::Interactive || mode == RunMode::Milestone13Test ||
                   mode == RunMode::Milestone14Test || mode == RunMode::Milestone15Test ||
                   mode == RunMode::Milestone17Test || mode == RunMode::Milestone18Test ||
-                  (mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test || mode == RunMode::Milestone22Test || mode == RunMode::Milestone23Test || mode == RunMode::Milestone24Test) ? "museum" : "exhibition"),
+                  (mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test || mode == RunMode::Milestone22Test || mode == RunMode::Milestone23Test || mode == RunMode::Milestone24Test) ? "museum" : "exhibition")),
       window_(mode != RunMode::Interactive), renderer_(assetRoot_), session_(usesSession()),
-      world_(loadLevel(assetRoot_ / "levels/museum.json", levelName_)) {
+      world_(readLevel(levelName_)) {
     resetPlayer();
-    const bool useArt = mode == RunMode::Interactive || mode == RunMode::Milestone18Test ||
-                        mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test || mode == RunMode::Milestone22Test || mode == RunMode::Milestone23Test || mode == RunMode::Milestone24Test;
+    if (graybox_) buildGrayboxRegions();
+    const bool useArt = !graybox_ && (mode == RunMode::Interactive || mode == RunMode::Milestone18Test ||
+                        mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test || mode == RunMode::Milestone22Test || mode == RunMode::Milestone23Test || mode == RunMode::Milestone24Test);
     const bool usePost = useArt || mode == RunMode::Milestone17Test;
     volumetricLighting_ = usePost || mode == RunMode::Milestone16Test;
     renderer_.setVolumetricLighting(volumetricLighting_);
     renderer_.setPostProcessing(usePost);
     renderer_.setMuseumArt(useArt);
+    renderer_.setGeometryPreview(graybox_.has_value());
     updateExposureTitle(0.0);
+}
+
+LevelDefinition Application::readLevel(const std::string& name) const {
+    auto level = loadLevel(assetRoot_ / (graybox_ ? "levels/museum-v2.json" : "levels/museum.json"), name);
+    if (graybox_ && !graybox_->region.empty()) {
+        const auto region = std::find_if(level.regions.begin(), level.regions.end(),
+            [this](const LevelRegion& candidate) { return candidate.name == graybox_->region; });
+        if (region == level.regions.end()) throw std::runtime_error("Unknown graybox region: " + graybox_->region);
+        level.playerSpawn = region->spawn;
+    }
+    return level;
+}
+
+void Application::buildGrayboxRegions() {
+    grayboxRegions_.clear();
+    const auto& boxes = world_.boxes();
+    for (const auto& region : world_.definition().regions) {
+        if (region.geometry.empty()) continue;
+        GrayboxRegion group{};
+        for (std::size_t i = 0; i < boxes.size(); ++i) {
+            const auto& box = boxes[i];
+            if (std::find(region.geometry.begin(), region.geometry.end(), box.id) == region.geometry.end()) continue;
+            const auto [c, h, yaw] = box.transform;
+            if (group.indices.empty()) {
+                group.bounds = box.transform;
+            } else {
+                const auto [center, half, rotation] = group.bounds;
+                const Vec3 min{std::min(center.x - half.x, c.x - h.x), std::min(center.y - half.y, c.y - h.y),
+                               std::min(center.z - half.z, c.z - h.z)};
+                const Vec3 max{std::max(center.x + half.x, c.x + h.x), std::max(center.y + half.y, c.y + h.y),
+                               std::max(center.z + half.z, c.z + h.z)};
+                group.bounds = {{(min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2},
+                                {(max.x - min.x) / 2, (max.y - min.y) / 2, (max.z - min.z) / 2}};
+            }
+            group.indices.push_back(i);
+        }
+        grayboxRegions_.push_back(std::move(group));
+    }
+}
+
+SceneBoxes Application::grayboxCameraBoxes(const SceneBoxes& boxes, const CameraView& view, float aspect) const {
+    // Preserve original submission order for transparency. Ungrouped objects
+    // include movable props and always use the current world snapshot.
+    std::vector<bool> candidate(boxes.size(), true);
+    for (const auto& group : grayboxRegions_) {
+        if (!Renderer::intersectsCamera(group.bounds, view, aspect)) {
+            for (const auto index : group.indices) candidate[index] = false;
+        }
+    }
+    SceneBoxes visible;
+    visible.reserve(boxes.size());
+    for (std::size_t i = 0; i < boxes.size(); ++i) {
+        const auto& box = boxes[i];
+        if (candidate[i] && (box.transform.yaw != 0 || Renderer::intersectsCamera(box.transform, view, aspect))) {
+            visible.push_back(box);
+        }
+    }
+    return visible;
 }
 
 void Application::resetPlayer() {
     caseOpen_ = !world_.definition().caseSwitch;
     caseLiftProgress_ = 1.0f;
+    if (graybox_ && graybox_->unlock && !caseOpen_) {
+        caseOpen_ = true;
+        auto glass = world_.transform(ObjectId::DisplayGlass);
+        glass.center.y += 2.2f;
+        world_.setTransform(ObjectId::DisplayGlass, glass);
+    }
     const auto& spawn = world_.definition().playerSpawn;
     player_.spawn(spawn.position, spawn.yaw);
     const bool firstPerson = camera_.firstPerson();
@@ -277,12 +343,12 @@ void Application::advance(double elapsed, const InputActions& actions) {
         const std::size_t next = guardView_ ? *guardView_ + 1 : 0;
         guardView_ = next < guards_.size() ? std::optional<std::size_t>{next} : std::nullopt;
     }
-    moveCratePending_ = moveCratePending_ != actions.moveCrate;
-    interactPending_ = !guardView_ && (interactPending_ != actions.interact);
-    decoyPending_ = !guardView_ && (decoyPending_ || actions.throwDecoy);
+    moveCratePending_ = !graybox_ && (moveCratePending_ != actions.moveCrate);
+    interactPending_ = (!graybox_ || graybox_->unlock) && !guardView_ && (interactPending_ != actions.interact);
+    decoyPending_ = !graybox_ && !guardView_ && (decoyPending_ || actions.throwDecoy);
     resetScenePending_ = resetScenePending_ || actions.resetScene || !session_.playing();
-    switchLevelPending_ = switchLevelPending_ != actions.switchLevel;
-    toggleLightPending_ = toggleLightPending_ != actions.toggleLight;
+    switchLevelPending_ = !graybox_ && (switchLevelPending_ != actions.switchLevel);
+    toggleLightPending_ = !graybox_ && (toggleLightPending_ != actions.toggleLight);
     if (actions.holdPatrol) {
         holdPatrol_ = !holdPatrol_;
         nextExposureTitleUpdate_ = 0.0;
@@ -355,8 +421,9 @@ void Application::advance(double elapsed, const InputActions& actions) {
             resetScenePending_ = false;
             switchLevelPending_ = false;
             try {
-                world_.reload(loadLevel(assetRoot_ / "levels/museum.json", next));
+                world_.reload(readLevel(next));
                 levelName_ = next;
+                if (graybox_) buildGrayboxRegions();
             } catch (const std::exception& error) {
                 if (mode_ != RunMode::Interactive) {
                     throw;
@@ -532,6 +599,7 @@ void Application::addMonitorLights(SceneLights& lights) const {
 }
 
 bool Application::usesSession() const {
+    if (graybox_) return false;
     return mode_ == RunMode::Interactive || mode_ == RunMode::Milestone12Test ||
            mode_ == RunMode::Milestone13Test || mode_ == RunMode::Milestone14Test ||
            mode_ == RunMode::Milestone15Test || mode_ == RunMode::Milestone17Test ||
@@ -705,6 +773,10 @@ CameraView Application::currentView(const Transform& player) const {
         return camera_.view({player.center.x, player.center.y + 0.10f, player.center.z}, collision_);
     }
     CameraView view = fixedSceneView;
+    if (graybox_) {
+        view.eye = {player.center.x, 24.0f, player.center.z};
+        return view;
+    }
     if (levelName_ == "museum") {
         view.eye.x = std::clamp(player.center.x - 5.0f, 0.0f, 11.0f);
     }
@@ -728,8 +800,10 @@ void Application::drawFrame(int width, int height, bool useLighting) {
         const auto exhibit = showObjectives && !session_.carrying()
             ? std::optional<Transform>{world_.transform(world_.definition().objective)} : std::nullopt;
         const auto exit = showObjectives ? std::optional<Transform>{world_.definition().exit} : std::nullopt;
+        const bool cull = graybox_ && cullGraybox_;
+        const auto cameraBoxes = cull ? grayboxCameraBoxes(scene.boxes, view, static_cast<float>(width) / height) : SceneBoxes{};
         renderer_.drawLitScene(width, height, view, scene, player, showShadowDepth_, guards_,
-                               noises_.decoyPose(), exhibit, exit, sceneOverlay(scene, player));
+                               noises_.decoyPose(), exhibit, exit, sceneOverlay(scene, player), cull ? &cameraBoxes : nullptr);
         return;
     }
     renderer_.beginFrame(width, height, view);
@@ -738,6 +812,12 @@ void Application::drawFrame(int width, int height, bool useLighting) {
 }
 
 void Application::drawSessionPanel(int width, int height) {
+    if (graybox_ && session_.playing()) {
+        panel_.draw(width, height, "Museum v2 graybox", "Follow the rooms to the west exit.",
+                    graybox_->unlock ? "E  Grab  |  C  Overhead  |  R  Reset" : "C  Overhead  |  R  Reset  |  Esc  Pause",
+                    PanelPosition::TopLeft);
+        return;
+    }
     char result[96];
     std::snprintf(result, sizeof(result), "Time %.1f s  |  Alerts %d", session_.elapsed(), session_.alerts());
     switch (session_.state()) {
@@ -889,7 +969,7 @@ void Application::drawDebugPanel(int width, int height) {
 void Application::updateExposureTitle(double now) {
     const auto held = grab_.held();
     std::string baseTitle = "Umbra Gap | ";
-    baseTitle += areaName(levelName_, player_.position());
+    baseTitle += graybox_ ? "Museum v2 graybox" : areaName(levelName_, player_.position());
     if (held) {
         baseTitle += *held == ObjectId::LampStand ? " | Lamp held (E to release)" : " | Crate held (E to release)";
     }

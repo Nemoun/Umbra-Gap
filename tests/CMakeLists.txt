@@ -58,3 +58,18 @@ set_tests_properties(m23_interior_art PROPERTIES TIMEOUT 20)
 
 add_test(NAME m24_event_particles COMMAND umbra_gap --m24-test)
 set_tests_properties(m24_event_particles PROPERTIES TIMEOUT 20)
+
+set(museum_v2 "${CMAKE_SOURCE_DIR}/assets/levels/museum-v2.json")
+add_executable(museum_v2_geometry MuseumV2GeometryTest.cpp ../src/scene/LevelLoader.cpp
+    ../src/physics/CollisionWorld.cpp ../src/app/ThirdPersonCamera.cpp)
+target_include_directories(museum_v2_geometry SYSTEM PRIVATE ../third_party)
+target_compile_features(museum_v2_geometry PRIVATE cxx_std_17)
+target_link_options(museum_v2_geometry PRIVATE -static)
+add_test(NAME m27a_level_load COMMAND umbra_gap --validate-level "${museum_v2}" museum-v2)
+add_test(NAME m27a_geometry COMMAND museum_v2_geometry "${museum_v2}")
+set_tests_properties(m27a_geometry PROPERTIES TIMEOUT 30)
+
+find_program(UMBRA_NODE node)
+if(UMBRA_NODE)
+    add_test(NAME m27a_generated_level COMMAND "${UMBRA_NODE}" "${CMAKE_SOURCE_DIR}/tools/author-level-v2.js" --check)
+endif()
