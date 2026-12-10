@@ -71,6 +71,10 @@ struct SceneLight {
     Vec3 color{1.0f, 1.0f, 1.0f};
     bool directional = false;
     float visualIntensityScale = 1.0f;
+    std::uint32_t id = 0;
+    bool volumetric = false;
+    std::optional<ObjectId> breakableFixture;
+    bool broken = false;
 };
 
 inline constexpr int maxExposureLights = 4;
@@ -93,5 +97,16 @@ struct SceneSnapshot {
     SceneLights lights;
     std::optional<WallLamp> accent{};
     bool lampBroken = false;
+    // Legacy fixtures can still address their original spotlight. The v2
+    // color, probe and depth passes resolve the same logical ID to a slot.
+    int primarySlot() const {
+        for (int i = 0; i < maxExposureLights; ++i) {
+            if (lights[i].source == ObjectId::LampHead) return i;
+        }
+        for (int i = 0; i < maxExposureLights; ++i) {
+            if (lights[i].volumetric) return i;
+        }
+        return 0;
+    }
 };
 }

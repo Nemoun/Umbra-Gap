@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1794" height="1070" viewBox="-544 0 1794 1070" role="img" aria-labelledby="title desc">
-<title id="title">影隙关卡 v2 P1.1 总平面</title>
+<title id="title">影隙关卡 v2 总平面</title>
 <desc id="desc">庭院、花园、前厅、安保、修复间、主展厅、藏品厅、装卸廊共八区。蓝绿实线为主路线，蓝色虚线为参观支路，橙色为箱和灯的轨道，紫红虚线为守卫路线，红色斜线为监控带。深色实线为实体墙，短虚线为矮遮挡，点线为实体树篱，蓝色长短线为透视玻璃。</desc>
 <defs>
   <pattern id="grid" patternUnits="userSpaceOnUse" x="68" y="72" width="85" height="85"><path d="M 85 0 H 0 V 85" fill="none" stroke="#d7e3df" stroke-width="1"/></pattern>
@@ -40,7 +40,7 @@
 <rect x="-544" width="1794" height="1070" fill="#fafcf8"/>
 <rect x="-476" y="72" width="1209" height="935" fill="url(#grid)"/>
 <text x="-476" y="40" class="title">《影隙》关卡 v2　总平面</text>
-<text x="-475" y="61" class="subtitle">P1.1 待审  /  东向 X、北向 N  /  米  /  门洞按净开口标注</text>
+<text x="-475" y="61" class="subtitle">P2b 观察窗修订  /  东向 X、北向 N  /  米  /  门洞按净开口标注</text>
 <polygon id="A-W01" points="-476,1007 272,1007 272,820 68,820 68,888 -476,888" class="room land"/>
 <path id="A-W00" d="M-476 956 H-503.2 V908.4 H-476" fill="#e6ece0" stroke="#263e3a" stroke-width="2.4"/>
 <rect id="B-W01" x="68" y="582" width="204" height="238" class="room land"/>
@@ -49,11 +49,20 @@
 <rect x="527" y="429" width="204" height="221" class="room staff"/>
 <rect x="272" y="361" width="255" height="289" class="room public"/>
 <rect x="272" y="225" width="255" height="136" class="room public"/>
+<polygon id="F-observation" points="542.3,429 542.3,336.35 527,336.35 527,247.1 625.6,247.1 625.6,336.35 592.45,336.35 592.45,429" class="room staff"/>
+<line x1="544" y1="429" x2="590.75" y2="429" stroke="#f2ebdf" stroke-width="4"/>
+<line x1="527" y1="258.15" x2="527" y2="328.7" class="glass"/>
+<text x="533" y="323" class="small">W9</text>
+<text x="634" y="277" class="label">修复观察室</text>
+<text x="634" y="294" class="small">5.8 × 5.25 m</text>
 <rect x="68" y="89" width="544" height="136" class="room service"/>
 <rect x="-459" y="922.85" width="204" height="22.1" class="refuge"/>
 <rect x="229.5" y="714.6" width="42.5" height="102" class="refuge"/>
 <rect x="210.8" y="826.8" width="47.6" height="159.8" class="brightBand"/>
-<rect id="A-W02" x="204" y="820" width="6.8" height="169.15" class="wall"/>
+<rect id="A-W02" x="204" y="865.05" width="6.8" height="124.10" class="wall"/>
+<rect x="204" y="820" width="6.8" height="2.55" class="wall"/>
+<line x1="207.4" y1="822.55" x2="207.4" y2="865.05" class="glass"/>
+<text x="185" y="854" class="small">W8</text>
 <rect id="A-W03" x="258.4" y="820" width="13.6" height="169.15" class="wall"/>
 <rect id="A-W04" x="102" y="820" width="6.8" height="116.45" class="wall"/>
 <rect id="A-L01" x="102" y="931.35" width="108.8" height="5.1" class="low"/>
@@ -142,7 +151,8 @@
 <polyline points="153,946.65 198.05,995.95 217.6,995.95 234.6,985.75 234.6,820" class="main" id="route-a2"/>
 <polyline points="234.6,820 272,718" class="main" id="route-b"/>
 <polyline points="272,718 340,718 340,777.5 459,777.5 459,701 527,701 578,701 578,743.5 659.6,743.5" class="main"/>
-<polyline points="659.6,743.5 671.5,743.5 671.5,624.5 697,607.5 697,471.5 654.5,471.5 654.5,510.6 527,510.6" class="main"/>
+<polyline points="659.6,743.5 671.5,743.5 671.5,624.5 697,607.5 697,471.5 568.65,471.5 568.65,284.5 574.6,284.5 568.65,284.5 568.65,510.6 527,510.6" class="main"/>
+<line x1="574.6" y1="284.5" x2="474.3" y2="284.5" stroke="#277a88" stroke-width="1.5" stroke-dasharray="4 3"/>
 <polyline points="527,510.6 496.4,510.6 496.4,599 425,599 425,570.95 461.55,570.95" class="main"/>
 <polyline points="461.55,570.95 502.35,570.95" class="railWalk"/>
 <polyline points="502.35,570.95 425,570.95 425,546.3 425,387.35 370.6,387.35 370.6,361" class="main"/>
@@ -159,7 +169,7 @@
 <line x1="253.98" y1="767.3" x2="259.25" y2="752.85" class="main" marker-end="url(#main-arrow)"/>
 <line x1="408" y1="777.5" x2="428.4" y2="777.5" class="main" marker-end="url(#main-arrow)"/>
 <line x1="671.5" y1="678.05" x2="671.5" y2="660.2" class="main" marker-end="url(#main-arrow)"/>
-<line x1="574.6" y1="510.6" x2="555.9" y2="510.6" class="main" marker-end="url(#main-arrow)"/>
+<line x1="566.2" y1="510.6" x2="547.9" y2="510.6" class="main" marker-end="url(#main-arrow)"/>
 <line x1="374" y1="616" x2="353.6" y2="616" class="branch" marker-end="url(#branch-arrow)"/>
 <line x1="425" y1="446" x2="425" y2="424.24" class="main" marker-end="url(#main-arrow)"/>
 <line x1="484.5" y1="259" x2="484.5" y2="241.49" class="main" marker-end="url(#main-arrow)"/>
@@ -189,7 +199,7 @@
 <circle cx="234.6" cy="906.7" r="5.5" class="light"/>
 <text x="243.44" y="918.6" class="pinText">LA</text>
 <circle cx="663" cy="545.45" r="7.5" class="light"/>
-<text x="561" y="549.7" class="pinText">LF 固定工作灯</text>
+<text x="551" y="549.7" class="pinText">LF 工作灯 · 可打碎</text>
 <circle cx="481.95" cy="562.45" r="5.5" class="light"/>
 <text x="476.85" y="580.64" class="pinText">LG 灯座</text>
 <circle cx="490.96" cy="516.55" r="5.5" class="prop"/>
@@ -198,10 +208,9 @@
 <text x="651.1" y="770.7" class="pinText">#55 停机</text>
 <circle cx="671.5" cy="612.6" r="7.5" class="monitor"/>
 <text x="680.34" y="616.68" class="pinText">200</text>
-<circle cx="668.1" cy="458.75" r="7.5" class="objective"/>
-<line x1="654.5" y1="471.5" x2="662.8" y2="463.8" stroke="#2c685b" stroke-width="1.4" stroke-dasharray="2 2"/>
-<circle cx="654.5" cy="471.5" r="3.4" fill="#f0f5f1" stroke="#2c685b" stroke-width="1.4"/>
-<text x="577.91" y="451.44" class="pinText">#372 折角控制台</text>
+<circle cx="555.9" cy="296.74" r="6" class="objective"/>
+<circle cx="574.6" cy="284.5" r="3.4" fill="#f0f5f1" stroke="#2c685b" stroke-width="1.4"/>
+<text x="565" y="312" class="pinText">#372 控制台</text>
 <circle cx="474.3" cy="284.5" r="7.5" class="objective"/>
 <text x="396.61" y="277.7" class="pinText">#6/7 展柜</text>
 <circle cx="340" cy="213.95" r="7.5" class="monitor"/>
@@ -229,8 +238,8 @@
 <text x="242.25" y="752" class="nodeText">3</text>
 <circle cx="644.3" cy="726.5" r="8.6" class="node"/>
 <text x="644.3" y="729.9" class="nodeText">4</text>
-<circle cx="688.67" cy="471.5" r="8.6" class="node"/>
-<text x="688.67" y="474.9" class="nodeText">5</text>
+<circle cx="599" cy="284.5" r="8.6" class="node"/>
+<text x="599" y="287.9" class="nodeText">5</text>
 <circle cx="425" cy="446" r="8.6" class="node"/>
 <text x="425" y="449.4" class="nodeText">6</text>
 <circle cx="455.6" cy="296.4" r="8.6" class="node"/>
@@ -289,7 +298,7 @@
 <text x="780" y="674" class="subhead">通关顺序</text>
 <text x="782" y="705" class="legend">1　庭院柱影　　　　　2　独立岗亭投铃一次</text>
 <text x="782" y="733" class="legend">3　花园入口　　　　　4　停机面板</text>
-<text x="782" y="761" class="legend">5　单程折角控制台　　6　展厅造影</text>
+<text x="782" y="761" class="legend">5　观察室控制台　　　6　展厅造影</text>
 <text x="782" y="789" class="legend">7　开罩取物　　　　　8　装卸拖箱 24 m</text>
 <text x="782" y="817" class="legend">9　西侧撤离</text>
 <text x="780" y="868" class="subhead">坐标与比例</text>

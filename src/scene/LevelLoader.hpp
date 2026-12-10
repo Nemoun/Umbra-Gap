@@ -15,6 +15,9 @@ struct GuardRoute {
     std::uint32_t id;
     std::vector<Vec3> waypoints;
     std::optional<SceneLight> flashlight;
+    std::optional<float> initialYaw;
+    float hearingDistance = 8.0f;
+    bool hearingOccluded = false;
 };
 
 struct MonitorDefinition {
@@ -42,6 +45,11 @@ struct LevelRegion {
     std::string name;
     PlayerSpawn spawn;
     std::vector<ObjectId> geometry;
+    std::vector<Transform> bounds;
+    std::vector<std::uint32_t> lights;
+    std::vector<std::uint32_t> monitors;
+    std::optional<Transform> moonBounds;
+    bool transition = false;
 };
 
 struct LevelDefinition {
@@ -58,6 +66,8 @@ struct LevelDefinition {
     std::optional<SceneLight> moon;
     std::optional<WallLamp> accent;
     std::vector<LevelRegion> regions;
+    std::vector<SceneLight> regionalLights;
+    bool protectedLights = false;
 };
 
 LevelDefinition loadLevel(const std::filesystem::path& path, const std::string& name);

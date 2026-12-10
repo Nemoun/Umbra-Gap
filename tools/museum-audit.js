@@ -345,5 +345,32 @@ else if (mode === 'v2-shots' && input && output) {
     }
 }
 else if (mode === 'v2-benchmark' && input && output) grayboxStats(input, output);
+else if (mode === 'v2-observation-shots' && input && output) {
+    for (const name of ['before_bell_window', 'after_bell_window', 'detail_bell_turn',
+        'before_console_window', 'after_console_window', 'detail_console_lifting', 'detail_console_raised']) {
+        savePng(path.join(output, name + '.png'), readFrame(input, name));
+    }
+}
+else if (mode === 'v2-play-shots' && input && output) {
+    const views = ['gate', 'reception', 'shutdown', 'workshop', 'gallery', 'loading'];
+    const names = views.flatMap(view => ['before_', 'after_'].map(prefix => prefix + view))
+        .concat(['detail_shutdown_off', 'detail_gallery_lamp', 'detail_gallery_box']);
+    for (const name of names) savePng(path.join(output, name + '.png'), readFrame(input, name));
+}
+else if (mode === 'v2-play-benchmark' && input && output) {
+    const stats = rows => ({frames: rows.length, frameMs: sampleStats(rows.map(row => Number(row[4]))),
+        sceneDraws: sampleStats(rows.map(row => Number(row[5]))), allDraws: sampleStats(rows.map(row => Number(row[6])))});
+    const results = [1, 2, 3].map(run => {
+        const [, ...lines] = fs.readFileSync(path.join(input, `v2-play-perf-${run}.csv`), 'utf8').trim().split(/\r?\n/);
+        const rows = lines.map(line => line.split(','));
+        if (rows.at(-1)?.[7] !== '4') throw Error(`Benchmark ${run} did not escape`);
+        return {run, full: stats(rows), bc: stats(rows.filter(row => row[1] === 'B-C')),
+            df: stats(rows.filter(row => row[1] === 'D-F'))};
+    });
+    fs.writeFileSync(path.join(output, 'v2-play-performance.json'), JSON.stringify(results, null, 2) + '\n');
+    for (const result of results) console.log(`Run ${result.run}: P95 ${result.full.frameMs.p95} ms, B/C ${result.bc.frameMs.p95}, D/F ${result.df.frameMs.p95}`);
+    if (results.some(result => [result.full, result.bc, result.df].some(group => group.frameMs.p95 > 8.3)))
+        throw Error('v2 playback exceeded 8.3 ms');
+}
 else if (mode === 'replay' && input) process.stdout.write(JSON.stringify(replayStats(input), null, 2) + '\n');
 else throw new Error('Usage: node tools/museum-audit.js inventory | shots RAW_DIR OUTPUT_DIR | v2-shots RAW_DIR OUTPUT_DIR | v2-benchmark RAW_DIR OUTPUT_DIR | replay CSV');

@@ -17,6 +17,8 @@ int main(int argc, char** argv) {
         }
     }
     auto mode = umbra::RunMode::Interactive;
+    const bool museumV2 = argc == 2 && (std::string_view(argv[1]) == "--museum-v2" ||
+                                        std::string_view(argv[1]) == "--m27b-test");
     std::optional<umbra::GrayboxOptions> graybox;
     if (argc >= 2 && std::string_view(argv[1]) == "--graybox-v2") {
         graybox.emplace();
@@ -77,12 +79,14 @@ int main(int argc, char** argv) {
         mode = umbra::RunMode::Milestone23Test;
     } else if (argc == 2 && std::string_view(argv[1]) == "--m24-test") {
         mode = umbra::RunMode::Milestone24Test;
-    } else if (argc != 1) {
-        std::fprintf(stderr, "Usage: umbra_gap [--graybox-v2 [--spawn REGION] [--debug-unlock] | --smoke-test | --m2-test through --m20-test | --m22-test | --m23-test | --m24-test | --validate-level FILE AREA]\n");
+    } else if (argc == 2 && std::string_view(argv[1]) == "--m27b-test") {
+        mode = umbra::RunMode::Milestone27bTest;
+    } else if (argc != 1 && !museumV2) {
+        std::fprintf(stderr, "Usage: umbra_gap [--museum-v2 | --graybox-v2 [--spawn REGION] [--debug-unlock] | --smoke-test | --m2-test through --m20-test | --m22-test | --m23-test | --m24-test | --validate-level FILE AREA]\n");
         return 2;
     }
     try {
-        umbra::Application app(mode, std::move(graybox));
+        umbra::Application app(mode, std::move(graybox), museumV2);
         app.run();
     } catch (const std::exception& error) {
         std::fprintf(stderr, "Umbra Gap: %s\n", error.what());

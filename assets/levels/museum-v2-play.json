@@ -1,0 +1,3901 @@
+{
+  "levels": {
+    "museum-v2-play": {
+      "playerSpawn": {
+        "position": [
+          -30.5,
+          0,
+          -4.4
+        ],
+        "yaw": 90
+      },
+      "regions": [
+        {
+          "name": "A",
+          "position": [
+            -30.5,
+            0,
+            -4.4
+          ],
+          "yaw": 90,
+          "geometry": [
+            1001,
+            1020,
+            1021,
+            1022,
+            1060,
+            1080,
+            1100,
+            1120,
+            1140,
+            1160,
+            1161,
+            1162,
+            1240,
+            1241,
+            1242,
+            1243,
+            1244,
+            1245,
+            1246,
+            1247,
+            1248,
+            1249,
+            1250,
+            1251,
+            5000,
+            5020,
+            5060,
+            5080
+          ],
+          "bounds": [
+            {
+              "position": [
+                -16,
+                1.4,
+                -3.5
+              ],
+              "halfSize": [
+                16,
+                1.4,
+                3.5
+              ]
+            },
+            {
+              "position": [
+                6,
+                1.4,
+                -5.5
+              ],
+              "halfSize": [
+                6,
+                1.4,
+                5.5
+              ]
+            },
+            {
+              "position": [
+                -32.8,
+                1.4,
+                -4.4
+              ],
+              "halfSize": [
+                0.8,
+                1.4,
+                1.4
+              ]
+            }
+          ],
+          "lights": [
+            9001,
+            310,
+            101
+          ],
+          "monitors": [],
+          "moonBounds": {
+            "position": [
+              -10.8,
+              2.125,
+              -12.5
+            ],
+            "halfSize": [
+              22.8,
+              2.125,
+              12.5
+            ]
+          }
+        },
+        {
+          "name": "B",
+          "position": [
+            9.8,
+            0,
+            -12.4
+          ],
+          "yaw": 180,
+          "geometry": [
+            1500,
+            1520,
+            1540,
+            1541,
+            1542,
+            1543,
+            1544,
+            1545,
+            1546,
+            1547,
+            1580,
+            1640,
+            1641
+          ],
+          "bounds": [
+            {
+              "position": [
+                6,
+                1.4,
+                -18
+              ],
+              "halfSize": [
+                6,
+                1.4,
+                7
+              ]
+            }
+          ],
+          "lights": [
+            9001,
+            310,
+            101,
+            104
+          ],
+          "monitors": [],
+          "moonBounds": {
+            "position": [
+              -3.3,
+              2.125,
+              -12.5
+            ],
+            "halfSize": [
+              30.3,
+              2.125,
+              12.5
+            ]
+          }
+        },
+        {
+          "name": "C",
+          "position": [
+            14,
+            0,
+            -17
+          ],
+          "yaw": 90,
+          "geometry": [
+            2000,
+            2010,
+            2040,
+            2041,
+            2042,
+            2060,
+            2080,
+            2140,
+            2141,
+            2142,
+            2143
+          ],
+          "bounds": [
+            {
+              "position": [
+                19.5,
+                1.74,
+                -16
+              ],
+              "halfSize": [
+                7.5,
+                1.74,
+                5
+              ]
+            }
+          ],
+          "lights": [
+            9001,
+            104
+          ],
+          "monitors": [
+            200
+          ],
+          "moonBounds": {
+            "position": [
+              19.5,
+              2.125,
+              -18
+            ],
+            "halfSize": [
+              19.5,
+              2.125,
+              7
+            ]
+          }
+        },
+        {
+          "name": "D",
+          "position": [
+            29,
+            0,
+            -18
+          ],
+          "yaw": 90,
+          "geometry": [
+            2500,
+            2510,
+            2540,
+            2560,
+            2580,
+            2581,
+            2582,
+            2640,
+            2641
+          ],
+          "bounds": [
+            {
+              "position": [
+                33,
+                1.6,
+                -16
+              ],
+              "halfSize": [
+                6,
+                1.6,
+                5
+              ]
+            }
+          ],
+          "lights": [
+            9001,
+            104,
+            311
+          ],
+          "monitors": [
+            200
+          ],
+          "moonBounds": {
+            "position": [
+              25.5,
+              2.125,
+              -27.85
+            ],
+            "halfSize": [
+              13.5,
+              2.125,
+              16.85
+            ]
+          }
+        },
+        {
+          "name": "F",
+          "position": [
+            35.5,
+            0,
+            -22.9
+          ],
+          "yaw": 180,
+          "geometry": [
+            3000,
+            3010,
+            3020,
+            3021,
+            3022,
+            3023,
+            3024,
+            3025,
+            3026,
+            3040,
+            3041,
+            3042,
+            3043,
+            3044,
+            3080,
+            3081,
+            3082,
+            3083,
+            3084,
+            3140,
+            3141,
+            3142,
+            3143,
+            3144,
+            3145,
+            3146,
+            6000,
+            6001,
+            6010,
+            6011,
+            6020,
+            6040,
+            6120,
+            6140,
+            6141,
+            6160
+          ],
+          "bounds": [
+            {
+              "position": [
+                33,
+                1.8,
+                -27.5
+              ],
+              "halfSize": [
+                6,
+                1.8,
+                6.5
+              ]
+            },
+            {
+              "position": [
+                29.375,
+                1.8,
+                -36.725
+              ],
+              "halfSize": [
+                1.475,
+                1.8,
+                2.725
+              ]
+            },
+            {
+              "position": [
+                29.9,
+                1.8,
+                -42.075
+              ],
+              "halfSize": [
+                2.9,
+                1.8,
+                2.625
+              ]
+            }
+          ],
+          "lights": [
+            9001,
+            311,
+            4
+          ],
+          "monitors": [
+            200
+          ],
+          "moonBounds": {
+            "position": [
+              25.5,
+              2.125,
+              -27.85
+            ],
+            "halfSize": [
+              13.5,
+              2.125,
+              16.85
+            ]
+          }
+        },
+        {
+          "name": "G",
+          "position": [
+            26.2,
+            0,
+            -29.2
+          ],
+          "yaw": 180,
+          "geometry": [
+            3500,
+            3510,
+            3520,
+            3521,
+            3522,
+            3523,
+            3524,
+            3540,
+            3580,
+            3581,
+            3582,
+            3583,
+            3584,
+            3585,
+            3586,
+            3587,
+            3588,
+            3589,
+            3590,
+            3640,
+            3641,
+            3642,
+            3643,
+            3644,
+            3645,
+            3646,
+            3647,
+            3648,
+            3649,
+            3650,
+            3651
+          ],
+          "bounds": [
+            {
+              "position": [
+                19.5,
+                2.125,
+                -29.5
+              ],
+              "halfSize": [
+                7.5,
+                2.125,
+                8.5
+              ]
+            }
+          ],
+          "lights": [
+            9001,
+            311,
+            4
+          ],
+          "monitors": [],
+          "moonBounds": {
+            "position": [
+              25.5,
+              2.125,
+              -33.5
+            ],
+            "halfSize": [
+              13.5,
+              2.125,
+              12.5
+            ]
+          }
+        },
+        {
+          "name": "H",
+          "position": [
+            17.8,
+            0,
+            -39.6
+          ],
+          "yaw": 180,
+          "geometry": [
+            4000,
+            4010,
+            4020,
+            4040,
+            4041,
+            4042,
+            4043,
+            4044,
+            4045,
+            4046,
+            4080,
+            4081,
+            4082,
+            4083,
+            4084,
+            4085,
+            4086,
+            4140,
+            4141,
+            4142,
+            4143
+          ],
+          "bounds": [
+            {
+              "position": [
+                19.5,
+                2.125,
+                -42
+              ],
+              "halfSize": [
+                7.5,
+                2.125,
+                4
+              ]
+            }
+          ],
+          "lights": [
+            9001,
+            4
+          ],
+          "monitors": [
+            201
+          ],
+          "moonBounds": {
+            "position": [
+              15.2,
+              2.125,
+              -37.5
+            ],
+            "halfSize": [
+              16.8,
+              2.125,
+              16.5
+            ]
+          }
+        },
+        {
+          "name": "I",
+          "position": [
+            24.5,
+            0,
+            -47.6
+          ],
+          "yaw": 90,
+          "geometry": [
+            4500,
+            4510,
+            4520,
+            4521,
+            4522,
+            4540,
+            4560,
+            4561,
+            4580,
+            4640,
+            4641,
+            4642,
+            4643,
+            4644,
+            4645,
+            4646,
+            5500,
+            5520,
+            5560,
+            5580
+          ],
+          "bounds": [
+            {
+              "position": [
+                16,
+                1.825,
+                -50
+              ],
+              "halfSize": [
+                16,
+                1.825,
+                4
+              ]
+            },
+            {
+              "position": [
+                -0.8,
+                1.825,
+                -52.55
+              ],
+              "halfSize": [
+                0.8,
+                1.825,
+                1.3
+              ]
+            }
+          ],
+          "lights": [
+            9001
+          ],
+          "monitors": [
+            201
+          ],
+          "moonBounds": {
+            "position": [
+              15.2,
+              2.125,
+              -46
+            ],
+            "halfSize": [
+              16.8,
+              2.125,
+              8
+            ]
+          }
+        },
+        {
+          "name": "A/B",
+          "position": [
+            9.8,
+            1.5,
+            -11
+          ],
+          "yaw": 0,
+          "transition": true,
+          "bounds": [
+            {
+              "position": [
+                9.8,
+                1.5,
+                -11
+              ],
+              "halfSize": [
+                1.4,
+                1.5,
+                0.32
+              ]
+            }
+          ],
+          "moonBounds": {
+            "position": [
+              -3.3,
+              2.125,
+              -12.5
+            ],
+            "halfSize": [
+              30.3,
+              2.125,
+              12.5
+            ]
+          },
+          "lights": [
+            9001,
+            310,
+            101,
+            104
+          ],
+          "monitors": []
+        },
+        {
+          "name": "B/C",
+          "position": [
+            12,
+            1.5,
+            -17
+          ],
+          "yaw": 0,
+          "transition": true,
+          "bounds": [
+            {
+              "position": [
+                12,
+                1.5,
+                -17
+              ],
+              "halfSize": [
+                0.32,
+                1.5,
+                1.6
+              ]
+            }
+          ],
+          "moonBounds": {
+            "position": [
+              2.7,
+              2.125,
+              -12.5
+            ],
+            "halfSize": [
+              36.3,
+              2.125,
+              12.5
+            ]
+          },
+          "lights": [
+            9001,
+            310,
+            101,
+            104
+          ],
+          "monitors": [
+            200
+          ]
+        },
+        {
+          "name": "C/D",
+          "position": [
+            27,
+            1.5,
+            -18
+          ],
+          "yaw": 0,
+          "transition": true,
+          "bounds": [
+            {
+              "position": [
+                27,
+                1.5,
+                -18
+              ],
+              "halfSize": [
+                0.32,
+                1.5,
+                1.3
+              ]
+            }
+          ],
+          "moonBounds": {
+            "position": [
+              19.5,
+              2.125,
+              -27.85
+            ],
+            "halfSize": [
+              19.5,
+              2.125,
+              16.85
+            ]
+          },
+          "lights": [
+            9001,
+            104,
+            311
+          ],
+          "monitors": [
+            200
+          ]
+        },
+        {
+          "name": "D/F",
+          "position": [
+            35.5,
+            1.5,
+            -21
+          ],
+          "yaw": 0,
+          "transition": true,
+          "bounds": [
+            {
+              "position": [
+                35.5,
+                1.5,
+                -21
+              ],
+              "halfSize": [
+                1.3,
+                1.5,
+                0.32
+              ]
+            }
+          ],
+          "moonBounds": {
+            "position": [
+              25.5,
+              2.125,
+              -27.85
+            ],
+            "halfSize": [
+              13.5,
+              2.125,
+              16.85
+            ]
+          },
+          "lights": [
+            9001,
+            104,
+            311,
+            4
+          ],
+          "monitors": [
+            200
+          ]
+        },
+        {
+          "name": "F/G",
+          "position": [
+            27,
+            1.5,
+            -29.2
+          ],
+          "yaw": 0,
+          "transition": true,
+          "bounds": [
+            {
+              "position": [
+                27,
+                1.5,
+                -29.2
+              ],
+              "halfSize": [
+                0.32,
+                1.5,
+                1.3
+              ]
+            }
+          ],
+          "moonBounds": {
+            "position": [
+              25.5,
+              2.125,
+              -28.5
+            ],
+            "halfSize": [
+              13.5,
+              2.125,
+              17.5
+            ]
+          },
+          "lights": [
+            9001,
+            311,
+            4
+          ],
+          "monitors": [
+            200
+          ]
+        },
+        {
+          "name": "G/H",
+          "position": [
+            17.8,
+            1.5,
+            -38
+          ],
+          "yaw": 0,
+          "transition": true,
+          "bounds": [
+            {
+              "position": [
+                17.8,
+                1.5,
+                -38
+              ],
+              "halfSize": [
+                1.3,
+                1.5,
+                0.32
+              ]
+            }
+          ],
+          "moonBounds": {
+            "position": [
+              18.7,
+              2.125,
+              -37.5
+            ],
+            "halfSize": [
+              20.3,
+              2.125,
+              16.5
+            ]
+          },
+          "lights": [
+            9001,
+            311,
+            4
+          ],
+          "monitors": [
+            201
+          ]
+        },
+        {
+          "name": "H/I",
+          "position": [
+            24.5,
+            1.5,
+            -46
+          ],
+          "yaw": 0,
+          "transition": true,
+          "bounds": [
+            {
+              "position": [
+                24.5,
+                1.5,
+                -46
+              ],
+              "halfSize": [
+                1.4,
+                1.5,
+                0.32
+              ]
+            }
+          ],
+          "moonBounds": {
+            "position": [
+              15.2,
+              2.125,
+              -37.5
+            ],
+            "halfSize": [
+              16.8,
+              2.125,
+              16.5
+            ]
+          },
+          "lights": [
+            9001,
+            4
+          ],
+          "monitors": [
+            201
+          ]
+        }
+      ],
+      "exit": {
+        "position": [
+          -0.72,
+          0.6,
+          -52.55
+        ],
+        "halfSize": [
+          0.43,
+          0.6,
+          0.65
+        ]
+      },
+      "objective": {
+        "exhibit": 6,
+        "caseSwitch": 372
+      },
+      "entities": [
+        {
+          "id": 1,
+          "position": [
+            -16,
+            -0.125,
+            -3.5
+          ],
+          "halfSize": [
+            16,
+            0.125,
+            3.5
+          ],
+          "brightness": 0.5,
+          "collision": "opaque"
+        },
+        {
+          "id": 2,
+          "position": [
+            24.6,
+            1.275,
+            -28.85
+          ],
+          "halfSize": [
+            0.22,
+            1.275,
+            2.55
+          ],
+          "brightness": 0.43,
+          "collision": "opaque",
+          "coverTrack": {
+            "minX": 23.55,
+            "maxX": 24.6
+          }
+        },
+        {
+          "id": 3,
+          "position": [
+            24.35,
+            1.26,
+            -26.15
+          ],
+          "halfSize": [
+            0.044,
+            1.26,
+            0.06
+          ],
+          "brightness": 0.43,
+          "collision": "opaque",
+          "coverTrack": {
+            "minX": 24.35,
+            "maxX": 26.75
+          }
+        },
+        {
+          "id": 4,
+          "position": [
+            24.35,
+            2.6,
+            -26.15
+          ],
+          "halfSize": [
+            0.09,
+            0.08,
+            0.13
+          ],
+          "brightness": 0.43,
+          "collision": "opaque"
+        },
+        {
+          "id": 5,
+          "position": [
+            25.4,
+            1.325,
+            -27.69
+          ],
+          "halfSize": [
+            0.05,
+            1.325,
+            1.31
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 6,
+          "position": [
+            23.9,
+            0.35,
+            -42.5
+          ],
+          "halfSize": [
+            0.5,
+            0.35,
+            0.55
+          ],
+          "brightness": 0.43,
+          "collision": "opaque",
+          "exhibit": true
+        },
+        {
+          "id": 7,
+          "position": [
+            23.9,
+            1.25,
+            -42.5
+          ],
+          "halfSize": [
+            0.47,
+            0.55,
+            0.52
+          ],
+          "brightness": 0.82,
+          "collision": "glass"
+        },
+        {
+          "id": 9,
+          "position": [
+            16,
+            0.006,
+            -50.885
+          ],
+          "halfSize": [
+            12.05,
+            0.006,
+            0.025
+          ],
+          "brightness": 0.94,
+          "collision": "none"
+        },
+        {
+          "id": 10,
+          "position": [
+            16,
+            0.006,
+            -51.415
+          ],
+          "halfSize": [
+            12.05,
+            0.006,
+            0.025
+          ],
+          "brightness": 0.94,
+          "collision": "none"
+        },
+        {
+          "id": 54,
+          "position": [
+            28,
+            0.95,
+            -51.15
+          ],
+          "halfSize": [
+            2.35,
+            0.95,
+            0.27
+          ],
+          "brightness": 0.43,
+          "collision": "opaque",
+          "coverTrack": {
+            "minX": 4,
+            "maxX": 28
+          }
+        },
+        {
+          "id": 55,
+          "position": [
+            34.8,
+            0.55,
+            -14.7
+          ],
+          "halfSize": [
+            0.25,
+            0.55,
+            0.15
+          ],
+          "brightness": 0.36,
+          "collision": "opaque"
+        },
+        {
+          "id": 372,
+          "position": [
+            28.7,
+            0.55,
+            -41.78
+          ],
+          "halfSize": [
+            0.31,
+            0.55,
+            0.26
+          ],
+          "brightness": 0.36,
+          "collision": "opaque"
+        },
+        {
+          "id": 1001,
+          "position": [
+            6,
+            -0.125,
+            -5.5
+          ],
+          "halfSize": [
+            6,
+            0.125,
+            5.5
+          ],
+          "brightness": 0.5,
+          "collision": "opaque"
+        },
+        {
+          "id": 1020,
+          "position": [
+            -32.15,
+            1.4,
+            -1.5
+          ],
+          "halfSize": [
+            0.15,
+            1.4,
+            1.5
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1021,
+          "position": [
+            -32,
+            2.625,
+            -4.4
+          ],
+          "halfSize": [
+            0.15,
+            0.175,
+            1.4
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1022,
+          "position": [
+            -32.15,
+            1.4,
+            -6.4
+          ],
+          "halfSize": [
+            0.15,
+            1.4,
+            0.6
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1060,
+          "position": [
+            -16,
+            1.4,
+            0.15
+          ],
+          "halfSize": [
+            16,
+            1.4,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1080,
+          "position": [
+            -16,
+            1.4,
+            -7.15
+          ],
+          "halfSize": [
+            16,
+            1.4,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1100,
+          "position": [
+            -0.15,
+            1.4,
+            -9
+          ],
+          "halfSize": [
+            0.15,
+            1.4,
+            2
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1120,
+          "position": [
+            12.15,
+            1.4,
+            -5.5
+          ],
+          "halfSize": [
+            0.15,
+            1.4,
+            5.5
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1140,
+          "position": [
+            6,
+            1.4,
+            0.15
+          ],
+          "halfSize": [
+            6,
+            1.4,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1160,
+          "position": [
+            4.2,
+            1.4,
+            -11
+          ],
+          "halfSize": [
+            4.2,
+            1.4,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1161,
+          "position": [
+            9.8,
+            2.625,
+            -11
+          ],
+          "halfSize": [
+            1.4,
+            0.175,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1162,
+          "position": [
+            11.6,
+            1.4,
+            -11
+          ],
+          "halfSize": [
+            0.4,
+            1.4,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1240,
+          "position": [
+            8.2,
+            1.4,
+            -4.7
+          ],
+          "halfSize": [
+            0.2,
+            1.4,
+            3.65
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1241,
+          "position": [
+            11.6,
+            1.4,
+            -6.025
+          ],
+          "halfSize": [
+            0.4,
+            1.4,
+            4.975
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1242,
+          "position": [
+            2.2,
+            1.4,
+            -7.575
+          ],
+          "halfSize": [
+            0.2,
+            1.4,
+            3.425
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1243,
+          "position": [
+            5.2,
+            0.4,
+            -4.3
+          ],
+          "halfSize": [
+            3.2,
+            0.4,
+            0.15
+          ],
+          "brightness": 0.43,
+          "collision": "opaque"
+        },
+        {
+          "id": 1244,
+          "position": [
+            -16.4,
+            0.4,
+            -5.55
+          ],
+          "halfSize": [
+            1.4,
+            0.4,
+            0.55
+          ],
+          "brightness": 0.43,
+          "collision": "opaque"
+        },
+        {
+          "id": 1245,
+          "position": [
+            4.85,
+            0.425,
+            -6.925
+          ],
+          "halfSize": [
+            1.05,
+            0.425,
+            0.425
+          ],
+          "brightness": 0.43,
+          "collision": "opaque"
+        },
+        {
+          "id": 1246,
+          "position": [
+            3.35,
+            0.009,
+            -7.4
+          ],
+          "halfSize": [
+            0.31,
+            0.009,
+            0.33
+          ],
+          "brightness": 0.94,
+          "collision": "none"
+        },
+        {
+          "id": 1247,
+          "position": [
+            9.8,
+            2.73,
+            -5.9
+          ],
+          "halfSize": [
+            0.24,
+            0.07,
+            0.26
+          ],
+          "brightness": 0.36,
+          "collision": "opaque"
+        },
+        {
+          "id": 1248,
+          "position": [
+            8.2,
+            0.375,
+            -9.6
+          ],
+          "halfSize": [
+            0.2,
+            0.375,
+            1.25
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1249,
+          "position": [
+            8.2,
+            1.575,
+            -9.6
+          ],
+          "halfSize": [
+            0.075,
+            0.825,
+            1.25
+          ],
+          "brightness": 0.82,
+          "collision": "glass"
+        },
+        {
+          "id": 1250,
+          "position": [
+            8.2,
+            2.6,
+            -9.6
+          ],
+          "halfSize": [
+            0.2,
+            0.2,
+            1.25
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1251,
+          "position": [
+            8.2,
+            1.4,
+            -10.925
+          ],
+          "halfSize": [
+            0.2,
+            1.4,
+            0.075
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1500,
+          "position": [
+            6,
+            -0.125,
+            -18
+          ],
+          "halfSize": [
+            6,
+            0.125,
+            7
+          ],
+          "brightness": 0.535,
+          "collision": "opaque"
+        },
+        {
+          "id": 1520,
+          "position": [
+            -0.15,
+            1.4,
+            -18
+          ],
+          "halfSize": [
+            0.15,
+            1.4,
+            7
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1540,
+          "position": [
+            12,
+            1.74,
+            -13.2
+          ],
+          "halfSize": [
+            0.15,
+            1.74,
+            2.2
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1541,
+          "position": [
+            12,
+            2.965,
+            -17
+          ],
+          "halfSize": [
+            0.15,
+            0.515,
+            1.6
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1542,
+          "position": [
+            12,
+            1.74,
+            -19.05
+          ],
+          "halfSize": [
+            0.15,
+            1.74,
+            0.45
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1543,
+          "position": [
+            12,
+            0.475,
+            -20.1
+          ],
+          "halfSize": [
+            0.15,
+            0.475,
+            0.6
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1544,
+          "position": [
+            12,
+            1.675,
+            -20.1
+          ],
+          "halfSize": [
+            0.075,
+            0.725,
+            0.6
+          ],
+          "brightness": 0.82,
+          "collision": "glass"
+        },
+        {
+          "id": 1545,
+          "position": [
+            12,
+            2.94,
+            -20.1
+          ],
+          "halfSize": [
+            0.15,
+            0.54,
+            0.6
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1546,
+          "position": [
+            12,
+            1.74,
+            -20.85
+          ],
+          "halfSize": [
+            0.15,
+            1.74,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1547,
+          "position": [
+            12,
+            2.125,
+            -23
+          ],
+          "halfSize": [
+            0.15,
+            2.125,
+            2
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1580,
+          "position": [
+            6,
+            1.4,
+            -25.15
+          ],
+          "halfSize": [
+            6,
+            1.4,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 1640,
+          "position": [
+            4.4,
+            0.95,
+            -15.6
+          ],
+          "halfSize": [
+            2.4,
+            0.95,
+            0.2
+          ],
+          "brightness": 0.32,
+          "collision": "opaque"
+        },
+        {
+          "id": 1641,
+          "position": [
+            4.1,
+            0.325,
+            -18.6
+          ],
+          "halfSize": [
+            1.1,
+            0.325,
+            0.4
+          ],
+          "brightness": 0.43,
+          "collision": "opaque"
+        },
+        {
+          "id": 2000,
+          "position": [
+            19.5,
+            -0.125,
+            -16
+          ],
+          "halfSize": [
+            7.5,
+            0.125,
+            5
+          ],
+          "brightness": 0.5700000000000001,
+          "collision": "opaque"
+        },
+        {
+          "id": 2010,
+          "position": [
+            19.5,
+            3.58,
+            -16
+          ],
+          "halfSize": [
+            7.5,
+            0.1,
+            5
+          ],
+          "brightness": 0.63,
+          "collision": "opaque",
+          "cutawayAbove": true
+        },
+        {
+          "id": 2040,
+          "position": [
+            27,
+            1.74,
+            -13.85
+          ],
+          "halfSize": [
+            0.15,
+            1.74,
+            2.85
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 2041,
+          "position": [
+            27,
+            2.965,
+            -18
+          ],
+          "halfSize": [
+            0.15,
+            0.515,
+            1.3
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 2042,
+          "position": [
+            27,
+            1.74,
+            -20.15
+          ],
+          "halfSize": [
+            0.15,
+            1.74,
+            0.85
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 2060,
+          "position": [
+            19.5,
+            1.74,
+            -10.85
+          ],
+          "halfSize": [
+            7.5,
+            1.74,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 2080,
+          "position": [
+            19.5,
+            2.125,
+            -21
+          ],
+          "halfSize": [
+            7.5,
+            2.125,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 2140,
+          "position": [
+            19.6,
+            0.575,
+            -16.95
+          ],
+          "halfSize": [
+            2.8,
+            0.575,
+            1.85
+          ],
+          "brightness": 0.43,
+          "collision": "opaque"
+        },
+        {
+          "id": 2141,
+          "position": [
+            15.1,
+            1.74,
+            -12.6
+          ],
+          "halfSize": [
+            0.2,
+            1.74,
+            0.2
+          ],
+          "brightness": 0.43,
+          "collision": "opaque"
+        },
+        {
+          "id": 2142,
+          "position": [
+            23.9,
+            1.74,
+            -19.5
+          ],
+          "halfSize": [
+            0.2,
+            1.74,
+            0.2
+          ],
+          "brightness": 0.43,
+          "collision": "opaque"
+        },
+        {
+          "id": 2143,
+          "position": [
+            18.8,
+            1.2,
+            -20.83
+          ],
+          "halfSize": [
+            1.3,
+            1.2,
+            0.02
+          ],
+          "brightness": 0.36,
+          "collision": "opaque"
+        },
+        {
+          "id": 2500,
+          "position": [
+            33,
+            -0.125,
+            -16
+          ],
+          "halfSize": [
+            6,
+            0.125,
+            5
+          ],
+          "brightness": 0.605,
+          "collision": "opaque"
+        },
+        {
+          "id": 2510,
+          "position": [
+            33,
+            3.3,
+            -16
+          ],
+          "halfSize": [
+            6,
+            0.1,
+            5
+          ],
+          "brightness": 0.63,
+          "collision": "opaque",
+          "cutawayAbove": true
+        },
+        {
+          "id": 2540,
+          "position": [
+            39.15,
+            1.6,
+            -16
+          ],
+          "halfSize": [
+            0.15,
+            1.6,
+            5
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 2560,
+          "position": [
+            33,
+            1.6,
+            -10.85
+          ],
+          "halfSize": [
+            6,
+            1.6,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 2580,
+          "position": [
+            30.6,
+            1.8,
+            -21
+          ],
+          "halfSize": [
+            3.6,
+            1.8,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 2581,
+          "position": [
+            35.5,
+            3.025,
+            -21
+          ],
+          "halfSize": [
+            1.3,
+            0.575,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 2582,
+          "position": [
+            37.9,
+            1.8,
+            -21
+          ],
+          "halfSize": [
+            1.1,
+            1.8,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 2640,
+          "position": [
+            34.05,
+            1.6,
+            -18.525
+          ],
+          "halfSize": [
+            0.15,
+            1.6,
+            2.475
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 2641,
+          "position": [
+            36.95,
+            1.6,
+            -18.525
+          ],
+          "halfSize": [
+            0.15,
+            1.6,
+            2.475
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3000,
+          "position": [
+            33,
+            -0.125,
+            -27.5
+          ],
+          "halfSize": [
+            6,
+            0.125,
+            6.5
+          ],
+          "brightness": 0.5,
+          "collision": "opaque"
+        },
+        {
+          "id": 3010,
+          "position": [
+            33,
+            3.7,
+            -27.5
+          ],
+          "halfSize": [
+            6,
+            0.1,
+            6.5
+          ],
+          "brightness": 0.63,
+          "collision": "opaque",
+          "cutawayAbove": true
+        },
+        {
+          "id": 3020,
+          "position": [
+            27,
+            2.125,
+            -24.45
+          ],
+          "halfSize": [
+            0.15,
+            2.125,
+            3.45
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3021,
+          "position": [
+            27,
+            3.35,
+            -29.2
+          ],
+          "halfSize": [
+            0.15,
+            0.9,
+            1.3
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3022,
+          "position": [
+            27,
+            2.125,
+            -31.3
+          ],
+          "halfSize": [
+            0.15,
+            2.125,
+            0.8
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3023,
+          "position": [
+            27,
+            0.475,
+            -32.95
+          ],
+          "halfSize": [
+            0.15,
+            0.475,
+            0.85
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3024,
+          "position": [
+            27,
+            1.675,
+            -32.95
+          ],
+          "halfSize": [
+            0.075,
+            0.725,
+            0.85
+          ],
+          "brightness": 0.82,
+          "collision": "glass"
+        },
+        {
+          "id": 3025,
+          "position": [
+            27,
+            3.325,
+            -32.95
+          ],
+          "halfSize": [
+            0.15,
+            0.925,
+            0.85
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3026,
+          "position": [
+            27,
+            2.125,
+            -33.9
+          ],
+          "halfSize": [
+            0.15,
+            2.125,
+            0.1
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3040,
+          "position": [
+            39.15,
+            1.8,
+            -23.5
+          ],
+          "halfSize": [
+            0.15,
+            1.8,
+            2.5
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3041,
+          "position": [
+            39.15,
+            0.475,
+            -27.5
+          ],
+          "halfSize": [
+            0.15,
+            0.475,
+            1.5
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3042,
+          "position": [
+            39.15,
+            1.675,
+            -27.5
+          ],
+          "halfSize": [
+            0.075,
+            0.725,
+            1.5
+          ],
+          "brightness": 0.82,
+          "collision": "glass"
+        },
+        {
+          "id": 3043,
+          "position": [
+            39.15,
+            3,
+            -27.5
+          ],
+          "halfSize": [
+            0.15,
+            0.6,
+            1.5
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3044,
+          "position": [
+            39.15,
+            1.8,
+            -31.5
+          ],
+          "halfSize": [
+            0.15,
+            1.8,
+            2.5
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3080,
+          "position": [
+            27.45,
+            1.8,
+            -34.15
+          ],
+          "halfSize": [
+            0.45,
+            1.8,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3081,
+          "position": [
+            27.95,
+            1.8,
+            -34
+          ],
+          "halfSize": [
+            0.05,
+            1.8,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3082,
+          "position": [
+            29.375,
+            3.025,
+            -34
+          ],
+          "halfSize": [
+            1.375,
+            0.575,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3083,
+          "position": [
+            30.8,
+            1.8,
+            -34
+          ],
+          "halfSize": [
+            0.05,
+            1.8,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3084,
+          "position": [
+            34.925,
+            1.8,
+            -34.15
+          ],
+          "halfSize": [
+            4.075,
+            1.8,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3140,
+          "position": [
+            31.475,
+            0.475,
+            -26.1
+          ],
+          "halfSize": [
+            1.175,
+            0.475,
+            1.5
+          ],
+          "brightness": 0.43,
+          "collision": "opaque"
+        },
+        {
+          "id": 3141,
+          "position": [
+            27.775,
+            1.025,
+            -24.95
+          ],
+          "halfSize": [
+            0.475,
+            1.025,
+            1.05
+          ],
+          "brightness": 0.43,
+          "collision": "opaque"
+        },
+        {
+          "id": 3142,
+          "position": [
+            32.5,
+            1.025,
+            -33
+          ],
+          "halfSize": [
+            1.5,
+            1.025,
+            0.65
+          ],
+          "brightness": 0.43,
+          "collision": "opaque"
+        },
+        {
+          "id": 3143,
+          "position": [
+            38.5,
+            0.46,
+            -27.4
+          ],
+          "halfSize": [
+            0.4,
+            0.46,
+            1.4
+          ],
+          "brightness": 0.43,
+          "collision": "opaque"
+        },
+        {
+          "id": 3144,
+          "position": [
+            35,
+            3.45,
+            -27.15
+          ],
+          "halfSize": [
+            0.2,
+            0.13,
+            0.18
+          ],
+          "brightness": 0.36,
+          "collision": "opaque"
+        },
+        {
+          "id": 3145,
+          "position": [
+            37.1,
+            1.05,
+            -23.95
+          ],
+          "halfSize": [
+            1.75,
+            1.05,
+            0.1
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3146,
+          "position": [
+            35,
+            3.245,
+            -27.15
+          ],
+          "halfSize": [
+            0.18,
+            0.075,
+            0.16
+          ],
+          "brightness": 0.82,
+          "collision": "glass"
+        },
+        {
+          "id": 3500,
+          "position": [
+            19.5,
+            -0.125,
+            -29.5
+          ],
+          "halfSize": [
+            7.5,
+            0.125,
+            8.5
+          ],
+          "brightness": 0.535,
+          "collision": "opaque"
+        },
+        {
+          "id": 3510,
+          "position": [
+            19.5,
+            4.35,
+            -29.5
+          ],
+          "halfSize": [
+            7.5,
+            0.1,
+            8.5
+          ],
+          "brightness": 0.63,
+          "collision": "opaque",
+          "cutawayAbove": true
+        },
+        {
+          "id": 3520,
+          "position": [
+            11.85,
+            2.125,
+            -27.5
+          ],
+          "halfSize": [
+            0.15,
+            2.125,
+            2.5
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3521,
+          "position": [
+            11.85,
+            0.475,
+            -32
+          ],
+          "halfSize": [
+            0.15,
+            0.475,
+            2
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3522,
+          "position": [
+            11.85,
+            1.675,
+            -32
+          ],
+          "halfSize": [
+            0.075,
+            0.725,
+            2
+          ],
+          "brightness": 0.82,
+          "collision": "glass"
+        },
+        {
+          "id": 3523,
+          "position": [
+            11.85,
+            3.325,
+            -32
+          ],
+          "halfSize": [
+            0.15,
+            0.925,
+            2
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3524,
+          "position": [
+            11.85,
+            2.125,
+            -36
+          ],
+          "halfSize": [
+            0.15,
+            2.125,
+            2
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3540,
+          "position": [
+            27.15,
+            2.125,
+            -36
+          ],
+          "halfSize": [
+            0.15,
+            2.125,
+            2
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3580,
+          "position": [
+            14.25,
+            2.125,
+            -38
+          ],
+          "halfSize": [
+            2.25,
+            2.125,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3581,
+          "position": [
+            17.8,
+            3.35,
+            -38
+          ],
+          "halfSize": [
+            1.3,
+            0.9,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3582,
+          "position": [
+            19.4,
+            2.125,
+            -38
+          ],
+          "halfSize": [
+            0.3,
+            2.125,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3583,
+          "position": [
+            21,
+            0.475,
+            -38
+          ],
+          "halfSize": [
+            1.3,
+            0.475,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3584,
+          "position": [
+            21,
+            1.675,
+            -38
+          ],
+          "halfSize": [
+            1.3,
+            0.725,
+            0.075
+          ],
+          "brightness": 0.82,
+          "collision": "glass"
+        },
+        {
+          "id": 3585,
+          "position": [
+            21,
+            3.325,
+            -38
+          ],
+          "halfSize": [
+            1.3,
+            0.925,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3586,
+          "position": [
+            23.35,
+            2.125,
+            -38
+          ],
+          "halfSize": [
+            1.05,
+            2.125,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3587,
+          "position": [
+            25.1,
+            0.475,
+            -38
+          ],
+          "halfSize": [
+            0.7,
+            0.475,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3588,
+          "position": [
+            25.1,
+            1.675,
+            -38
+          ],
+          "halfSize": [
+            0.7,
+            0.725,
+            0.075
+          ],
+          "brightness": 0.82,
+          "collision": "glass"
+        },
+        {
+          "id": 3589,
+          "position": [
+            25.1,
+            3.325,
+            -38
+          ],
+          "halfSize": [
+            0.7,
+            0.925,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3590,
+          "position": [
+            26.4,
+            2.125,
+            -38
+          ],
+          "halfSize": [
+            0.6,
+            2.125,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3640,
+          "position": [
+            19.575,
+            1.175,
+            -31.55
+          ],
+          "halfSize": [
+            0.125,
+            1.175,
+            4.5
+          ],
+          "brightness": 0.82,
+          "collision": "glass"
+        },
+        {
+          "id": 3641,
+          "position": [
+            22.425,
+            1.175,
+            -31.55
+          ],
+          "halfSize": [
+            0.125,
+            1.175,
+            4.5
+          ],
+          "brightness": 0.82,
+          "collision": "glass"
+        },
+        {
+          "id": 3642,
+          "position": [
+            15.85,
+            2.125,
+            -35.9
+          ],
+          "halfSize": [
+            3.85,
+            2.125,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3643,
+          "position": [
+            24.09,
+            2.125,
+            -35.9
+          ],
+          "halfSize": [
+            1.79,
+            2.125,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3644,
+          "position": [
+            26.74,
+            2.125,
+            -35.9
+          ],
+          "halfSize": [
+            0.26,
+            2.125,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3645,
+          "position": [
+            26.18,
+            0.475,
+            -35.9
+          ],
+          "halfSize": [
+            0.3,
+            0.475,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3646,
+          "position": [
+            26.18,
+            3.3,
+            -35.9
+          ],
+          "halfSize": [
+            0.3,
+            0.95,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 3647,
+          "position": [
+            26.18,
+            1.65,
+            -35.9
+          ],
+          "halfSize": [
+            0.3,
+            0.7,
+            0.075
+          ],
+          "brightness": 0.82,
+          "collision": "glass"
+        },
+        {
+          "id": 3648,
+          "position": [
+            16.65,
+            0.525,
+            -28.35
+          ],
+          "halfSize": [
+            1.55,
+            0.525,
+            3.45
+          ],
+          "brightness": 0.43,
+          "collision": "opaque"
+        },
+        {
+          "id": 3649,
+          "position": [
+            13.625,
+            0.55,
+            -33
+          ],
+          "halfSize": [
+            0.525,
+            0.55,
+            1
+          ],
+          "brightness": 0.43,
+          "collision": "opaque"
+        },
+        {
+          "id": 3650,
+          "position": [
+            24.2,
+            0.006,
+            -28.85
+          ],
+          "halfSize": [
+            0.9,
+            0.006,
+            0.3
+          ],
+          "brightness": 0.94,
+          "collision": "none"
+        },
+        {
+          "id": 3651,
+          "position": [
+            25.55,
+            0.006,
+            -26.145
+          ],
+          "halfSize": [
+            1.4,
+            0.006,
+            0.165
+          ],
+          "brightness": 0.94,
+          "collision": "none"
+        },
+        {
+          "id": 4000,
+          "position": [
+            19.5,
+            -0.125,
+            -42
+          ],
+          "halfSize": [
+            7.5,
+            0.125,
+            4
+          ],
+          "brightness": 0.5700000000000001,
+          "collision": "opaque"
+        },
+        {
+          "id": 4010,
+          "position": [
+            19.5,
+            4.35,
+            -42
+          ],
+          "halfSize": [
+            7.5,
+            0.1,
+            4
+          ],
+          "brightness": 0.63,
+          "collision": "opaque",
+          "cutawayAbove": true
+        },
+        {
+          "id": 4020,
+          "position": [
+            11.85,
+            2.125,
+            -42
+          ],
+          "halfSize": [
+            0.15,
+            2.125,
+            4
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4040,
+          "position": [
+            27.15,
+            2.125,
+            -38.725
+          ],
+          "halfSize": [
+            0.15,
+            2.125,
+            0.725
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4041,
+          "position": [
+            27,
+            2.125,
+            -39.675
+          ],
+          "halfSize": [
+            0.15,
+            2.125,
+            0.225
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4042,
+          "position": [
+            27,
+            0.275,
+            -41.975
+          ],
+          "halfSize": [
+            0.15,
+            0.275,
+            2.075
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4043,
+          "position": [
+            27,
+            1.96,
+            -41.975
+          ],
+          "halfSize": [
+            0.075,
+            1.41,
+            2.075
+          ],
+          "brightness": 0.82,
+          "collision": "glass"
+        },
+        {
+          "id": 4044,
+          "position": [
+            27,
+            3.81,
+            -41.975
+          ],
+          "halfSize": [
+            0.15,
+            0.44,
+            2.075
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4045,
+          "position": [
+            27,
+            2.125,
+            -44.375
+          ],
+          "halfSize": [
+            0.15,
+            2.125,
+            0.325
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4046,
+          "position": [
+            27.15,
+            2.125,
+            -45.35
+          ],
+          "halfSize": [
+            0.15,
+            2.125,
+            0.65
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4080,
+          "position": [
+            14,
+            2.125,
+            -46
+          ],
+          "halfSize": [
+            2,
+            2.125,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4081,
+          "position": [
+            17.5,
+            0.475,
+            -46
+          ],
+          "halfSize": [
+            1.5,
+            0.475,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4082,
+          "position": [
+            17.5,
+            1.675,
+            -46
+          ],
+          "halfSize": [
+            1.5,
+            0.725,
+            0.075
+          ],
+          "brightness": 0.82,
+          "collision": "glass"
+        },
+        {
+          "id": 4083,
+          "position": [
+            17.5,
+            3.325,
+            -46
+          ],
+          "halfSize": [
+            1.5,
+            0.925,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4084,
+          "position": [
+            21.05,
+            2.125,
+            -46
+          ],
+          "halfSize": [
+            2.05,
+            2.125,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4085,
+          "position": [
+            24.5,
+            3.35,
+            -46
+          ],
+          "halfSize": [
+            1.4,
+            0.9,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4086,
+          "position": [
+            26.45,
+            2.125,
+            -46
+          ],
+          "halfSize": [
+            0.55,
+            2.125,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4140,
+          "position": [
+            19.55,
+            2.125,
+            -39.225
+          ],
+          "halfSize": [
+            0.13,
+            2.125,
+            1.225
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4141,
+          "position": [
+            22.45,
+            2.125,
+            -39.225
+          ],
+          "halfSize": [
+            0.13,
+            2.125,
+            1.225
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4142,
+          "position": [
+            21,
+            2.125,
+            -40.325
+          ],
+          "halfSize": [
+            1.58,
+            2.125,
+            0.125
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4143,
+          "position": [
+            15.5,
+            0.38,
+            -43.275
+          ],
+          "halfSize": [
+            1,
+            0.38,
+            0.875
+          ],
+          "brightness": 0.43,
+          "collision": "opaque"
+        },
+        {
+          "id": 4500,
+          "position": [
+            16,
+            -0.125,
+            -50
+          ],
+          "halfSize": [
+            16,
+            0.125,
+            4
+          ],
+          "brightness": 0.605,
+          "collision": "opaque"
+        },
+        {
+          "id": 4510,
+          "position": [
+            16,
+            3.75,
+            -50
+          ],
+          "halfSize": [
+            16,
+            0.1,
+            4
+          ],
+          "brightness": 0.63,
+          "collision": "opaque",
+          "cutawayAbove": true
+        },
+        {
+          "id": 4520,
+          "position": [
+            -0.15,
+            1.825,
+            -48.625
+          ],
+          "halfSize": [
+            0.15,
+            1.825,
+            2.625
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4521,
+          "position": [
+            0,
+            3.05,
+            -52.55
+          ],
+          "halfSize": [
+            0.15,
+            0.6,
+            1.3
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4522,
+          "position": [
+            -0.15,
+            1.825,
+            -53.925
+          ],
+          "halfSize": [
+            0.15,
+            1.825,
+            0.075
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4540,
+          "position": [
+            32.15,
+            1.825,
+            -50
+          ],
+          "halfSize": [
+            0.15,
+            1.825,
+            4
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4560,
+          "position": [
+            6,
+            1.825,
+            -45.85
+          ],
+          "halfSize": [
+            6,
+            1.825,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4561,
+          "position": [
+            29.5,
+            1.825,
+            -45.85
+          ],
+          "halfSize": [
+            2.5,
+            1.825,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4580,
+          "position": [
+            16,
+            1.825,
+            -54.15
+          ],
+          "halfSize": [
+            16,
+            1.825,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4640,
+          "position": [
+            16,
+            1.175,
+            -50.6
+          ],
+          "halfSize": [
+            10.7,
+            1.175,
+            0.1
+          ],
+          "brightness": 0.82,
+          "collision": "glass"
+        },
+        {
+          "id": 4641,
+          "position": [
+            2.65,
+            1.825,
+            -50.6
+          ],
+          "halfSize": [
+            2.65,
+            1.825,
+            0.1
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4642,
+          "position": [
+            26.9,
+            1.825,
+            -50.6
+          ],
+          "halfSize": [
+            0.2,
+            1.825,
+            0.1
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4643,
+          "position": [
+            5.155,
+            1.825,
+            -50.155
+          ],
+          "halfSize": [
+            0.155,
+            1.825,
+            0.605
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4644,
+          "position": [
+            26.875,
+            1.825,
+            -50.155
+          ],
+          "halfSize": [
+            0.155,
+            1.825,
+            0.605
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4645,
+          "position": [
+            22.925,
+            1.825,
+            -48.325
+          ],
+          "halfSize": [
+            0.075,
+            1.825,
+            2.175
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 4646,
+          "position": [
+            11.35,
+            0.675,
+            -47.675
+          ],
+          "halfSize": [
+            2.85,
+            0.675,
+            0.375
+          ],
+          "brightness": 0.43,
+          "collision": "opaque"
+        },
+        {
+          "id": 5000,
+          "position": [
+            -32.8,
+            -0.125,
+            -4.4
+          ],
+          "halfSize": [
+            0.8,
+            0.125,
+            1.4
+          ],
+          "brightness": 0.5,
+          "collision": "opaque"
+        },
+        {
+          "id": 5020,
+          "position": [
+            -33.75,
+            1.4,
+            -4.4
+          ],
+          "halfSize": [
+            0.15,
+            1.4,
+            1.4
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 5060,
+          "position": [
+            -32.8,
+            1.4,
+            -2.85
+          ],
+          "halfSize": [
+            0.8,
+            1.4,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 5080,
+          "position": [
+            -32.8,
+            1.4,
+            -5.95
+          ],
+          "halfSize": [
+            0.8,
+            1.4,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 5500,
+          "position": [
+            -0.8,
+            -0.125,
+            -52.55
+          ],
+          "halfSize": [
+            0.8,
+            0.125,
+            1.3
+          ],
+          "brightness": 0.535,
+          "collision": "opaque"
+        },
+        {
+          "id": 5520,
+          "position": [
+            -1.75,
+            1.825,
+            -52.55
+          ],
+          "halfSize": [
+            0.15,
+            1.825,
+            1.3
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 5560,
+          "position": [
+            -0.8,
+            1.825,
+            -51.1
+          ],
+          "halfSize": [
+            0.8,
+            1.825,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 5580,
+          "position": [
+            -0.8,
+            1.825,
+            -54
+          ],
+          "halfSize": [
+            0.8,
+            1.825,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 6000,
+          "position": [
+            29.375,
+            -0.125,
+            -36.725
+          ],
+          "halfSize": [
+            1.475,
+            0.125,
+            2.725
+          ],
+          "brightness": 0.5700000000000001,
+          "collision": "opaque"
+        },
+        {
+          "id": 6001,
+          "position": [
+            29.9,
+            -0.125,
+            -42.075
+          ],
+          "halfSize": [
+            2.9,
+            0.125,
+            2.625
+          ],
+          "brightness": 0.5700000000000001,
+          "collision": "opaque"
+        },
+        {
+          "id": 6010,
+          "position": [
+            29.375,
+            3.7,
+            -36.725
+          ],
+          "halfSize": [
+            1.475,
+            0.1,
+            2.725
+          ],
+          "brightness": 0.63,
+          "collision": "opaque",
+          "cutawayAbove": true
+        },
+        {
+          "id": 6011,
+          "position": [
+            29.9,
+            3.7,
+            -42.075
+          ],
+          "halfSize": [
+            2.9,
+            0.1,
+            2.625
+          ],
+          "brightness": 0.63,
+          "collision": "opaque",
+          "cutawayAbove": true
+        },
+        {
+          "id": 6020,
+          "position": [
+            27.75,
+            1.8,
+            -36.725
+          ],
+          "halfSize": [
+            0.15,
+            1.8,
+            2.725
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 6040,
+          "position": [
+            31,
+            1.8,
+            -36.725
+          ],
+          "halfSize": [
+            0.15,
+            1.8,
+            2.725
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 6120,
+          "position": [
+            32.95,
+            1.8,
+            -42.075
+          ],
+          "halfSize": [
+            0.15,
+            1.8,
+            2.625
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 6140,
+          "position": [
+            27.45,
+            1.8,
+            -39.3
+          ],
+          "halfSize": [
+            0.45,
+            1.8,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 6141,
+          "position": [
+            31.825,
+            1.8,
+            -39.3
+          ],
+          "halfSize": [
+            0.975,
+            1.8,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        },
+        {
+          "id": 6160,
+          "position": [
+            29.9,
+            1.8,
+            -44.85
+          ],
+          "halfSize": [
+            2.9,
+            1.8,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque"
+        }
+      ],
+      "lights": [
+        {
+          "source": 4,
+          "direction": [
+            -0.49,
+            -0.19,
+            -0.86
+          ],
+          "innerAngle": 54,
+          "outerAngle": 72,
+          "range": 36,
+          "intensity": 46,
+          "color": [
+            1,
+            0.88,
+            0.57
+          ],
+          "enabled": true
+        }
+      ],
+      "guards": [
+        {
+          "id": 100,
+          "waypoints": [
+            [
+              21,
+              0,
+              -38.6
+            ]
+          ],
+          "initialYaw": 0,
+          "hearingDistance": 0
+        },
+        {
+          "id": 101,
+          "waypoints": [
+            [
+              -4.5,
+              0,
+              -6
+            ],
+            [
+              -13,
+              0,
+              -6
+            ]
+          ],
+          "initialYaw": -90,
+          "flashlight": {
+            "downAngle": 14,
+            "innerAngle": 12,
+            "outerAngle": 27,
+            "range": 8.5,
+            "intensity": 5,
+            "color": [
+              0.92,
+              0.96,
+              1
+            ],
+            "enabled": true
+          },
+          "hearingOccluded": true
+        },
+        {
+          "id": 102,
+          "waypoints": [
+            [
+              36.4,
+              0,
+              -26.2
+            ],
+            [
+              36.4,
+              0,
+              -29
+            ],
+            [
+              33,
+              0,
+              -29
+            ],
+            [
+              33,
+              0,
+              -24.4
+            ],
+            [
+              36.4,
+              0,
+              -24.4
+            ]
+          ],
+          "initialYaw": 180,
+          "hearingOccluded": true
+        },
+        {
+          "id": 103,
+          "waypoints": [
+            [
+              9.8,
+              0,
+              -11.45
+            ]
+          ],
+          "initialYaw": 0
+        },
+        {
+          "id": 104,
+          "waypoints": [
+            [
+              25,
+              0,
+              -20.04
+            ],
+            [
+              19,
+              0,
+              -20.04
+            ]
+          ],
+          "initialYaw": -90,
+          "flashlight": {
+            "downAngle": 14,
+            "innerAngle": 12,
+            "outerAngle": 27,
+            "range": 8,
+            "intensity": 4,
+            "color": [
+              0.92,
+              0.96,
+              1
+            ],
+            "enabled": true
+          },
+          "hearingOccluded": true
+        }
+      ],
+      "protectedLights": true,
+      "regionalLights": [
+        {
+          "id": 310,
+          "position": [
+            9.8,
+            2.58,
+            -5.9
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "innerAngle": 71,
+          "outerAngle": 78,
+          "range": 23,
+          "intensity": 22,
+          "color": [
+            1,
+            0.85,
+            0.56
+          ],
+          "enabled": true
+        },
+        {
+          "id": 311,
+          "position": [
+            35,
+            3.23,
+            -27.15
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "innerAngle": 51,
+          "outerAngle": 63,
+          "range": 12,
+          "intensity": 7,
+          "color": [
+            0.81,
+            0.91,
+            1
+          ],
+          "enabled": true,
+          "breakableFixture": 3146
+        }
+      ],
+      "moon": {
+        "id": 9001,
+        "direction": [
+          0.28,
+          -0.9,
+          -0.2
+        ],
+        "intensity": 0.037,
+        "color": [
+          0.48,
+          0.66,
+          1
+        ],
+        "enabled": true
+      },
+      "monitors": [
+        {
+          "id": 200,
+          "position": [
+            35.5,
+            1.65,
+            -23.2
+          ],
+          "direction": [
+            0,
+            -0.16,
+            1
+          ],
+          "halfAngle": 55,
+          "range": 9.5,
+          "enabled": true
+        },
+        {
+          "id": 201,
+          "position": [
+            16,
+            2.35,
+            -46.65
+          ],
+          "direction": [
+            0,
+            -0.23,
+            -1
+          ],
+          "halfAngle": 78,
+          "range": 19,
+          "enabled": true
+        }
+      ],
+      "switches": [
+        {
+          "entity": 55,
+          "monitor": 200,
+          "seconds": 6
+        }
+      ]
+    }
+  }
+}

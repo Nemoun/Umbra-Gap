@@ -80,7 +80,10 @@ void main() {
     float cosView = dot(ray, uForward);
     float entry = nearPlane / cosView;
     float exit = viewDepth / cosView;
-    vec3 scattering = scatterBeam(0, ray, entry, exit, uScatteringScale);
+    vec3 scattering = vec3(0.0);
+    for (int layer = 0; layer < exposureLightCount; ++layer) {
+        scattering += scatterBeam(layer, ray, entry, exit, uScatteringScale);
+    }
     for (int layer = exposureLightCount; layer < lightCount; ++layer) {
         scattering += scatterBeam(layer, ray, entry, exit, 0.095);
     }

@@ -21,7 +21,7 @@ public:
     bool contains(Vec3 point) const;
     std::array<Vec3, 3> samplePoints(const Transform& player) const;
     void suspend(float seconds);
-    void step(float seconds, const Transform& player, const CollisionWorld& collision);
+    void step(float seconds, const Transform& player, const CollisionWorld& collision, bool selected = true);
 
 private:
     MonitorDefinition definition_;

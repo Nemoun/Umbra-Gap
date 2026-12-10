@@ -25,11 +25,12 @@ public:
     bool investigatingDecoy() const { return investigatingDecoy_ && activity_ == GuardActivity::Investigate; }
     bool detected() const { return detected_; }
     GuardActivity activity() const { return activity_; }
+    void advancePatrol(float seconds);
 
 private:
     void patrol(float distance);
     void moveForActivity(float seconds, const CollisionWorld& collision);
-    void hear(const StepSounds& sounds);
+    void hear(const StepSounds& sounds, const CollisionWorld& collision);
     bool walkTo(Vec3 goal, float distance, float arrival, const CollisionWorld& collision);
     void startReturn(const CollisionWorld& collision);
     GuardRoute route_;

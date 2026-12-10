@@ -231,6 +231,24 @@ LevelDefinition decodeLevel(const Field& level) {
                     entry.geometry.push_back(static_cast<ObjectId>(id));
                 }
             }
+            if (region.has("bounds")) {
+                const auto bounds = region.at("bounds");
+                for (std::size_t j = 0; j < bounds.size(); ++j) entry.bounds.push_back(transform(bounds.at(j)));
+            }
+            const auto readSlots = [&](const char* key, auto& slots, std::size_t capacity) {
+                if (!region.has(key)) return;
+                const auto values = region.at(key);
+                if (values.size() > capacity) values.fail("region exceeds its light slot budget");
+                for (std::size_t j = 0; j < values.size(); ++j) {
+                    const auto id = values.at(j).id();
+                    if (std::find(slots.begin(), slots.end(), id) != slots.end()) values.fail("duplicate regional slot ID");
+                    slots.push_back(id);
+                }
+            };
+            readSlots("lights", entry.lights, maxExposureLights);
+            readSlots("monitors", entry.monitors, maxMonitorLights);
+            if (region.has("moonBounds")) entry.moonBounds = transform(region.at("moonBounds"));
+            if (region.has("transition")) entry.transition = region.at("transition").boolean();
             definition.regions.push_back(std::move(entry));
         }
     }
@@ -245,7 +263,36 @@ LevelDefinition decodeLevel(const Field& level) {
     }
     definition.light = readSpotlight(light);
     definition.light.source = ObjectId::LampHead;
+    definition.light.id = static_cast<std::uint32_t>(ObjectId::LampHead);
+    definition.light.volumetric = true;
     definition.light.direction = lightDirection(light.at("direction"));
+    if (level.has("protectedLights")) definition.protectedLights = level.at("protectedLights").boolean();
+    if (level.has("regionalLights")) {
+        const auto field = level.at("regionalLights");
+        std::unordered_set<std::uint32_t> fixtures;
+        for (std::size_t i = 0; i < field.size(); ++i) {
+            const auto entry = field.at(i);
+            auto lamp = readSpotlight(entry);
+            lamp.id = entry.at("id").id();
+            if (!ids.insert(lamp.id).second) entry.at("id").fail("duplicate ID");
+            lamp.position = entry.at("position").vector();
+            lamp.direction = lightDirection(entry.at("direction"));
+            lamp.volumetric = true;
+            if (entry.has("breakableFixture")) {
+                const auto fixture = entry.at("breakableFixture");
+                const auto id = fixture.id();
+                const auto target = static_cast<ObjectId>(id);
+                const auto box = std::find_if(definition.boxes.begin(), definition.boxes.end(),
+                    [target](const SceneBox& candidate) { return candidate.id == target; });
+                if (box == definition.boxes.end() || !matchesMask(box->collision, CollisionMask::Solid) ||
+                    target == ObjectId::LampHead || !fixtures.insert(id).second) {
+                    fixture.fail("expected a unique solid regional lamp fixture");
+                }
+                lamp.breakableFixture = target;
+            }
+            definition.regionalLights.push_back(lamp);
+        }
+    }
     if (level.has("accent")) {
         const auto field = level.at("accent");
         const auto id = static_cast<ObjectId>(field.at("source").id());
@@ -274,6 +321,8 @@ LevelDefinition decodeLevel(const Field& level) {
             }
         }
         moon.directional = true;
+        moon.id = field.has("id") ? field.at("id").id() : 9001;
+        if (field.has("id") && !ids.insert(moon.id).second) field.at("id").fail("duplicate ID");
         const auto ground = std::find_if(definition.boxes.begin(), definition.boxes.end(),
             [](const SceneBox& box) { return box.id == ObjectId::Ground; })->transform;
         const float radius = std::hypot(ground.halfSize.x, ground.halfSize.z, 4.0f);
@@ -295,6 +344,12 @@ LevelDefinition decodeLevel(const Field& level) {
             route.fail("expected at least one waypoint");
         }
         GuardRoute guardRoute{id, {}};
+        if (guard.has("initialYaw")) guardRoute.initialYaw = guard.at("initialYaw").number() * radians;
+        if (guard.has("hearingDistance")) {
+            guardRoute.hearingDistance = guard.at("hearingDistance").number();
+            if (guardRoute.hearingDistance < 0.0f) guard.at("hearingDistance").fail("expected a nonnegative distance");
+        }
+        if (guard.has("hearingOccluded")) guardRoute.hearingOccluded = guard.at("hearingOccluded").boolean();
         for (std::size_t j = 0; j < route.size(); ++j) {
             guardRoute.waypoints.push_back(route.at(j).vector());
         }
@@ -304,6 +359,7 @@ LevelDefinition decodeLevel(const Field& level) {
             const float pitch = field.at("downAngle").number();
             if (pitch < 0.0f || pitch >= 90.0f) field.at("downAngle").fail("expected 0 <= angle < 90 degrees");
             auto flashlight = readSpotlight(field);
+            flashlight.id = id;
             flashlight.direction = {0.0f, -std::sin(pitch * radians), std::cos(pitch * radians)};
             guardRoute.flashlight = flashlight;
         }
@@ -351,6 +407,16 @@ LevelDefinition decodeLevel(const Field& level) {
             if (seconds <= 0.0f) field.at("seconds").fail("expected a positive shutdown time");
             definition.switches.push_back({entity, monitor, seconds});
         }
+    }
+    std::unordered_set<std::uint32_t> lightIds{definition.light.id};
+    if (definition.moon) lightIds.insert(definition.moon->id);
+    for (const auto& entry : definition.regionalLights) lightIds.insert(entry.id);
+    for (const auto& guard : definition.guards) if (guard.flashlight) lightIds.insert(guard.id);
+    for (const auto& region : definition.regions) {
+        for (const auto id : region.lights) if (!lightIds.count(id)) level.fail("region references an unknown exposure light");
+        for (const auto id : region.monitors) if (!monitorIds.count(id)) level.fail("region references an unknown monitor");
+        if ((!region.lights.empty() || !region.monitors.empty()) && region.bounds.empty()) level.fail("regional slots need walkable bounds");
+        if (region.transition && region.bounds.empty()) level.fail("a regional transition needs an aperture bound");
     }
     return definition;
 }

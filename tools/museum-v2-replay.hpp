@@ -1,0 +1,775 @@
+// Included by the audit driver to use the same hidden-window fixtures as v1.
+namespace v2audit {
+enum class Pace { Walk, Run, Crouch, Mixed };
+enum class Disabled { None, Bell, Shutdown, Shadow, Drag, Lamp, Box };
+
+struct Candidate {
+    bool outer = false;
+    bool box = false;
+    bool retryBell = false;
+    bool repeatUse = false;
+    bool breakWorkLight = false;
+    int seed = 0;
+    float phase = 0;
+    float edge = 0;
+    Pace pace = Pace::Walk;
+    Disabled disabled = Disabled::None;
+};
+
+struct Detection {};
+struct Stalled : std::runtime_error { using std::runtime_error::runtime_error; };
+Vec3 at(float x, float north) { return {x, 0, -north}; }
+
+struct PatrolCrossing {
+    unsigned guard;
+    Vec3 waitHere;
+    std::vector<Vec3> path;
+};
+
+const PatrolCrossing patrolCrossings[]{
+    {101, at(-18.4f, 3.9f), {at(-14.4f, 1.2f), at(-4, 1.2f)}},
+    {104, at(23.2f, 13.75f), {at(23.2f, 17.8f), at(27.8f, 18), at(30, 18), at(30, 15.4f)}},
+    {102, at(37.35f, 23.05f), {at(34.90f, 23.05f), at(34.90f, 24.70f), at(37.12f, 24.70f),
+        at(37.12f, 31.52f), at(34.5f, 31.52f)}},
+};
+
+float patrolPeriod(const GuardRoute& route) {
+    float length = 0;
+    for (std::size_t i = 0; i < route.waypoints.size(); ++i) {
+        length += planar(route.waypoints[i], route.waypoints[(i + 1) % route.waypoints.size()]);
+    }
+    return length / 1.1f;
+}
+
+struct PatrolSample {
+    bool detected = false;
+    float peak = 0;
+};
+
+PatrolSample predictPatrol(Application& app, GuardAI guard, NoiseActions noise, Vec3 feet,
+                           const std::vector<Vec3>& path, int waitTicks) {
+    auto lights = app.activeLights();
+    PlayerController player;
+    player.spawn(feet, app.player_.yaw());
+    PatrolSample result;
+    const auto frame = [&](Vec3 delta) {
+        const auto before = player.position();
+        player.step(delta, false, false, float(step), app.collision_);
+        const auto pos = player.position();
+        const Transform pose{{pos.x, .7f, pos.z}, {.26f, .7f, .22f}, player.yaw()};
+        for (auto& light : lights) if (light.id == guard.id()) light = *guard.flashlight();
+        const float exposure = sampleCpuExposure(lights, app.collision_, pose).total();
+        guard.step(float(step), pose, exposure, app.collision_, false,
+            StepSounds{std::nullopt, noise.footsteps(before, pos, false, false)});
+        result.peak = std::max(result.peak, guard.alert());
+        result.detected = guard.detected();
+    };
+    for (int i = 0; i < waitTicks && !result.detected; ++i) frame({});
+    for (const Vec3 target : path) {
+        for (int i = 0; i < 600 && !result.detected; ++i) {
+            const float remaining = planar(player.position(), target);
+            if (remaining < .001f) break;
+            const auto pos = player.position();
+            const float scale = 1 / std::max(remaining, float(step) * 3.f);
+            frame({(target.x - pos.x) * scale, 0, (target.z - pos.z) * scale});
+            if (planar(pos, player.position()) < .00008f) throw Stalled("patrol fixture intersects geometry");
+        }
+    }
+    return result;
+}
+
+struct Walkthrough {
+    Application& app;
+    Candidate candidate;
+    std::ostream* trace = nullptr;
+    bool render = false;
+    const char* section = "start";
+    int ticks = 0;
+    double distance = 0;
+    double footDistance = 0;
+    double loadingDistance = 0;
+    float closestX = 0;
+    float closestN = 0;
+
+    void begin() {
+        InputActions start;
+        start.confirm = true;
+        app.advance(step, start);
+        start = {};
+        start.resetScene = true;
+        app.advance(step, start);
+        for (auto& guard : app.guards_) {
+            guard.advancePatrol(candidate.phase + (candidate.seed ? (candidate.seed * (guard.id() % 5 + 1) % 31) * .25f : 0));
+        }
+    }
+
+    void play(InputActions input = {}) {
+        if (!app.session_.playing()) return;
+        if (++ticks > 60 * 210) throw Stalled("simulation exceeded 210 s");
+        const auto from = app.player_.position();
+        const auto held = app.grab_.held();
+        if (candidate.disabled == Disabled::Bell) input.throwDecoy = false;
+        if (input.interact && !held) {
+            if (app.switchTarget()) input.interact = candidate.disabled != Disabled::Shutdown;
+            else if (!app.caseSwitchInReach() && !app.canCollectExhibit()) {
+                const auto target = app.grab_.target(app.world_, app.collision_, from);
+                const auto off = candidate.disabled;
+                if (((off == Disabled::Shadow || off == Disabled::Lamp) && target == ObjectId::LampStand) ||
+                    ((off == Disabled::Shadow || off == Disabled::Box) && target == ObjectId::Crate) ||
+                    (off == Disabled::Drag && target == static_cast<ObjectId>(54))) input.interact = false;
+            }
+        }
+        const auto start = std::chrono::steady_clock::now();
+        app.advance(step, input);
+        double ms = 0;
+        surfaceDraws = allDraws = 0;
+        if (render) {
+            app.drawFrame(width, height);
+            app.drawSessionPanel(width, height);
+            glFinish();
+            ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+        }
+        const auto to = app.player_.position();
+        const float move = planar(from, to);
+        distance += move;
+        if (!held) footDistance += move;
+        if (held == static_cast<ObjectId>(54)) loadingDistance += move;
+        closestX = to.x;
+        closestN = -to.z;
+        if (trace) {
+            *trace << ticks << ',' << section << ',' << to.x << ',' << -to.z << ',' << ms << ',' << surfaceDraws
+                   << ',' << allDraws << ',' << int(app.session_.state()) << ',' << (held ? static_cast<unsigned>(*held) : 0);
+            for (const auto& guard : app.guards_) *trace << ',' << guard.alert();
+            for (const auto& monitor : app.monitors_) *trace << ',' << monitor.alert();
+            const auto& comparison = app.playerExposure_.comparison();
+            *trace << ',' << (comparison ? comparison->cpu.total() : -1.f)
+                   << ',' << (comparison ? comparison->gpu.exposures[0].total() : -1.f);
+            *trace << '\n';
+        }
+        if (app.session_.state() == SessionState::Failed) throw Detection{};
+    }
+
+    void wait(float seconds) {
+        for (int i = 0; i < std::lround(seconds / step); ++i) play();
+    }
+
+    void go(float x, float north, Pace pace = Pace::Walk) {
+        const Vec3 target = at(x, north);
+        int stuck = 0;
+        for (int i = 0; i < 2500 && app.session_.playing(); ++i) {
+            const auto from = app.player_.position();
+            const float remaining = planar(from, target);
+            if (remaining < .001f) return;
+            const Pace gait = pace == Pace::Mixed ? (i / 24 % 2 == 0 ? Pace::Run : Pace::Crouch) : pace;
+            const float speed = gait == Pace::Run ? 5.f : gait == Pace::Crouch ? 1.5f : 3.f;
+            app.camera_.face(std::atan2(target.x - from.x, from.z - target.z));
+            InputActions input;
+            input.forward = std::min(1.f, remaining / (speed * float(step)));
+            input.sprint = gait == Pace::Run;
+            input.crouch = gait == Pace::Crouch;
+            play(input);
+            if (planar(from, app.player_.position()) < .00008f) {
+                if (++stuck == 8) break;
+            } else {
+                stuck = 0;
+            }
+        }
+        if (!app.session_.playing()) return;
+        throw Stalled(std::string(section) + " cannot reach " + std::to_string(x) + "/" + std::to_string(north));
+    }
+
+    void use(int count = 1) {
+        InputActions input;
+        input.interact = true;
+        for (int i = 0; i < count; ++i) { play(input); if (i + 1 < count) wait(.12f); }
+    }
+
+    void toss(float x, float north) {
+        const auto from = app.player_.position();
+        app.camera_.face(std::atan2(x - from.x, north + from.z));
+        InputActions input;
+        input.throwDecoy = true;
+        play(input);
+    }
+
+    void drag(unsigned entity, float destination) {
+        if (app.grab_.held() != static_cast<ObjectId>(entity)) throw Stalled("cannot grab " + std::to_string(entity));
+        constexpr float stride = 1.8f * float(step);
+        for (int i = 0; i < 920; ++i) {
+            const float start = app.world_.transform(static_cast<ObjectId>(entity)).center.x;
+            const float offset = destination - start;
+            if (std::abs(offset) < .002f) { use(); return; }
+            app.camera_.face(std::copysign(1.570796326f, offset));
+            InputActions input;
+            input.forward = std::min(1.f, std::abs(offset) / stride);
+            play(input);
+            if (std::abs(app.world_.transform(static_cast<ObjectId>(entity)).center.x - start) < .0001f)
+                throw Stalled("blocked track " + std::to_string(entity));
+        }
+        throw Stalled("track exceeded allotted ticks");
+    }
+
+    void crossPatrol(const PatrolCrossing& crossing) {
+        const auto current = [&]() -> const GuardAI& {
+            return *std::find_if(app.guards_.begin(), app.guards_.end(),
+                [&](const GuardAI& guard) { return guard.id() == crossing.guard; });
+        };
+        const int limit = static_cast<int>(std::ceil(patrolPeriod(current().route_) * 4)) + 1;
+        for (int i = 0; i < limit; ++i) {
+            const auto expected = predictPatrol(app, current(), app.noises_, app.player_.position(), crossing.path, 0);
+            if (!expected.detected && expected.peak < .72f) {
+                for (const auto point : crossing.path) go(point.x, -point.z);
+                return;
+            }
+            wait(.25f);
+        }
+        throw Stalled("no readable patrol opening");
+    }
+
+    void run() {
+        const auto& c = candidate;
+        if (c.disabled == Disabled::Lamp && !c.box) throw Stalled("disabled lamp combination");
+        if (c.disabled == Disabled::Box && c.box) throw Stalled("disabled box combination");
+        const auto lane = [&](Disabled gate) {
+            return c.disabled == gate || c.disabled == Disabled::None ? c.edge : 0.f;
+        };
+        const auto gait = [&](Disabled gate) {
+            return c.disabled == gate || c.disabled == Disabled::None ? c.pace : Pace::Walk;
+        };
+        section = "A-patrol";
+        go(-18.4f, 3.9f);
+        crossPatrol(patrolCrossings[0]);
+        go(5, 3.55f);
+        section = "A-gate";
+        if (c.disabled != Disabled::Bell) {
+            if (c.retryBell) { toss(2, 1); wait(1.0f); }
+            toss(3.35f, 7.4f);
+            wait(.82f);
+        }
+        go(7.6f, .63f);
+        go(8.82f, .63f);
+        go(9.8f + lane(Disabled::Bell), 1.60f);
+        go(9.8f + lane(Disabled::Bell), 11.55f, gait(Disabled::Bell));
+        section = "B-C";
+        go(11.3f, 16.55f);
+        go(12.7f, 17);
+        section = "C-patrol";
+        go(15.95f, 16.6f);
+        go(15.95f, 13.75f);
+        go(23.2f, 13.75f);
+        crossPatrol(patrolCrossings[1]);
+        section = "D-approach";
+        go(35.5f, 15.10f);
+        section = "D-F";
+        use(c.repeatUse ? 3 : 1);
+        go(35.5f + lane(Disabled::Shutdown), 16.75f, gait(Disabled::Shutdown));
+        go(35.5f + lane(Disabled::Shutdown), 22.84f, gait(Disabled::Shutdown));
+        section = "F-patrol";
+        go(37.35f, 23.05f, Pace::Crouch);
+        if (c.breakWorkLight) {
+            go(34.90f, 23.05f, Pace::Crouch);
+            const auto& lights = app.world_.regionalLights();
+            const auto lamp = std::find_if(lights.begin(), lights.end(),
+                [](const SceneLight& light) { return light.id == 311; });
+            if (lamp == lights.end() || !lamp->breakableFixture) throw Stalled("work light has no target");
+            const auto target = app.world_.transform(*lamp->breakableFixture).center;
+            const auto feet = app.player_.position();
+            const float dx = target.x - feet.x, dz = target.z - feet.z;
+            app.camera_.face(std::atan2(dx, -dz));
+            InputActions aim;
+            aim.togglePerspective = !app.camera_.firstPerson();
+            aim.lookY = (-std::atan2(target.y - 1.3f, std::hypot(dx, dz)) - app.camera_.pitch_) / .003f;
+            play(aim);
+            if (!app.aimedLamp()) throw Stalled("cannot aim at the work light");
+            InputActions q;
+            q.throwDecoy = true;
+            play(q);
+            for (int i = 0; i < 90 && !lamp->broken; ++i) play();
+            if (!lamp->broken) throw Stalled("work light was not hit");
+            InputActions returnToThirdPerson;
+            returnToThirdPerson.togglePerspective = true;
+            play(returnToThirdPerson);
+        }
+        crossPatrol(patrolCrossings[2]);
+        section = "F-observation";
+        go(29.45f, 31.52f);
+        go(29.45f, 42.5f);
+        go(29.8f, 42.5f);
+        app.camera_.face(-1.5707963f);
+        use();
+        if (!app.caseOpen_) throw Stalled("workshop console did not open the case");
+        go(29.45f, 42.5f);
+        go(29.45f, 29.66f);
+        go(26.28f, 29.66f);
+        section = "G-setup";
+        if (c.box && c.disabled != Disabled::Shadow) {
+            go(25.23f, 29.66f);
+            use();
+            drag(2, 23.55f);
+            go(26.27f, 29.66f);
+        }
+        go(26.27f, 25.46f);
+        if (!c.box && c.disabled != Disabled::Shadow) {
+            go(24.02f, 25.42f);
+            use();
+            drag(3, 26.75f);
+        }
+        go(24.0f, 24.25f);
+        if (c.outer) {
+            go(14.5f, 24.2f);
+            go(14.5f, 32.38f);
+            go(18.84f, 32.38f);
+            go(18.84f, 26.10f);
+        }
+        go(21 + lane(Disabled::Shadow), 26.40f);
+        section = "G-shadow";
+        go(21 + lane(Disabled::Shadow), 36.58f, gait(Disabled::Shadow));
+        go(17.8f, 36.58f);
+        go(17.8f, 39.7f);
+        section = "H-case";
+        go(17.8f, 41.39f);
+        go(23.8f, 41.45f);
+        use();
+        if (!app.session_.carrying()) throw Stalled("cannot collect the exhibit");
+        go(24.77f, 41.52f);
+        go(24.77f, 44.25f);
+        go(24.55f, 46.75f);
+        section = "I-approach";
+        go(28.1f, 48.2f);
+        go(31.15f, 50.22f);
+        go(31.15f, 52.05f);
+        go(28.1f, 52.05f);
+        section = "I-cover";
+        if (c.disabled == Disabled::Drag) {
+            go(24.9f, 52.05f, c.pace);
+            go(23.7f, 52.05f + c.edge, c.pace);
+            go(4, 52.05f + c.edge, c.pace);
+        } else {
+            use();
+            drag(54, 4);
+        }
+        section = "exit";
+        go(2, 52.55f);
+        go(-.72f, 52.55f);
+        if (app.session_.state() != SessionState::Escaped) throw Stalled("exit did not settle");
+    }
+};
+
+std::string_view name(Disabled disabled) {
+    constexpr std::string_view values[]{"none", "bell", "shutdown", "shadow", "drag", "lamp", "box"};
+    return values[static_cast<int>(disabled)];
+}
+
+Disabled readDisabled(std::string_view value) {
+    for (int i = 0; i < 7; ++i) {
+        const auto mechanism = static_cast<Disabled>(i);
+        if (name(mechanism) == value) return mechanism;
+    }
+    throw std::runtime_error("Unknown disabled mechanism: " + std::string(value));
+}
+
+void traceHeader(std::ostream& out) {
+    out << "tick,section,x,n,frame_ms,scene_draws,all_draws,state,held,g100,g101,g102,g103,g104,m200,m201,cpu,gpu\n";
+}
+
+void test(Application& app, const std::filesystem::path& output, const std::string& profile) {
+    Candidate c;
+    std::istringstream options(profile);
+    std::string part;
+    while (std::getline(options, part, ':')) {
+        if (part == "outer") c.outer = true;
+        else if (part == "box") c.box = true;
+        else if (part == "retry") c.retryBell = true;
+        else if (part == "repeat") c.repeatUse = true;
+        else if (part == "work-light") c.breakWorkLight = true;
+        else if (part == "run") c.pace = Pace::Run;
+        else if (part == "crouch") c.pace = Pace::Crouch;
+        else if (part == "mixed") c.pace = Pace::Mixed;
+        else if (part.rfind("edge=", 0) == 0) c.edge = std::stof(part.substr(5));
+        else if (part.rfind("phase=", 0) == 0) c.phase = std::stof(part.substr(6));
+        else if (part.rfind("seed=", 0) == 0) c.seed = std::stoi(part.substr(5));
+        else if (part.rfind("off=", 0) == 0) c.disabled = readDisabled(part.substr(4));
+        else if (part != "inner" && part != "walk" && part != "gpu") {
+            throw std::runtime_error("Unknown v2 candidate option: " + part);
+        }
+    }
+    std::ofstream trace(output / "v2-trace.csv");
+    if (!trace) throw std::runtime_error("Cannot open v2 trace");
+    traceHeader(trace);
+    Walkthrough replay{app, c, &trace, profile.find("gpu") != std::string::npos};
+    if (replay.render) {
+        useProgram = __glewUseProgram;
+        __glewUseProgram = recordProgram;
+        sceneProgram = app.renderer_.shader_.handle_;
+    }
+    replay.begin();
+    std::string status = "escaped";
+    try { replay.run(); }
+    catch (const Detection&) { status = "detected by " + std::to_string(app.session_.detectedBy()->id); }
+    catch (const Stalled& e) { status = std::string("unverified: ") + e.what(); }
+    std::cout << status << " " << replay.section << " X=" << replay.closestX << " N=" << replay.closestN
+              << " in " << replay.ticks * step << " s, walk=" << replay.footDistance
+              << " total=" << replay.distance << " load=" << replay.loadingDistance << '\n';
+}
+
+struct SearchOptions {
+    int seed = 0;
+    float phase = -1;
+    float phaseStep = .25f;
+    std::string strategy = "all";
+    std::string disabled = "all";
+};
+
+float progress(Disabled mechanism, float x, float north) {
+    return mechanism == Disabled::Drag ? 28 - x : north;
+}
+
+unsigned expectedDetector(Disabled mechanism) {
+    switch (mechanism) {
+    case Disabled::Bell: return 103;
+    case Disabled::Shutdown: return 200;
+    case Disabled::Shadow: return 100;
+    case Disabled::Drag: return 201;
+    default: return 0;
+    }
+}
+
+void search(Application& app, const std::filesystem::path& directory, const std::string& config) {
+    SearchOptions options;
+    std::istringstream args(config);
+    if (!(args >> options.seed >> options.phase >> options.phaseStep >> options.strategy >> options.disabled)
+        || options.seed < 0 || options.seed > 1000000 || options.phase < -1 || options.phaseStep < 1.0f / 60
+        || options.phaseStep > .5f) throw std::runtime_error("Invalid v2 search configuration");
+    constexpr std::array<std::string_view, 4> gaits{"walk", "run", "crouch", "mixed"};
+    if (options.strategy != "all" && std::find(gaits.begin(), gaits.end(), options.strategy) == gaits.end())
+        throw std::runtime_error("Unknown search strategy");
+    const auto off = options.disabled == "all" ? Disabled::None : readDisabled(options.disabled);
+    std::ofstream summary(directory / "v2-search.csv");
+    if (!summary) throw std::runtime_error("Cannot write v2 search summary");
+    summary << "id,disabled,route,solution,seed,phase,pace,edge,retry_q,repeat_e,result,detector,section,x,n,seconds,foot_m,load_m,detail\n";
+    std::array<float, 7> nearest{};
+    nearest.fill(-1e9f);
+    std::array<std::string, 7> nearestProfile;
+    std::array<int, 7> attempts{}, qualified{}, unverified{}, escaped{};
+    int inconclusive = 0;
+    int serial = 0;
+    const auto execute = [&](Candidate c, bool saveControl = false) {
+        const int id = ++serial;
+        const int k = static_cast<int>(c.disabled);
+        std::ostringstream rows;
+        traceHeader(rows);
+        Walkthrough replay{app, c, &rows};
+        replay.begin();
+        std::string result = "escaped", detail;
+        unsigned detector = 0;
+        try { replay.run(); }
+        catch (const Detection&) {
+            detector = app.session_.detectedBy()->id;
+            result = detector == expectedDetector(c.disabled) ? "checkpoint_failed" : "other_detection";
+        }
+        catch (const Stalled& error) { result = "unverified"; detail = error.what(); }
+        catch (const std::exception& error) { result = "unverified_error"; detail = error.what(); }
+        if (result == "unverified" || result == "unverified_error") ++inconclusive;
+        ++attempts[k];
+        if (result == "escaped") ++escaped[k];
+        else if (result == "checkpoint_failed") ++qualified[k];
+        else ++unverified[k];
+        summary << id << ',' << name(c.disabled) << ',' << (c.outer ? "outer" : "inner") << ','
+                << (c.box ? "box" : "lamp") << ',' << c.seed << ',' << c.phase << ',' << gaits[static_cast<int>(c.pace)]
+                << ',' << c.edge << ',' << c.retryBell << ',' << c.repeatUse << ',' << result << ',' << detector
+                << ',' << replay.section << ',' << replay.closestX << ',' << replay.closestN << ',' << replay.ticks * step
+                << ',' << replay.footDistance << ',' << replay.loadingDistance << ",\"" << detail << "\"\n";
+        const float reach = progress(c.disabled, replay.closestX, replay.closestN);
+        if (result == "checkpoint_failed" && reach > nearest[k]) {
+            nearest[k] = reach;
+            std::ofstream trace(directory / ("nearest-" + std::string(name(c.disabled)) + ".csv"));
+            trace << rows.str();
+            nearestProfile[k] = "id=" + std::to_string(id) + " X=" + std::to_string(replay.closestX)
+                              + " N=" + std::to_string(replay.closestN);
+        }
+        if (saveControl) {
+            std::ofstream trace(directory / ("control-" + std::to_string(id) + ".csv"));
+            trace << rows.str();
+        }
+        return result == "escaped";
+    };
+    if (options.disabled == "all" || off == Disabled::None || off == Disabled::Lamp || off == Disabled::Box) {
+        for (bool outer : {false, true}) {
+            for (bool box : {false, true}) {
+                if ((off == Disabled::Lamp && !box) || (off == Disabled::Box && box)) continue;
+                Candidate c;
+                c.outer = outer;
+                c.box = box;
+                c.disabled = off;
+                c.seed = options.seed;
+                c.phase = std::max(0.f, options.phase);
+                execute(c, true);
+                if (options.disabled == "all") {
+                    c.disabled = box ? Disabled::Lamp : Disabled::Box;
+                    execute(c, true);
+                }
+            }
+        }
+    }
+    for (const auto mechanism : {Disabled::Bell, Disabled::Shutdown, Disabled::Shadow, Disabled::Drag}) {
+        if (options.disabled != "all" && off != mechanism) continue;
+        Candidate c;
+        c.disabled = mechanism;
+        c.seed = options.seed;
+        c.phase = std::max(0.f, options.phase);
+        const float bound = mechanism == Disabled::Bell ? 1.02f : .92f;
+        for (std::size_t gait = 0; gait < gaits.size(); ++gait) {
+            if (options.strategy != "all" && options.strategy != gaits[gait]) continue;
+            c.pace = static_cast<Pace>(gait);
+            for (int i = -3; i <= 3; ++i) {
+                c.edge = i * bound / 3;
+                c.retryBell = i % 2 != 0;
+                c.repeatUse = i % 2 == 0;
+                c.outer = i > 0;
+                c.box = i < 0;
+                execute(c);
+            }
+        }
+        if (options.phase < 0) {
+            c.pace = options.strategy == "all" ? Pace::Run :
+                static_cast<Pace>(std::find(gaits.begin(), gaits.end(), options.strategy) - gaits.begin());
+            for (float phase = 0; phase < 15.5f; phase += options.phaseStep) {
+                c.phase = phase;
+                c.edge = int(std::lround(phase / options.phaseStep)) % 2 ? bound : -bound;
+                c.outer = false;
+                c.box = c.edge < 0;
+                c.retryBell = c.edge > 0;
+                execute(c);
+            }
+        }
+        // Recheck the least exposed edge at the native simulation tick.
+        c.edge = mechanism == Disabled::Drag ? -.94f : bound + .015f;
+        c.pace = Pace::Run;
+        for (int i = -2; i <= 2; ++i) {
+            c.phase = std::max(0.f, options.phase) + (i + 2) * float(step);
+            execute(c);
+        }
+    }
+    for (int i = 0; i < 7; ++i) {
+        if (!attempts[i]) continue;
+        std::cout << name(static_cast<Disabled>(i)) << ": candidates=" << attempts[i] << " escaped=" << escaped[i]
+                  << " target failures=" << qualified[i] << " other/unverified=" << unverified[i]
+                  << ' ' << nearestProfile[i] << '\n';
+    }
+    if (inconclusive > 0 || escaped[0] != attempts[0] || escaped[5] != attempts[5] ||
+        escaped[6] != attempts[6] || escaped[1] || escaped[2] || escaped[3] || escaped[4]) {
+        throw std::runtime_error("v2 search has an inconclusive candidate, failed control, or successful bypass");
+    }
+}
+
+void scanWindows(Application& app, const std::filesystem::path& directory) {
+    std::ofstream out(directory / "v2-windows.csv");
+    out << "guard,period_s,phase_s,can_wait_full_period,can_cross,margin_050,peak\n";
+    for (const auto& node : patrolCrossings) {
+        const auto route = std::find_if(app.world_.definition().guards.begin(), app.world_.definition().guards.end(),
+            [&](const GuardRoute& guard) { return guard.id == node.guard; });
+        app.world_.updateRegion(node.waitHere);
+        const float period = patrolPeriod(*route);
+        int passed = 0, margins = 0, unsafe = 0;
+        for (float phase = 0; phase < period; phase += .25f) {
+            GuardAI guard(*route);
+            guard.advancePatrol(phase);
+            const auto now = predictPatrol(app, guard, {}, node.waitHere, node.path, 0);
+            const auto quarter = predictPatrol(app, guard, {}, node.waitHere, node.path, 15);
+            const auto half = predictPatrol(app, guard, {}, node.waitHere, node.path, 30);
+            const auto waiting = predictPatrol(app, guard, {}, node.waitHere, {}, int(std::ceil(period / step)));
+            const bool safe = !waiting.detected;
+            const bool margin = !now.detected && !quarter.detected && !half.detected;
+            passed += !now.detected;
+            margins += margin;
+            unsafe += !safe;
+            out << node.guard << ',' << period << ',' << phase << ',' << safe << ',' << !now.detected << ','
+                << margin << ',' << now.peak << '\n';
+        }
+        std::cout << "G" << node.guard << " period=" << period << " open=" << passed << " margins=" << margins
+                  << " unsafe waits=" << unsafe << '\n';
+        if (!out || !margins || unsafe) throw std::runtime_error("Patrol window acceptance failed");
+    }
+}
+
+void scanMargins(Application& app, const std::filesystem::path& directory) {
+    struct Band { unsigned detector; float center, width, start, end; };
+    const Band bands[]{{103, 9.8f, 2.06f, 1.20f, 10.60f}, {200, 35.5f, 1.86f, 16.25f, 20.65f},
+        {100, 21, 1.86f, 27.10f, 35.70f}, {201, 52.35f, 2.54f, 26.50f, 5.50f}};
+    std::ofstream out(directory / "v2-margins.csv");
+    out << "detector,lateral,crouch,visible_m,longest_m,uncapped_peak,margin\n";
+    for (const auto& band : bands) {
+        float weakest = 1e3f;
+        for (int lateral = -4; lateral <= 4; ++lateral) {
+            for (const bool crouch : {false, true}) {
+                const float side = band.center + lateral * band.width / 8;
+                const float height = crouch ? .8f : 1.4f;
+                constexpr float stride = 5.f * float(step);
+                int seen = 0, continuous = 0, longest = 0;
+                float alert = 0, peak = 0;
+                const bool transport = band.detector == 201;
+                const bool monitor = band.detector >= 200;
+                const float direction = transport ? -1.f : 1.f;
+                for (float travel = stride; travel < std::abs(band.end - band.start) - stride; travel += stride) {
+                    const float along = band.start + direction * travel;
+                    const Vec3 feet = transport ? at(along, side) : at(side, along);
+                    if (app.collision_.overlaps({feet, .35f, height})) continue;
+                    app.world_.updateRegion(feet);
+                    const Transform pose{{feet.x, height / 2, feet.z}, {.26f, height / 2, .22f}, transport ? -1.5707963f : 3.14159265f};
+                    bool visible = false;
+                    float rate;
+                    if (monitor) {
+                        auto device = *std::find_if(app.monitors_.begin(), app.monitors_.end(),
+                            [&](const Monitor& entry) { return entry.definition().id == band.detector; });
+                        device.step(0, pose, app.collision_);
+                        visible = std::find(device.points().begin(), device.points().end(), ScanPoint::Visible) != device.points().end();
+                        rate = visible ? 1.70f : -.65f;
+                    } else {
+                        auto guard = *std::find_if(app.guards_.begin(), app.guards_.end(),
+                            [&](const GuardAI& entry) { return entry.id() == band.detector; });
+                        const float exposure = sampleCpuExposure(app.activeLights(), app.collision_, pose).total();
+                        guard.step(0, pose, exposure, app.collision_, true);
+                        visible = guard.seesPlayer();
+                        rate = visible ? .25f + .55f * exposure : -.35f;
+                    }
+                    seen += visible;
+                    continuous = visible ? continuous + 1 : 0;
+                    longest = std::max(longest, continuous);
+                    alert = std::max(0.f, alert + rate * float(step));
+                    peak = std::max(peak, alert);
+                }
+                weakest = std::min(weakest, peak - 1);
+                out << band.detector << ',' << side << ',' << crouch << ',' << seen * stride
+                    << ',' << longest * stride << ',' << peak << ',' << peak - 1 << '\n';
+            }
+        }
+        std::cout << band.detector << " smallest sampled guard or monitor margin " << weakest * 100 << "%\n";
+    }
+}
+
+void capture(Application& app, const std::filesystem::path& directory, bool after) {
+    const Shot views[] = {
+        {"gate", {9.8f, 1.72f, -1.25f}, {9.8f, 1.0f, -10.5f}, at(9.8f, 3), 0},
+        {"reception", {11.2f, 1.9f, -16.7f}, {20.5f, 1.3f, -17.0f}, at(12, 17), 0},
+        {"shutdown", {35.5f, 1.65f, -15.57f}, {35.5f, 1.0f, -23.2f}, at(35.5f, 20.95f), 0},
+        {"workshop", {37.45f, 1.8f, -29.35f}, {35.35f, .85f, -32.25f}, at(35.5f, 31.5f), 0},
+        {"gallery", {21, 1.9f, -25.85f}, {21, .8f, -34.5f}, at(21, 27), 0},
+        {"loading", {29.7f, 2.1f, -53.02f}, {8, 1.0f, -51.55f}, at(29, 52), 0},
+    };
+    app.renderer_.setMuseumArt(false);
+    app.renderer_.setPostProcessing(after);
+    app.renderer_.setGeometryPreview(!after);
+    app.renderer_.setVolumetricLighting(after);
+    const auto render = [&](const Shot& shot, const std::string& name) {
+        app.player_.spawn(shot.feet, shot.yaw);
+        app.world_.updateRegion(shot.feet);
+        auto view = camera(shot);
+        view.hidePlayer = true;
+        auto scene = app.world_.snapshot();
+        scene.lights = app.activeLights();
+        const auto player = app.playerTransform();
+        auto overlay = app.sceneOverlay(scene, player);
+        app.renderer_.drawLitScene(width, height, view, scene, player, false, app.guards_, {},
+            app.world_.transform(app.world_.definition().objective), app.world_.definition().exit, overlay);
+        rawFrame(directory / (name + ".bgra"));
+    };
+    for (const auto& shot : views) render(shot, (after ? "after_" : "before_") + std::string(shot.name));
+    if (after) {
+        app.monitors_[0].suspend(6);
+        render(views[2], "detail_shutdown_off");
+        auto lamp = app.world_.transform(ObjectId::LampStand);
+        auto head = app.world_.transform(ObjectId::LampHead);
+        lamp.center.x = head.center.x = 26.75f;
+        app.world_.setTransform(ObjectId::LampStand, lamp);
+        app.world_.setTransform(ObjectId::LampHead, head);
+        render(views[4], "detail_gallery_lamp");
+        lamp.center.x = head.center.x = 24.35f;
+        app.world_.setTransform(ObjectId::LampStand, lamp);
+        app.world_.setTransform(ObjectId::LampHead, head);
+        auto crate = app.world_.transform(ObjectId::Crate);
+        crate.center.x = 23.55f;
+        app.world_.setTransform(ObjectId::Crate, crate);
+        render(views[4], "detail_gallery_box");
+    }
+}
+
+void benchmark(Application& app, const std::filesystem::path& directory) {
+    useProgram = __glewUseProgram;
+    __glewUseProgram = recordProgram;
+    sceneProgram = app.renderer_.shader_.handle_;
+    for (int run = 1; run <= 3; ++run) {
+        std::ofstream trace(directory / ("v2-play-perf-" + std::to_string(run) + ".csv"));
+        if (!trace) throw std::runtime_error("Cannot write benchmark trace");
+        traceHeader(trace);
+        Walkthrough replay{app, Candidate{}, &trace, true};
+        replay.begin();
+        for (int i = 0; i < 90; ++i) app.drawFrame(width, height);
+        glFinish();
+        try { replay.run(); }
+        catch (const Detection&) {
+            throw std::runtime_error(std::string("Benchmark was detected, trace recorded in ") + replay.section +
+                " by " + std::to_string(app.session_.detectedBy()->id));
+        }
+        std::cout << "Run " << run << " escaped in " << replay.ticks * step << " s, foot=" << replay.footDistance << '\n';
+    }
+}
+
+void captureObservation(Application& app, const std::filesystem::path& directory, const std::string& beforeFile) {
+    const auto revised = app.world_.definition();
+    const auto place = [&](Vec3 feet) { app.player_.spawn(feet, 0); app.world_.updateRegion(feet); };
+    const auto render = [&](const CameraView& view, const char* name) {
+        auto scene = app.world_.snapshot();
+        scene.lights = app.activeLights();
+        const auto player = app.playerTransform();
+        app.renderer_.drawLitScene(width, height, view, scene, player, false, app.guards_,
+            app.noises_.decoyPose(), app.world_.transform(app.world_.definition().objective),
+            app.world_.definition().exit, app.sceneOverlay(scene, player));
+        rawFrame(directory / (std::string(name) + ".bgra"));
+    };
+    const auto resetFor = [&](const LevelDefinition& level) {
+        app.world_.reload(level);
+        app.resetPlayer();
+        app.session_.restart();
+        app.noises_ = {};
+    };
+    constexpr Vec3 consoleFeet = {29.8f, 0, -42.5f};
+    place(consoleFeet);
+    app.camera_.face(-1.5707963f);
+    auto consoleView = app.currentView(app.playerTransform());
+    consoleView.hidePlayer = true;
+    constexpr Vec3 throwFeet = {5, 0, -3.55f};
+    auto gateView = camera({"bell", {5, 1.56f, -3.55f}, {9.8f, 1.35f, -11.45f}, throwFeet, 0});
+    gateView.hidePlayer = true;
+
+    resetFor(loadLevel(std::filesystem::u8path(beforeFile), "museum-v2-play"));
+    place(throwFeet);
+    render(gateView, "before_bell_window");
+    place(at(30, 33.4f)); // Use the old workshop's slots from the same exterior eye.
+    render(consoleView, "before_console_window");
+
+    resetFor(revised);
+    place(throwFeet);
+    render(gateView, "after_bell_window");
+    app.camera_.face(std::atan2(-1.65f, 3.85f));
+    InputActions toss;
+    toss.throwDecoy = true;
+    app.advance(step, toss);
+    for (int i = 0; i < 58; ++i) app.advance(step, {});
+    if (!app.guards_[3].investigatingDecoy()) throw std::runtime_error("Bell capture missed the guard response");
+    render(gateView, "detail_bell_turn");
+
+    resetFor(revised);
+    place(consoleFeet);
+    app.camera_.face(-1.5707963f);
+    render(consoleView, "after_console_window");
+    InputActions use;
+    use.interact = true;
+    app.advance(step, use);
+    for (int i = 0; i < 36; ++i) app.advance(step, {});
+    if (!app.caseOpen_ || app.caseLiftProgress_ >= 1) throw std::runtime_error("Console capture missed the lift");
+    render(consoleView, "detail_console_lifting");
+    for (int i = 0; i < 38; ++i) app.advance(step, {});
+    if (app.caseLiftProgress_ != 1) throw std::runtime_error("Console capture ended before the lift");
+    render(consoleView, "detail_console_raised");
+}
+}

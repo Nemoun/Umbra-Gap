@@ -534,22 +534,37 @@ void APIENTRY __wrap_glDrawElements(GLenum mode, GLsizei count, GLenum type, con
 }
 }
 
+#include "museum-v2-replay.hpp"
+
 int main(int argc, char** argv) {
     try {
         if (argc != 4) throw std::runtime_error("usage: museum-audit MODE OUTPUT ROUTE");
         const std::string mode = argv[1], route = argv[3];
         const std::filesystem::path output = argv[2];
-        const bool graybox = mode == "v2-benchmark" || mode == "v2-shots-after" || mode == "v2-verify-unlock";
+        const bool graybox = mode == "v2-benchmark" || mode == "v2-shots-after" || mode == "v2-verify-unlock" ||
+                             mode == "v2-play-before";
         std::optional<GrayboxOptions> preview;
         if (graybox) preview.emplace();
         if (mode == "v2-verify-unlock") preview = GrayboxOptions{"H", true};
-        Application app(RunMode::Milestone19Test, preview);
+        const bool playable = mode == "v2-play" || mode == "v2-search" || mode == "v2-windows" || mode == "v2-margins" ||
+                              mode == "v2-play-after" || mode == "v2-play-benchmark" || mode == "v2-observation-shots";
+        Application app(RunMode::Milestone19Test, preview, playable);
         auto* window = app.window_.handle();
         glfwSetWindowSize(window, width, height);
         int w = 0, h = 0;
         glfwGetFramebufferSize(window, &w, &h);
         if (w != width || h != height) throw std::runtime_error("1080p framebuffer unavailable");
         std::cout << glGetString(GL_RENDERER) << " | " << glGetString(GL_VERSION) << '\n';
+        if (mode == "v2-play") { v2audit::test(app, output, route); return 0; }
+        if (mode == "v2-search") { v2audit::search(app, output, route); return 0; }
+        if (mode == "v2-windows") { v2audit::scanWindows(app, output); return 0; }
+        if (mode == "v2-margins") { v2audit::scanMargins(app, output); return 0; }
+        if (mode == "v2-play-benchmark") { v2audit::benchmark(app, output); return 0; }
+        if (mode == "v2-observation-shots") { v2audit::captureObservation(app, output, route); return 0; }
+        if (mode == "v2-play-before" || mode == "v2-play-after") {
+            v2audit::capture(app, output, playable);
+            return 0;
+        }
         if (mode == "v2-verify-unlock") { verifyGrayboxUnlock(app); return 0; }
         if (mode == "v2-benchmark") { benchmarkGraybox(app, output, route); return 0; }
         if (mode == "v2-shots-before" || mode == "v2-shots-after") {

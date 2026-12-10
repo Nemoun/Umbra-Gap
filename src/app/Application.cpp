@@ -71,29 +71,36 @@ std::filesystem::path assetDirectory() {
 }
 }
 
-Application::Application(RunMode mode, std::optional<GrayboxOptions> graybox)
-    : mode_(mode), assetRoot_(assetDirectory()), graybox_(std::move(graybox)),
-      levelName_(graybox_ ? "museum-v2" : (mode == RunMode::Interactive || mode == RunMode::Milestone13Test ||
+Application::Application(RunMode mode, std::optional<GrayboxOptions> graybox, bool museumV2)
+    : mode_(mode), assetRoot_(assetDirectory()), graybox_(std::move(graybox)), museumV2_(museumV2),
+      levelName_(graybox_ ? "museum-v2" : museumV2_ ? "museum-v2-play" : (mode == RunMode::Interactive || mode == RunMode::Milestone13Test ||
                   mode == RunMode::Milestone14Test || mode == RunMode::Milestone15Test ||
                   mode == RunMode::Milestone17Test || mode == RunMode::Milestone18Test ||
                   (mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test || mode == RunMode::Milestone22Test || mode == RunMode::Milestone23Test || mode == RunMode::Milestone24Test) ? "museum" : "exhibition")),
       window_(mode != RunMode::Interactive), renderer_(assetRoot_), session_(usesSession()),
       world_(readLevel(levelName_)) {
     resetPlayer();
-    if (graybox_) buildGrayboxRegions();
-    const bool useArt = !graybox_ && (mode == RunMode::Interactive || mode == RunMode::Milestone18Test ||
+    if (graybox_ || playingV2()) buildGrayboxRegions();
+    const bool useArt = !graybox_ && !playingV2() && (mode == RunMode::Interactive || mode == RunMode::Milestone18Test ||
                         mode == RunMode::Milestone19Test || mode == RunMode::Milestone20Test || mode == RunMode::Milestone22Test || mode == RunMode::Milestone23Test || mode == RunMode::Milestone24Test);
     const bool usePost = useArt || mode == RunMode::Milestone17Test;
-    volumetricLighting_ = usePost || mode == RunMode::Milestone16Test;
+    volumetricLighting_ = usePost || playingV2() || mode == RunMode::Milestone16Test;
     renderer_.setVolumetricLighting(volumetricLighting_);
-    renderer_.setPostProcessing(usePost);
+    renderer_.setPostProcessing(usePost || playingV2());
+    if (playingV2()) {
+        postEffects_.ambientOcclusion = false;
+        postEffects_.bloom = false;
+        renderer_.setPostEffects(postEffects_);
+    }
     renderer_.setMuseumArt(useArt);
     renderer_.setGeometryPreview(graybox_.has_value());
     updateExposureTitle(0.0);
 }
 
 LevelDefinition Application::readLevel(const std::string& name) const {
-    auto level = loadLevel(assetRoot_ / (graybox_ ? "levels/museum-v2.json" : "levels/museum.json"), name);
+    const char* file = name == "museum-v2-play" ? "levels/museum-v2-play.json" :
+                       name == "museum-v2" ? "levels/museum-v2.json" : "levels/museum.json";
+    auto level = loadLevel(assetRoot_ / file, name);
     if (graybox_ && !graybox_->region.empty()) {
         const auto region = std::find_if(level.regions.begin(), level.regions.end(),
             [this](const LevelRegion& candidate) { return candidate.name == graybox_->region; });
@@ -161,6 +168,8 @@ void Application::resetPlayer() {
     }
     const auto& spawn = world_.definition().playerSpawn;
     player_.spawn(spawn.position, spawn.yaw);
+    world_.updateRegion(player_.position());
+    if (playingV2()) holdPatrol_ = false;
     const bool firstPerson = camera_.firstPerson();
     camera_ = {};
     if (firstPerson) camera_.togglePerspective();
@@ -262,6 +271,10 @@ void Application::run() {
         verifyMilestone24();
         return;
     }
+    if (mode_ == RunMode::Milestone27bTest) {
+        verifyMilestone27b();
+        return;
+    }
     if (mode_ == RunMode::Milestone23Test) {
         verifyMilestone23();
         return;
@@ -343,13 +356,13 @@ void Application::advance(double elapsed, const InputActions& actions) {
         const std::size_t next = guardView_ ? *guardView_ + 1 : 0;
         guardView_ = next < guards_.size() ? std::optional<std::size_t>{next} : std::nullopt;
     }
-    moveCratePending_ = !graybox_ && (moveCratePending_ != actions.moveCrate);
+    moveCratePending_ = !graybox_ && !playingV2() && (moveCratePending_ != actions.moveCrate);
     interactPending_ = (!graybox_ || graybox_->unlock) && !guardView_ && (interactPending_ != actions.interact);
     decoyPending_ = !graybox_ && !guardView_ && (decoyPending_ || actions.throwDecoy);
     resetScenePending_ = resetScenePending_ || actions.resetScene || !session_.playing();
     switchLevelPending_ = !graybox_ && (switchLevelPending_ != actions.switchLevel);
-    toggleLightPending_ = !graybox_ && (toggleLightPending_ != actions.toggleLight);
-    if (actions.holdPatrol) {
+    toggleLightPending_ = !graybox_ && !playingV2() && (toggleLightPending_ != actions.toggleLight);
+    if (actions.holdPatrol && !playingV2()) {
         holdPatrol_ = !holdPatrol_;
         nextExposureTitleUpdate_ = 0.0;
     }
@@ -412,8 +425,8 @@ void Application::advance(double elapsed, const InputActions& actions) {
                 if (mode_ == RunMode::Interactive || mode_ == RunMode::Milestone13Test ||
                     mode_ == RunMode::Milestone14Test || mode_ == RunMode::Milestone15Test ||
                     mode_ == RunMode::Milestone17Test || mode_ == RunMode::Milestone18Test || mode_ == RunMode::Milestone19Test) {
-                    next = levelName_ == "museum" ? "courtyard" :
-                           levelName_ == "courtyard" ? "exhibition" : "museum";
+                    next = levelName_ == "museum" || playingV2() ? "courtyard" :
+                           levelName_ == "courtyard" ? "exhibition" : museumV2_ ? "museum-v2-play" : "museum";
                 } else {
                     next = levelName_ == "exhibition" ? "courtyard" : "exhibition";
                 }
@@ -423,7 +436,10 @@ void Application::advance(double elapsed, const InputActions& actions) {
             try {
                 world_.reload(readLevel(next));
                 levelName_ = next;
-                if (graybox_) buildGrayboxRegions();
+                if (graybox_ || playingV2()) buildGrayboxRegions();
+                if (museumV2_) {
+                    renderer_.setMuseumArt(!playingV2());
+                }
             } catch (const std::exception& error) {
                 if (mode_ != RunMode::Interactive) {
                     throw;
@@ -519,6 +535,7 @@ void Application::advance(double elapsed, const InputActions& actions) {
         if (footstep && actions.sprint && !player_.crouching() && !grab_.held())
             particles_.footstep(footstep->position);
         const auto after = player_.position();
+        if (world_.updateRegion(after)) playerExposure_ = {};
         playerMotion_.step(std::hypot(after.x - before.x, after.z - before.z), player_.crouching(),
                            static_cast<float>(fixedStep));
         if (impact) {
@@ -552,9 +569,7 @@ void Application::updateGuards(const StepSounds& sounds) {
     const auto player = playerTransform();
     float exposure = playerExposure_.selected().total();
     if (!playerExposure_.usesGpu()) {
-        auto lights = world_.lights();
-        addFlashlights(lights);
-        exposure = sampleCpuExposure(lights, collision_, player).total();
+        exposure = sampleCpuExposure(activeLights(), collision_, player).total();
     }
     int newAlerts = 0;
     std::optional<DetectionSource> detectedBy;
@@ -572,7 +587,10 @@ void Application::updateGuards(const StepSounds& sounds) {
     }
     for (auto& monitor : monitors_) {
         const float previousAlert = monitor.alert();
-        monitor.step(static_cast<float>(fixedStep), player, collision_);
+        const auto region = world_.region();
+        const auto id = monitor.definition().id;
+        monitor.step(static_cast<float>(fixedStep), player, collision_,
+            !region || std::find(region->monitors.begin(), region->monitors.end(), id) != region->monitors.end());
         newAlerts += previousAlert < 0.60f && monitor.alert() >= 0.60f;
         if (monitor.alert() >= 1.0f && !detectedBy) {
             detectedBy = DetectionSource{DetectionKind::Monitor, monitor.definition().id};
@@ -598,8 +616,44 @@ void Application::addMonitorLights(SceneLights& lights) const {
     }
 }
 
+SceneLights Application::activeLights() const {
+    const auto* region = world_.region();
+    if (!region) {
+        auto lights = world_.lights();
+        addFlashlights(lights);
+        addMonitorLights(lights);
+        return lights;
+    }
+    const auto& level = world_.definition();
+    SceneLights lights{};
+    for (std::size_t slot = 0; slot < region->lights.size(); ++slot) {
+        const auto id = region->lights[slot];
+        if (id == level.light.id) {
+            lights[slot] = world_.light();
+        } else if (level.moon && id == level.moon->id) {
+            auto moon = *level.moon;
+            const auto& bounds = region->moonBounds ? *region->moonBounds : region->bounds.front();
+            moon.position = bounds.center;
+            moon.range = std::max(30.0f, 2 * std::hypot(bounds.halfSize.x, bounds.halfSize.z) + 12.0f);
+            lights[slot] = moon;
+        } else {
+            for (const auto& fixed : world_.regionalLights()) if (fixed.id == id) lights[slot] = fixed;
+            for (std::size_t i = 0; i < guards_.size(); ++i) {
+                if (guards_[i].id() == id) lights[slot] = *guards_[i].flashlight(guardMotions_[i].pose());
+            }
+        }
+    }
+    for (std::size_t slot = 0; slot < region->monitors.size(); ++slot) {
+        for (const auto& monitor : monitors_) {
+            if (monitor.definition().id == region->monitors[slot]) lights[maxExposureLights + slot] = monitor.projection();
+        }
+    }
+    return lights;
+}
+
 bool Application::usesSession() const {
     if (graybox_) return false;
+    if (playingV2()) return true;
     return mode_ == RunMode::Interactive || mode_ == RunMode::Milestone12Test ||
            mode_ == RunMode::Milestone13Test || mode_ == RunMode::Milestone14Test ||
            mode_ == RunMode::Milestone15Test || mode_ == RunMode::Milestone17Test ||
@@ -663,6 +717,7 @@ bool Application::canCollectExhibit() const {
 
 SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transform& player) const {
     SceneOverlay overlay;
+    overlay.frameDisplayCover = playingV2();
     overlay.particles = &particles_.active();
     overlay.playerPose = playerMotion_.pose();
     for (const auto& motion : guardMotions_) overlay.guardPoses.push_back(motion.pose());
@@ -674,7 +729,9 @@ SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transfo
                                    std::atan2(dx, dz)});
     };
     for (const auto& monitor : monitors_) {
-        overlay.monitorEmitters.push_back(monitor.projection());
+        const auto* region = world_.region();
+        if (!region || std::find(region->monitors.begin(), region->monitors.end(), monitor.definition().id) != region->monitors.end())
+            overlay.monitorEmitters.push_back(monitor.projection());
         if (showDebug_) {
             const auto& device = monitor.definition();
             const auto locations = monitor.samplePoints(player);
@@ -716,7 +773,7 @@ SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transfo
         }
     }
     if (showDebug_) {
-        const auto lamp = scene.lights[0].position;
+        const auto lamp = scene.lights[scene.primarySlot()].position;
         overlay.markers.push_back({{lamp.x, lamp.y + 0.35f, lamp.z}, {0.12f, 0.12f, 0.12f}, 0.785f});
         for (Vec3 point : playerProbePoints(player, scene.lights[0].position)) {
             overlay.markers.push_back({point, {0.07f, 0.07f, 0.07f}});
@@ -745,17 +802,18 @@ SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transfo
 }
 
 std::optional<Vec3> Application::aimedLamp() const {
-    if (fixedCamera_ || guardView_ || world_.lampBroken()) return std::nullopt;
-    const auto lamp = world_.light();
-    const auto feet = player_.position();
-    constexpr float reach = 6.5f;
-    if (std::hypot(lamp.position.x - feet.x, lamp.position.y - feet.y - 0.75f,
-                   lamp.position.z - feet.z) > reach) return std::nullopt;
+    if (fixedCamera_ || guardView_) return std::nullopt;
     const auto view = currentView(playerTransform());
     const Vec3 end{view.eye.x + 13.0f * view.forward.x, view.eye.y + 13.0f * view.forward.y,
                    view.eye.z + 13.0f * view.forward.z};
     const auto hit = collision_.castSegment(view.eye, end, CollisionMask::Solid);
-    return hit && hit->object == lamp.source ? std::optional<Vec3>{lamp.position} : std::nullopt;
+    if (!hit) return std::nullopt;
+    const auto target = world_.breakableLampTarget(hit->object);
+    const auto feet = player_.position();
+    constexpr float reach = 6.5f;
+    if (!target || std::hypot(target->x - feet.x, target->y - feet.y - 0.75f, target->z - feet.z) > reach)
+        return std::nullopt;
+    return target;
 }
 
 CameraView Application::currentView(const Transform& player) const {
@@ -773,7 +831,7 @@ CameraView Application::currentView(const Transform& player) const {
         return camera_.view({player.center.x, player.center.y + 0.10f, player.center.z}, collision_);
     }
     CameraView view = fixedSceneView;
-    if (graybox_) {
+    if (graybox_ || playingV2()) {
         view.eye = {player.center.x, 24.0f, player.center.z};
         return view;
     }
@@ -793,14 +851,13 @@ void Application::drawFrame(int width, int height, bool useLighting) {
     const auto view = currentView(player);
     SceneSnapshot scene = world_.snapshot();
     if (useLighting) {
-        addFlashlights(scene.lights);
-        addMonitorLights(scene.lights);
+        scene.lights = activeLights();
         playerExposure_.update(scene, player, renderer_.pollLightProbes(scene));
         const bool showObjectives = usesSession();
         const auto exhibit = showObjectives && !session_.carrying()
             ? std::optional<Transform>{world_.transform(world_.definition().objective)} : std::nullopt;
         const auto exit = showObjectives ? std::optional<Transform>{world_.definition().exit} : std::nullopt;
-        const bool cull = graybox_ && cullGraybox_;
+        const bool cull = (graybox_ || playingV2()) && cullGraybox_;
         const auto cameraBoxes = cull ? grayboxCameraBoxes(scene.boxes, view, static_cast<float>(width) / height) : SceneBoxes{};
         renderer_.drawLitScene(width, height, view, scene, player, showShadowDepth_, guards_,
                                noises_.decoyPose(), exhibit, exit, sceneOverlay(scene, player), cull ? &cameraBoxes : nullptr);
@@ -866,12 +923,32 @@ void Application::drawSessionPanel(int width, int height) {
             detail = "Monitor offline  |  " + std::to_string(static_cast<int>(std::ceil(shutdown))) +
                      " s  |  Go through the next doorway";
         } else if (caseSwitchInReach()) {
-            detail = caseOpen_ ? "Case open. Return to reception." : "E  Raise the exhibit glass cover";
+            detail = caseOpen_ ? (playingV2() ? "Case open. Follow the workshop door to the gallery." : "Case open. Return to reception.") :
+                (playingV2() ? "E  Raise the cover and watch through the window." : "E  Raise the exhibit glass cover");
         } else if (canCollectExhibit()) {
             detail = "E  Take exhibit";
         } else if (target) {
             detail = *target == ObjectId::LampStand ? "E  Grab lamp stand" :
                      *target == ObjectId::Crate ? "E  Grab crate" : "E  Grab cover crate";
+        } else if (playingV2()) {
+            const auto* region = world_.region();
+            const std::string area = region ? region->name : "";
+            if (area == "A") detail = "Q  Throw a bell over the low rail by the gate.";
+            else if (area == "D") detail = shutdown > 0 ? "Monitor offline. Cross now." : "Find the shutdown panel beside the lane.";
+            else if (area == "F") {
+                const auto& lights = world_.regionalLights();
+                const bool nearWorkLight = std::any_of(lights.begin(), lights.end(), [&](const SceneLight& lamp) {
+                    return lamp.breakableFixture && !lamp.broken &&
+                           std::hypot(lamp.position.x - feet.x, lamp.position.y - feet.y - .75f,
+                                      lamp.position.z - feet.z) <= 6.5f;
+                });
+                detail = caseOpen_ ? "Follow the workshop door to the gallery." :
+                    nearWorkLight ? "North console  |  V to aim at the work light" :
+                    "Find the console in the north observation room.";
+            }
+            else if (area == "G") detail = "Move the lamp or the crate to shade the lane.";
+            else if (area == "I") detail = "Keep the crate between you and the red light.";
+            else detail = "Follow the next doorway.";
         } else if (workshop) {
             detail = caseOpen_ ? "Return to reception through the staff entrance." :
                      "Case release: far end of the workshop, past the workbench.";
@@ -969,7 +1046,7 @@ void Application::drawDebugPanel(int width, int height) {
 void Application::updateExposureTitle(double now) {
     const auto held = grab_.held();
     std::string baseTitle = "Umbra Gap | ";
-    baseTitle += graybox_ ? "Museum v2 graybox" : areaName(levelName_, player_.position());
+    baseTitle += graybox_ ? "Museum v2 graybox" : playingV2() ? "Museum v2" : areaName(levelName_, player_.position());
     if (held) {
         baseTitle += *held == ObjectId::LampStand ? " | Lamp held (E to release)" : " | Crate held (E to release)";
     }
@@ -1052,6 +1129,227 @@ void Application::drawTestCube(int width, int height) const {
                           {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, -1.0f}};
     renderer_.beginFrame(width, height, view);
     renderer_.drawBox({}, {0.65f, 0.65f, 0.65f});
+}
+
+void Application::verifyMilestone27b() {
+    const auto require = [](bool good, const char* reason) {
+        if (!good) throw std::runtime_error(std::string("M27b: ") + reason);
+    };
+    const auto place = [&](Vec3 feet) { player_.spawn(feet, 0); world_.updateRegion(feet); };
+    const auto snap = [&] {
+        auto scene = world_.snapshot();
+        scene.lights = activeLights();
+        return scene;
+    };
+    InputActions start;
+    start.confirm = true;
+    advance(fixedStep, start);
+    require(guards_.size() == 5 && guards_.front().id() == 100 && world_.definition().guards.front().hearingDistance == 0,
+            "wrong guard setup");
+    require(!world_.breakLight(ObjectId::LampHead), "protected lamp can be broken");
+    const float crate = world_.transform(ObjectId::Crate).center.x;
+    const Vec3 guardBefore = guards_[1].position();
+    InputActions debug;
+    debug.holdPatrol = debug.toggleLight = debug.moveCrate = true;
+    advance(fixedStep, debug);
+    require(!holdPatrol_ && world_.light().enabled && world_.transform(ObjectId::Crate).center.x == crate &&
+            guards_[1].position().x != guardBefore.x, "public debug actions affect gameplay");
+
+    place({12, 0, -17});
+    auto previous = snap();
+    require(world_.region()->name == "B/C" && previous.lights[0].id == 9001 && previous.lights[1].id == 310 &&
+            previous.lights[2].id == 101 && previous.lights[3].id == 104 &&
+            previous.lights[maxExposureLights].id == 200, "B/C has the wrong seam slots");
+    const auto oldProbe = playerTransform();
+    require(renderer_.captureLightProbes(previous, &oldProbe, 1), "cannot submit an old-region probe");
+    place({35.5f, 0, -21});
+    auto changed = snap();
+    require(world_.region()->name == "D/F" && changed.generation != previous.generation &&
+            changed.lights[1].id == 104 && changed.lights[2].id == 311 && changed.lights[3].id == 4 &&
+            changed.lights[maxExposureLights].id == 200, "D/F did not bind the expected IDs");
+    glFinish();
+    require(!renderer_.pollLightProbes(changed), "stale GPU/PBO readback survived switch");
+    PlayerExposure exposure;
+    exposure.update(changed, playerTransform(), std::nullopt);
+    require(!exposure.usesGpu(), "new region did not begin on CPU");
+    for (Vec3 feet : {Vec3{21, 0, -29}, Vec3{21, 0, -31}, Vec3{17, 0, -29}}) {
+        place(feet);
+        const auto player = playerTransform();
+        const auto scene = snap();
+        require(renderer_.captureLightProbes(scene, &player, 1), "cannot submit gallery probe");
+        glFinish();
+        const auto ready = renderer_.pollLightProbes(snap());
+        require(ready && ready->generation == scene.generation, "new-region readback did not arrive");
+        const auto cpu = sampleCpuExposure(scene.lights, collision_, player);
+        for (std::size_t i = 0; i < cpu.points.size(); ++i)
+            require(std::abs(cpu.points[i] - ready->exposures[0].points[i]) < .06f, "gallery CPU/GPU mismatch");
+    }
+
+    place({35.5f, 0, -15.10f});
+    InputActions use;
+    use.interact = true;
+    advance(fixedStep, use);
+    require(monitors_[0].remaining() > 5.9f && !activeLights()[maxExposureLights].enabled,
+            "panel did not dim the active monitor slot");
+    const float remaining = monitors_[0].remaining();
+    const auto generation = world_.generation();
+    const auto guard = guards_[1].position();
+    InputActions pause;
+    pause.pause = true;
+    advance(fixedStep, pause);
+    advance(.25, {});
+    require(monitors_[0].remaining() == remaining && guards_[1].position().x == guard.x &&
+            world_.generation() == generation, "pause changed monitor time, patrol, or slots");
+    InputActions reset;
+    reset.resetScene = true;
+    advance(fixedStep, reset);
+    require(monitors_[0].active() && !caseOpen_ && !session_.carrying() && world_.region()->name == "A",
+            "restart did not restore defaults");
+    for (const auto& route : world_.definition().guards) {
+        for (std::size_t i = 0; i < route.waypoints.size(); ++i) {
+            const auto a = route.waypoints[i];
+            const auto b = route.waypoints[(i + 1) % route.waypoints.size()];
+            const Capsule capsule{a, .28f, 1.7f};
+            const Vec3 end = collision_.moveCapsule(capsule, {b.x-a.x, b.y-a.y, b.z-a.z});
+            require(!collision_.overlaps(capsule) && std::hypot(end.x-b.x, end.z-b.z) < .005f,
+                    "patrol leg intersects geometry");
+        }
+    }
+    const auto glassPane = [&](Vec3 from, Vec3 to) {
+        const auto solid = collision_.castSegment(from, to, CollisionMask::Solid);
+        const auto camera = collision_.castSegment(from, to, CollisionMask::Camera);
+        require(solid && camera && solid->object == camera->object &&
+                !collision_.castSegment(from, to, CollisionMask::Sight) &&
+                !collision_.castSegment(from, to, CollisionMask::Light), "observation pane is not solid and transparent");
+    };
+    glassPane({7.8f, 1.3f, -9.7f}, {8.6f, 1.3f, -9.7f});
+    glassPane({28, 1.4f, -42.5f}, {26, 1.4f, -42.5f});
+    const auto& gateGuard = guards_[3];
+    require(gateGuard.id() == 103 &&
+            !collision_.castSegment({5, 1.3f, -3.55f}, gateGuard.eye(), CollisionMask::Sight) &&
+            !collision_.castSegment(gateGuard.eye(), {3.35f, .13f, -7.4f}, CollisionMask::Sight),
+            "guard, throw position and bell landing are not visible through W8");
+    place({5, 0, -3.55f});
+    camera_.face(std::atan2(-1.65f, 3.85f));
+    InputActions bell;
+    bell.throwDecoy = true;
+    advance(fixedStep, bell);
+    for (int i = 0; i < 58; ++i) advance(fixedStep, {});
+    require(gateGuard.investigatingDecoy(), "bell did not draw the gate guard after glazing");
+    advance(fixedStep, reset);
+
+    place({29.8f, 0, -42.5f});
+    camera_.face(-1.5707963f);
+    require(world_.region()->name == "F" && caseSwitchInReach(), "console is not reachable inside the observation room");
+    const auto initialCover = world_.transform(ObjectId::DisplayGlass);
+    const auto verifyCoverView = [&] {
+        const auto view = currentView(playerTransform());
+        const auto cover = world_.transform(ObjectId::DisplayGlass);
+        const auto visible = [&](Vec3 point) {
+            const auto delta = Vec3{point.x - view.eye.x, point.y - view.eye.y, point.z - view.eye.z};
+            const float depth = delta.x * view.forward.x + delta.y * view.forward.y + delta.z * view.forward.z;
+            const float vertical = delta.x * view.up.x + delta.y * view.up.y + delta.z * view.up.z;
+            const auto hit = collision_.castSegment(view.eye, point, CollisionMask::Sight);
+            if (depth <= 0 || std::abs(vertical) >= depth / 1.73f || hit) {
+                std::fprintf(stderr, "Console view: eye=(%.2f %.2f %.2f), cover Y=%.2f, depth=%.2f, vertical=%.2f, hit=%u\n",
+                    view.eye.x, view.eye.y, view.eye.z, point.y, depth, vertical, hit ? static_cast<unsigned>(hit->object) : 0);
+                return false;
+            }
+            return true;
+        };
+        require(visible({cover.center.x, cover.center.y + cover.halfSize.y - .02f, cover.center.z}) &&
+                visible({cover.center.x, cover.center.y - cover.halfSize.y + .02f, cover.center.z}),
+                "case cover is clipped or blocked from the console camera");
+    };
+    verifyCoverView();
+    advance(fixedStep, use);
+    for (int i = 0; i < 36; ++i) advance(fixedStep, {});
+    require(caseOpen_ && caseLiftProgress_ > 0 && caseLiftProgress_ < 1 &&
+            world_.transform(ObjectId::DisplayGlass).center.y > initialCover.center.y,
+            "the observation console did not start a real lift");
+    verifyCoverView();
+    for (int i = 0; i < 38; ++i) advance(fixedStep, {});
+    require(caseLiftProgress_ == 1 && !canCollectExhibit(), "lift did not finish or exhibit reachable from observation room");
+    verifyCoverView();
+    advance(fixedStep, reset);
+    require(!caseOpen_ && world_.transform(ObjectId::DisplayGlass).center.y == initialCover.center.y,
+            "restart did not lower the display cover");
+
+    const auto regional = [](const SceneLights& lights, std::uint32_t id) -> const SceneLight& {
+        const auto found = std::find_if(lights.begin(), lights.end(),
+            [id](const SceneLight& light) { return light.id == id; });
+        if (found == lights.end()) throw std::runtime_error("M27b: expected regional lamp slot");
+        return *found;
+    };
+    constexpr std::uint32_t workLight = 311;
+    const auto initialLights = activeLights();
+    require(!regional(initialLights, 310).breakableFixture, "the gate light became breakable");
+    const Vec3 throwPosition{35.25f, 0, -30.6f};
+    place(throwPosition);
+    const auto intact = regional(activeLights(), workLight);
+    require(intact.enabled && intact.breakableFixture && !intact.broken, "work light started without an intact bulb");
+    const auto bulb = *intact.breakableFixture;
+    const auto target = world_.transform(bulb).center;
+    const float dx = target.x - throwPosition.x, dz = target.z - throwPosition.z;
+    camera_.face(std::atan2(dx, -dz));
+    InputActions aim;
+    aim.togglePerspective = true;
+    aim.lookY = (-std::atan2(target.y - 1.3f, std::hypot(dx, dz)) - .22f) / .003f;
+    advance(fixedStep, aim);
+    require(aimedLamp().has_value(), "first-person reticle cannot acquire the work light");
+    const auto litScene = snap();
+    const auto pose = playerTransform();
+    const auto lit = sampleCpuExposure(litScene.lights, collision_, pose);
+    require(renderer_.captureLightProbes(litScene, &pose, 1), "could not submit intact work-light probes");
+
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    const auto captureLamp = [&](const char* filename) {
+        drawFrame(width, height);
+        std::vector<unsigned char> pixels(static_cast<std::size_t>(width) * height * 4);
+        glReadPixels(0, 0, width, height, GL_BGRA, GL_UNSIGNED_BYTE, pixels.data());
+        saveFrame(filename, width, height, pixels);
+        return pixels;
+    };
+    const auto beforeLamp = captureLamp("m27b-work-light-before.bmp");
+    advance(fixedStep, bell);
+    require(regional(activeLights(), workLight).enabled, "light broke before the bell hit it");
+    for (int i = 0; i < 90 && regional(activeLights(), workLight).enabled; ++i) advance(fixedStep, {});
+    const auto broken = regional(activeLights(), workLight);
+    require(!broken.enabled && broken.broken && !aimedLamp() && !world_.breakLight(bulb),
+            "bell did not leave a persistently broken work light");
+    require(!world_.lampBroken() && world_.light().enabled, "breaking the work light changed the gallery spotlight");
+    require(guards_[2].id() == 102 && guards_[2].investigatingDecoy() &&
+            std::any_of(particles_.active().begin(), particles_.active().end(),
+                [](const EventParticle& particle) { return particle.kind == ParticleKind::Glass; }),
+            "shattering did not alert G102 or emit glass");
+
+    const auto darkScene = snap();
+    glFinish();
+    require(!renderer_.pollLightProbes(darkScene), "old work-light probes survived the break");
+    const auto dark = sampleCpuExposure(darkScene.lights, collision_, pose);
+    require(lit.total() > dark.total() + .15f, "breaking the work light did not darken the crossing");
+    require(renderer_.captureLightProbes(darkScene, &pose, 1), "could not submit broken work-light probes");
+    glFinish();
+    const auto darkGpu = renderer_.pollLightProbes(snap());
+    require(darkGpu && std::abs(darkGpu->exposures[0].total() - dark.total()) < .06f,
+            "GPU and CPU disagree after the work light broke");
+    captureLamp("m27b-work-light-shatter.bmp");
+    for (int i = 0; i < 155; ++i) advance(fixedStep, {});
+    const auto afterLamp = captureLamp("m27b-work-light-after.bmp");
+    int darkened = 0;
+    for (std::size_t i = 0; i < beforeLamp.size(); i += 4)
+        if (beforeLamp[i + 1] > afterLamp[i + 1] + 20) ++darkened;
+    require(darkened > 100, "work light stayed visibly lit after the break");
+    place({12, 0, -17});
+    place(throwPosition);
+    require(regional(activeLights(), workLight).broken, "crossing regions restored the work light");
+    advance(fixedStep, reset);
+    place(throwPosition);
+    require(regional(activeLights(), workLight).enabled && !regional(activeLights(), workLight).broken,
+            "restart did not restore the work light");
+    std::printf("M27b observation and work light passed: exposure %.3f -> %.3f, %d darkened pixels\n",
+                lit.total(), dark.total(), darkened);
 }
 
 void Application::verifyMilestone2() {

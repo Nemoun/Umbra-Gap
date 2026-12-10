@@ -26,6 +26,7 @@ struct SceneOverlay {
     const std::vector<EventParticle>* particles = nullptr;
     CharacterPose playerPose;
     std::vector<CharacterPose> guardPoses;
+    bool frameDisplayCover = false;
 };
 
 struct ShadowStats {
@@ -91,7 +92,7 @@ private:
     void drawCharacter(Vec3 feet, float yaw, float height, CharacterPose pose, bool guard) const;
     void prepareGeometry(int width, int height, const CameraView& view, bool hdr) const;
     void drawParticles(const std::vector<EventParticle>& particles, const CameraView& view) const;
-    void drawOpaqueBoxes(const SceneBoxes& boxes, float eyeHeight) const;
+    void drawOpaqueBoxes(const SceneBoxes& boxes, float eyeHeight, bool frameDisplayCover = false) const;
     void drawGlass(const SceneBoxes& boxes, float eyeHeight) const;
     void renderMoonCasters(const SceneSnapshot& scene, const ShadowMatrix& matrix, const Transform& player,
                            const std::vector<GuardAI>& guards, const SceneOverlay& overlay);
@@ -102,6 +103,7 @@ private:
 
     struct CachedShadow {
         bool valid = false;
+        std::uint32_t lightId = 0;
         ShadowMatrix matrix{};
         std::vector<Transform> casters;
     };
@@ -152,6 +154,7 @@ private:
     int roughnessMaskLocation_;
     int environmentLocation_;
     int debugDepthRangeLocation_;
+    int debugDepthLayerLocation_;
     unsigned int vertexArray_ = 0;
     unsigned int vertexBuffer_ = 0;
     unsigned int indexBuffer_ = 0;

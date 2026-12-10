@@ -21,6 +21,15 @@ GuardAI::GuardAI(const GuardRoute& route) : route_(route), position_(route.waypo
         }
     }
     next_ = 1 % route_.waypoints.size();
+    if (route_.initialYaw) yaw_ = *route_.initialYaw;
+}
+
+void GuardAI::advancePatrol(float seconds) {
+    float length = 0;
+    for (std::size_t i = 0; i < route_.waypoints.size(); ++i) {
+        length += groundDistance(route_.waypoints[i], route_.waypoints[(i + 1) % route_.waypoints.size()]);
+    }
+    if (length > 0) patrol(std::fmod(1.1f * seconds, length));
 }
 
 std::optional<SceneLight> GuardAI::flashlight(CharacterPose pose) const {
@@ -117,6 +126,7 @@ void GuardAI::moveForActivity(float seconds, const CollisionWorld& collision) {
         if (walkTo(soundTarget_, 1.4f * seconds, 0.03f, collision)) {
             activity_ = GuardActivity::Patrol;
             investigatingDecoy_ = false;
+            if (route_.waypoints.size() == 1 && route_.initialYaw) yaw_ = *route_.initialYaw;
         }
         break;
     case GuardActivity::Patrol:
@@ -124,12 +134,15 @@ void GuardAI::moveForActivity(float seconds, const CollisionWorld& collision) {
     }
 }
 
-void GuardAI::hear(const StepSounds& sounds) {
+void GuardAI::hear(const StepSounds& sounds, const CollisionWorld& collision) {
+    if (route_.hearingDistance == 0.0f) return;
     for (const auto& sound : sounds) {
-        if (!sound || groundDistance(sound->position, position_) > sound->radius ||
+        if (!sound || groundDistance(sound->position, position_) > std::min(sound->radius, route_.hearingDistance) ||
             (investigatingDecoy_ && activity_ != GuardActivity::Return && !sound->decoy)) {
             continue;
         }
+        if (route_.hearingOccluded && collision.castSegment(eye(),
+                {sound->position.x, sound->position.y + .65f, sound->position.z}, CollisionMask::Sight)) continue;
         if (activity_ == GuardActivity::Patrol) {
             patrolOrigin_ = position_;
         }
@@ -167,7 +180,7 @@ void GuardAI::step(float seconds, const Transform& player, float exposure,
     alert_ = std::clamp(alert_ + rate * seconds, 0.0f, 1.0f);
     detected_ = detected_ || alert_ >= 1.0f;
     if (!holdPatrol && !seesPlayer_ && !detected_) {
-        hear(sounds);
+        hear(sounds, collision);
     }
 }
 

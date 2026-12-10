@@ -1,0 +1,200 @@
+[
+  {
+    "run": 1,
+    "full": {
+      "frames": 5374,
+      "frameMs": {
+        "min": 0.714,
+        "median": 4.256,
+        "p95": 7.924,
+        "max": 44.566
+      },
+      "sceneDraws": {
+        "min": 22,
+        "median": 67,
+        "p95": 150,
+        "max": 160
+      },
+      "allDraws": {
+        "min": 38,
+        "median": 199.5,
+        "p95": 299,
+        "max": 364
+      }
+    },
+    "bc": {
+      "frames": 135,
+      "frameMs": {
+        "min": 1.246,
+        "median": 4.41,
+        "p95": 8.177,
+        "max": 27.778
+      },
+      "sceneDraws": {
+        "min": 118,
+        "median": 142,
+        "p95": 145,
+        "max": 145
+      },
+      "allDraws": {
+        "min": 254,
+        "median": 316,
+        "p95": 320,
+        "max": 320
+      }
+    },
+    "df": {
+      "frames": 156,
+      "frameMs": {
+        "min": 1.281,
+        "median": 3.672,
+        "p95": 5.879,
+        "max": 6.633
+      },
+      "sceneDraws": {
+        "min": 27,
+        "median": 117,
+        "p95": 123,
+        "max": 123
+      },
+      "allDraws": {
+        "min": 42,
+        "median": 252.5,
+        "p95": 258,
+        "max": 333
+      }
+    }
+  },
+  {
+    "run": 2,
+    "full": {
+      "frames": 5374,
+      "frameMs": {
+        "min": 0.694,
+        "median": 1.582,
+        "p95": 4.367,
+        "max": 48.747
+      },
+      "sceneDraws": {
+        "min": 22,
+        "median": 67,
+        "p95": 150,
+        "max": 160
+      },
+      "allDraws": {
+        "min": 38,
+        "median": 199.5,
+        "p95": 299,
+        "max": 364
+      }
+    },
+    "bc": {
+      "frames": 135,
+      "frameMs": {
+        "min": 0.715,
+        "median": 1.432,
+        "p95": 2.151,
+        "max": 2.706
+      },
+      "sceneDraws": {
+        "min": 118,
+        "median": 142,
+        "p95": 145,
+        "max": 145
+      },
+      "allDraws": {
+        "min": 254,
+        "median": 316,
+        "p95": 320,
+        "max": 320
+      }
+    },
+    "df": {
+      "frames": 156,
+      "frameMs": {
+        "min": 0.905,
+        "median": 1.231,
+        "p95": 1.911,
+        "max": 4.15
+      },
+      "sceneDraws": {
+        "min": 27,
+        "median": 117,
+        "p95": 123,
+        "max": 123
+      },
+      "allDraws": {
+        "min": 42,
+        "median": 252.5,
+        "p95": 258,
+        "max": 333
+      }
+    }
+  },
+  {
+    "run": 3,
+    "full": {
+      "frames": 5374,
+      "frameMs": {
+        "min": 0.642,
+        "median": 1.334,
+        "p95": 2.495,
+        "max": 5.167
+      },
+      "sceneDraws": {
+        "min": 22,
+        "median": 67,
+        "p95": 150,
+        "max": 160
+      },
+      "allDraws": {
+        "min": 38,
+        "median": 199.5,
+        "p95": 299,
+        "max": 364
+      }
+    },
+    "bc": {
+      "frames": 135,
+      "frameMs": {
+        "min": 0.718,
+        "median": 1.55,
+        "p95": 2.494,
+        "max": 3.18
+      },
+      "sceneDraws": {
+        "min": 118,
+        "median": 142,
+        "p95": 145,
+        "max": 145
+      },
+      "allDraws": {
+        "min": 254,
+        "median": 316,
+        "p95": 320,
+        "max": 320
+      }
+    },
+    "df": {
+      "frames": 156,
+      "frameMs": {
+        "min": 0.782,
+        "median": 0.999,
+        "p95": 1.518,
+        "max": 2.761
+      },
+      "sceneDraws": {
+        "min": 27,
+        "median": 117,
+        "p95": 123,
+        "max": 123
+      },
+      "allDraws": {
+        "min": 42,
+        "median": 252.5,
+        "p95": 258,
+        "max": 333
+      }
+    }
+  }
+]

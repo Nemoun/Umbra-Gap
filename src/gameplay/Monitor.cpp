@@ -18,6 +18,7 @@ SceneLight Monitor::projection() const {
     light.intensity = 3.6f;
     light.enabled = active();
     light.color = {1.0f, 0.052f, 0.028f};
+    light.id = definition_.id;
     return light;
 }
 
@@ -48,11 +49,11 @@ void Monitor::suspend(float seconds) {
     }
 }
 
-void Monitor::step(float seconds, const Transform& player, const CollisionWorld& collision) {
+void Monitor::step(float seconds, const Transform& player, const CollisionWorld& collision, bool selected) {
     remaining_ = std::max(0.0f, remaining_ - seconds);
     points_.fill(ScanPoint::Outside);
     bool visible = false;
-    if (active()) {
+    if (selected && active()) {
         const auto positions = samplePoints(player);
         for (std::size_t i = 0; i < positions.size(); ++i) {
             if (contains(positions[i])) {

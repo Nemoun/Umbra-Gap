@@ -5,9 +5,10 @@ out vec4 fragmentColor;
 
 uniform sampler2DArray uShadowDepth;
 uniform vec2 uDepthRange;
+uniform int uDepthLayer;
 
 void main() {
-    float depth = texture(uShadowDepth, vec3(vUv, 0.0)).r;
+    float depth = texture(uShadowDepth, vec3(vUv, float(uDepthLayer))).r;
     float nearPlane = uDepthRange.x;
     float farPlane = uDepthRange.y;
     float distanceToLight = nearPlane * farPlane / (farPlane - depth * (farPlane - nearPlane));

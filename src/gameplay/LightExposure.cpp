@@ -60,7 +60,7 @@ ProbePoints lightProbePoints(const Transform& player, const SceneLight& light) {
 }
 
 ProbeExposure sampleCpuExposure(const SceneSnapshot& scene, const ProbePoints& points) {
-    return sampleCpuExposure(scene.lights[0], CollisionWorld(scene.boxes), points);
+    return sampleCpuExposure(scene.lights[scene.primarySlot()], CollisionWorld(scene.boxes), points);
 }
 
 ProbeExposure sampleCpuExposure(const SceneLight& light, const CollisionWorld& collision,

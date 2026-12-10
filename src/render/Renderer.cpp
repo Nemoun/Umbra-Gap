@@ -227,7 +227,8 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       surfaceLocation_(shader_.uniformLocation("uSurface")),
       roughnessMaskLocation_(shader_.uniformLocation("uRoughnessMask")),
       environmentLocation_(shader_.uniformLocation("uGalleryProbe")),
-      debugDepthRangeLocation_(debugShader_.uniformLocation("uDepthRange")) {
+      debugDepthRangeLocation_(debugShader_.uniformLocation("uDepthRange")),
+      debugDepthLayerLocation_(debugShader_.uniformLocation("uDepthLayer")) {
     const int debugDepthLocation = debugShader_.uniformLocation("uShadowDepth");
     debugShader_.bind();
     glUniform1i(debugDepthLocation, 0);
@@ -451,14 +452,16 @@ bool Renderer::intersectsCamera(const Transform& bounds, const CameraView& view,
     return sideVisible(view.right, aspect / cameraFocal) && sideVisible(view.up, 1.0f / cameraFocal);
 }
 
-void Renderer::drawOpaqueBoxes(const SceneBoxes& boxes, float eyeHeight) const {
+void Renderer::drawOpaqueBoxes(const SceneBoxes& boxes, float eyeHeight, bool frameDisplayCover) const {
     for (const SceneBox& box : boxes) {
         if (box.cutawayAbove && eyeHeight >= box.transform.center.y - box.transform.halfSize.y) continue;
         if (box.visualOnly && !museumArt_) continue;
         if (box.opacity >= 1.0f) {
             drawSceneBox(box);
-        } else if (museumArt_ && box.material == MaterialKind::Glass && box.transform.halfSize.y > 0.30f) {
+        } else if ((museumArt_ && box.material == MaterialKind::Glass && box.transform.halfSize.y > 0.30f) ||
+                   (frameDisplayCover && box.id == ObjectId::DisplayGlass)) {
             const auto& pane = box.transform;
+            if (frameDisplayCover && box.id == ObjectId::DisplayGlass) setVector(emissionLocation_, {.12f, .08f, .04f});
             const float c = std::cos(pane.yaw);
             const float s = std::sin(pane.yaw);
             const auto frame = [&](Vec3 offset, Vec3 size) {
@@ -474,6 +477,7 @@ void Renderer::drawOpaqueBoxes(const SceneBoxes& boxes, float eyeHeight) const {
                     frame({edge * size.x, side * size.y, 0}, {0.017f, 0.017f, size.z});
                 }
             }
+            if (frameDisplayCover && box.id == ObjectId::DisplayGlass) setVector(emissionLocation_, {});
         }
     }
 }
@@ -563,13 +567,14 @@ ShadowMatrices Renderer::updateShadows(const SceneSnapshot& scene, const Transfo
     std::vector<Transform> casters;
     casters.reserve(scene.boxes.size() + count);
     shadowStats_ = {};
+    const int primarySlot = scene.primarySlot();
     for (int i = 0; i < maxSceneLights; ++i) {
         const auto& light = scene.lights[i];
         auto& cache = shadowCache_[i];
         if (!light.enabled || light.intensity <= 0.0f) {
             cache.valid = false;
             cache.casters.clear();
-            redraw[i] = i == 0 && showDepth;
+            redraw[i] = i == primarySlot && showDepth;
             continue;
         }
 
@@ -586,13 +591,14 @@ ShadowMatrices Renderer::updateShadows(const SceneSnapshot& scene, const Transfo
         for (int j = 0; j < count; ++j) {
             if (intersectsShadowVolume(matrices[i], players[j])) casters.push_back(players[j]);
         }
-        if (shadowCaching_ && cache.valid && shadowGeneration_ == scene.generation &&
+        if (shadowCaching_ && cache.valid && shadowGeneration_ == scene.generation && cache.lightId == light.id &&
             cache.matrix == matrices[i] &&
             std::equal(casters.begin(), casters.end(), cache.casters.begin(), cache.casters.end(), sameTransform)) {
             ++shadowStats_.reused;
             continue;
         }
         cache.valid = true;
+        cache.lightId = light.id;
         cache.matrix = matrices[i];
         cache.casters.swap(casters);
         redraw[i] = true;
@@ -669,7 +675,11 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
                             const std::vector<GuardAI>& guards, std::optional<DecoyPose> decoy,
                             const std::optional<Transform>& exhibit, const std::optional<Transform>& exit,
                             const SceneOverlay& overlay, const SceneBoxes* cameraBoxes) {
-    const SceneLight& light = scene.lights[0];
+    const int primarySlot = scene.primarySlot();
+    const auto moon = std::find_if(scene.lights.begin(), scene.lights.end(),
+        [](const SceneLight& light) { return light.directional; });
+    const int moonSlot = static_cast<int>(moon - scene.lights.begin());
+    const SceneLight& light = scene.lights[primarySlot];
     const SceneBoxes& surfaces = cameraBoxes ? *cameraBoxes : scene.boxes;
     const auto matrices = updateShadows(scene, &player, 1, showDepth);
     submitLightProbes(scene, matrices, &player, 1);
@@ -681,14 +691,15 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         glViewport((width - side) / 2, (height - side) / 2, side, side);
         debugShader_.bind();
         glUniform2f(debugDepthRangeLocation_, spotlightNearPlane, light.range);
+        glUniform1i(debugDepthLayerLocation_, primarySlot);
         shadowPass_.bindDepthTexture();
         glBindVertexArray(vertexArray_);
         glDrawArrays(GL_TRIANGLES, 0, 3);
         return;
     }
 
-    const bool artMoon = museumArt_ && scene.lights[1].enabled && scene.lights[1].directional;
-    if (artMoon) renderMoonCasters(scene, matrices[1], player, guards, overlay);
+    const bool artMoon = museumArt_ && moon != scene.lights.end() && moon->enabled;
+    if (artMoon) renderMoonCasters(scene, matrices[moonSlot], player, guards, overlay);
     auto visualLights = scene.lights;
     if (postProcessing_) {
         postProcess_.beginScene(width, height, {0.009f, 0.018f, 0.035f});
@@ -700,7 +711,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         beginFrame(width, height, view);
     }
     glUniform1i(useLightingLocation_, geometryPreview_ ? GL_FALSE : GL_TRUE);
-    glUniform1i(artMoonLocation_, artMoon);
+    glUniform1i(artMoonLocation_, artMoon ? moonSlot : -1);
     if (artMoon) artMoonShadow_.bindDepthTexture(8);
     glActiveTexture(GL_TEXTURE0);
     if (museumArt_ && reflections_) {
@@ -722,7 +733,21 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         setVector(accentRadiance_, lamp.radiance);
         glUniform4f(accentWall_, lamp.wallNormal.x, lamp.wallNormal.y, lamp.wallNormal.z, lamp.wallDistance);
     }
-    drawOpaqueBoxes(surfaces, view.eye.y);
+    drawOpaqueBoxes(surfaces, view.eye.y, overlay.frameDisplayCover);
+    for (const auto& regionalLamp : scene.lights) {
+        if (!regionalLamp.breakableFixture) continue;
+        const auto bulb = std::find_if(surfaces.begin(), surfaces.end(), [&](const SceneBox& box) {
+            return box.id == regionalLamp.breakableFixture;
+        });
+        if (bulb == surfaces.end()) continue;
+        if (regionalLamp.enabled) {
+            const auto color = regionalLamp.color;
+            setVector(emissionLocation_, {2.1f * color.x, 2.1f * color.y, 2.1f * color.z});
+        }
+        drawSurface(bulb->transform, regionalLamp.broken ? MeshKind::BrokenBulb : MeshKind::Opal,
+                    regionalLamp.broken ? MaterialKind::Glass : MaterialKind::Porcelain);
+        setVector(emissionLocation_, {});
+    }
     for (const auto& emitter : overlay.monitorEmitters) drawOptic(emitter, false);
     // A retracted camera can sit inside the avatar's silhouette.
     constexpr float nearPlane = 0.10f;
@@ -814,14 +839,18 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     }
     if (postProcessing_) {
         postProcess_.composite(view, cameraFocal, cameraNear, cameraFar, postEffects_.ambientOcclusion,
-                               museumArt_ && scene.lights[1].directional, scene.lights[1].direction);
+                               museumArt_ && moon != scene.lights.end(), moon != scene.lights.end() ? moon->direction : Vec3{});
         shadowPass_.bindDepthTexture();
     }
-    const bool lampBeam = light.enabled && light.intensity > 0.0f && !light.directional;
+    bool lampBeam = false;
+    for (int i = 0; i < maxExposureLights; ++i) {
+        auto& beam = visualLights[i];
+        beam.enabled = beam.enabled && !beam.directional && (beam.volumetric || i == primarySlot);
+        lampBeam = lampBeam || (beam.enabled && beam.intensity > 0.0f);
+    }
     const bool monitorBeam = std::any_of(scene.lights.begin() + maxExposureLights, scene.lights.end(),
                                         [](const SceneLight& monitor) { return monitor.enabled; });
     if (volumetricLighting_ && (lampBeam || monitorBeam)) {
-        if (!lampBeam) visualLights[0].enabled = false;
         volumetricPass_.draw(width, height, view, visualLights, matrices, cameraFocal, cameraNear, cameraFar,
                              postProcessing_ ? postProcess_.sceneDepth() : 0,
                              museumArt_ && postProcessing_ ? 0.21f : postProcessing_ ? 0.26f : 1.0f);

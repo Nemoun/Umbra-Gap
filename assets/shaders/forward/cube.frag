@@ -24,7 +24,7 @@ uniform vec4 uAccentWall;
 uniform bool uUseMaterial;
 uniform sampler2D uAlbedo;
 uniform sampler2D uNormalMap;
-uniform bool uArtMoon;
+uniform int uArtMoon;
 uniform sampler2DArray uMoonDepth;
 uniform bool uPrinted;
 uniform bool uRoughnessMask;
@@ -52,7 +52,7 @@ vec3 specularResponse(vec3 normal, vec3 light, vec3 view, vec3 reflectance, floa
 // Bilinear filtering of the depth comparisons (not the stored depths) keeps
 // a narrow moving shadow continuous as the receiver crosses a shadow texel.
 float moonVisibility(vec3 position) {
-    vec4 clip = uLights[1].viewProjection * vec4(position, 1.0);
+    vec4 clip = uLights[uArtMoon].viewProjection * vec4(position, 1.0);
     vec3 p = clip.xyz / clip.w * 0.5 + 0.5;
     if (any(lessThan(p, vec3(0.0))) || any(greaterThan(p, vec3(1.0)))) return 0.0;
     vec2 size = vec2(textureSize(uMoonDepth, 0).xy);
@@ -118,7 +118,7 @@ void main() {
             if (uUseMaterial && !monitor) {
                 response += 0.62 * specularResponse(normal, lightVector, eye, reflectance, roughness);
             }
-            float visibility = uArtMoon && i == 1 ? moonVisibility(vWorldPosition + surfaceDirection * 0.014)
+            float visibility = i == uArtMoon ? moonVisibility(vWorldPosition + surfaceDirection * 0.014)
                                                    : shadowVisibility(i, shadowPosition, geometricFacing);
             direct += uLights[i].color * strength * facing * visibility * response;
         }

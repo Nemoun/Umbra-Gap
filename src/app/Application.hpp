@@ -17,7 +17,7 @@ enum class RunMode {
     Interactive, SmokeTest, Milestone2Test, Milestone3Test, Milestone4Test, Milestone5Test,
     Milestone6Test, Milestone7Test, Milestone8Test, Milestone9Test, Milestone10Test, Milestone11Test,
     Milestone12Test, Milestone13Test, Milestone14Test, Milestone15Test, Milestone16Test, Milestone17Test,
-    Milestone18Test, Milestone19Test, Milestone20Test, Milestone22Test, Milestone23Test, Milestone24Test
+    Milestone18Test, Milestone19Test, Milestone20Test, Milestone22Test, Milestone23Test, Milestone24Test, Milestone27bTest
 };
 
 struct GrayboxOptions {
@@ -27,7 +27,7 @@ struct GrayboxOptions {
 
 class Application {
 public:
-    explicit Application(RunMode mode, std::optional<GrayboxOptions> graybox = std::nullopt);
+    explicit Application(RunMode mode, std::optional<GrayboxOptions> graybox = std::nullopt, bool museumV2 = false);
     void run();
 
 private:
@@ -57,10 +57,13 @@ private:
     void verifyMilestone22();
     void verifyMilestone23();
     void verifyMilestone24();
+    void verifyMilestone27b();
     Transform playerTransform() const;
     void updateGuards(const StepSounds& sounds);
     void addFlashlights(SceneLights& lights) const;
     void addMonitorLights(SceneLights& lights) const;
+    SceneLights activeLights() const;
+    bool playingV2() const { return levelName_ == "museum-v2-play"; }
     std::optional<Vec3> aimedLamp() const;
     CameraView currentView(const Transform& player) const;
     bool caseSwitchInReach() const;
@@ -91,6 +94,7 @@ private:
     RunMode mode_;
     std::filesystem::path assetRoot_;
     std::optional<GrayboxOptions> graybox_;
+    bool museumV2_;
     std::vector<GrayboxRegion> grayboxRegions_;
     bool cullGraybox_ = true;
     std::string levelName_ = "exhibition";

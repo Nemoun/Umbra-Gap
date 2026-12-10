@@ -73,3 +73,6 @@ find_program(UMBRA_NODE node)
 if(UMBRA_NODE)
     add_test(NAME m27a_generated_level COMMAND "${UMBRA_NODE}" "${CMAKE_SOURCE_DIR}/tools/author-level-v2.js" --check)
 endif()
+
+add_test(NAME m27b_region_lighting_and_session COMMAND umbra_gap --m27b-test)
+set_tests_properties(m27b_region_lighting_and_session PROPERTIES TIMEOUT 30)
