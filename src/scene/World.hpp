@@ -21,6 +21,7 @@ public:
     SceneLights lights() const;
     const std::vector<SceneLight>& regionalLights() const { return regionalLights_; }
     bool updateRegion(Vec3 feet);
+    const LevelRegion* regionAt(Vec3 feet) const;
     const LevelRegion* region() const;
     std::optional<RegionLook> currentLook() const;
     std::uint64_t generation() const { return generation_; }

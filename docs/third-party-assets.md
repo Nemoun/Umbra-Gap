@@ -42,3 +42,40 @@ P1.1 无新增游戏资源或第三方库。
 | 靛紫天空、星点、月盘和远景剪影 | [项目天空着色器](../assets/shaders/post/combine.frag) | 项目原创，未单独指定许可证 | v2 远景与庭院地平线 | 程序生成，保持旧天空支路 |
 | P3 六机位前后对照 | [项目截图回放](../tools/museum-v2-replay.hpp) | 项目原创文档图，未单独指定许可证 | 画面与色彩验收 | 同机位新拍，以 P2b 可玩版为基线 |
 | P3 夜景细调对照 | [项目截图回放](../tools/museum-v2-replay.hpp) | 项目原创文档图，未单独指定许可证 | 验证灯下和阴影的亮度差 | 四个同机位，以 P3 初版为基线 |
+
+## P4 模型与材质
+
+| 名称 | 来源 | 许可证 | 用途 | 修改 |
+|---|---|---|---|---|
+| Nature Kit 中的树木、灌木、花草、石件、花盆、雕塑与标牌 | [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) | [CC0 1.0 原包声明](licenses/kenney-nature-kit-cc0.txt) | 庭院、花园和馆内展陈 | 米制、中心轴、逐角法线、P3 配色 |
+| Fantasy Town Kit 中的树篱、柱灯、推车 | [Kenney Fantasy Town Kit](https://kenney.nl/assets/fantasy-town-kit) | [CC0 1.0 原包声明](licenses/kenney-fantasy-town-kit-cc0.txt) | 园林围合、导向轮廓、装卸 | 米制、逐角法线、源图集转共享色板 |
+| Furniture Kit 中的座椅、室内盆栽、低架、书、纸箱、设备与灯具 | [Kenney Furniture Kit](https://kenney.nl/assets/furniture-kit) | [CC0 1.0 原包声明](licenses/kenney-furniture-kit-cc0.txt) | 前厅、安保、修复、展厅、藏品与装卸 | 米制、逐角法线、材质合并与配色 |
+| Vase | [Poly by Google / Poly Pizza](https://poly.pizza/m/7img3RnfCzZ) | [CC BY 3.0 Unported](licenses/CC-BY-3.0.txt) | 展厅的三瓶配展 | 三角化、原点与尺寸、逐角法线、重配色 |
+| Fountain | [Poly by Google / Poly Pizza](https://poly.pizza/m/4KKY7CmNe_r) | [CC BY 3.0 Unported](licenses/CC-BY-3.0.txt) | 庭院靠墙喷泉地标 | 三角化、清理微面、源图集重配色 |
+| AngelStatue | [Zsky / Poly Pizza](https://poly.pizza/m/6v4CL0nKfT) | [CC BY 3.0 Unported](licenses/CC-BY-3.0.txt) | 藏品厅配展雕塑 | 原点与尺寸、逐角法线、重配色 |
+| p4-palette.tga | [导入器](../tools/import-models.js)与[P3 色板](../tools/level-v2-look.js) | 项目生成色板，源作品许可见上 | 128×128 的区域配色纹理，所有 P4 网格共享 | 源颜色按材质语义与明暗分桶 |
+| P4 六机位图与选型图 | [固定机位回放](../tools/museum-v2-replay.hpp)与[选型来源](audit/p4-selection.md) | 项目文档图，图内模型按对应源许可 | 选型及实装前后对照 | 新拍 |
+
+逐件文件、来源和许可均列于[导入清单](../tools/import-manifest.json)。成品附带[署名汇总](licenses/ATTRIBUTION.md)。P4 的 OBJ、MTL 和 PNG 处理使用 Node 自带模块与现有加载器。
+
+## M29a 主展厅材质样板
+
+| 名称 | 来源 | 许可证 | 用途 | 修改 |
+|---|---|---|---|---|
+| gallery-tile.tga、gallery-tile-normal.tga | [项目纹理生成脚本](../tools/author-night-textures.js) | 项目原创，未单独指定许可证 | 主展厅石砖底色、砖缝和局部磨耗，共用法线与粗糙度贴图 | 新生成 |
+| 主展厅及全图同机位对照 | [项目截图回放](../tools/museum-v2-replay.hpp) | 项目原创文档图，图内资产沿用对应许可 | 对照石砖、饰板、门窗收边、现有展灯的斜照与推广效果 | 样板三组，推广六组 |
+
+### M29a 庭院与花园草坪
+
+| 名称 | 来源 | 许可证 | 用途 | 修改 |
+|---|---|---|---|---|
+| grass-tuft.obj | [项目草簇生成脚本](../tools/author-courtyard-grass.js) | 项目原创，未单独指定许可证 | 庭院和花园边缘的 20 丛矮草 | 新生成，引用既有共享色板 |
+| 草坪与草土过渡 | [项目地面着色器](../assets/shaders/forward/cube.frag) | 项目原创，未单独指定许可证 | 世界坐标下连续的草坪、土边与现有石板 | 程序生成，石板复用 M29a 贴图 |
+| 草坪第一人称对照 | [项目截图回放](../tools/museum-v2-replay.hpp) | 项目原创文档图，图内资产沿用对应许可 | 出生视角、树池近景、前厅入口 | 三组新拍 |
+
+### M29b 出生长廊路灯
+
+| 名称 | 来源 | 许可证 | 用途 | 修改 |
+|---|---|---|---|---|
+| 长廊四盏路灯 | [P4 导入的 Kenney lantern](../tools/import-manifest.json) | CC0 1.0，见 P4 登记 | 长廊灯罩发光和第一盏灯的照地对照 | 保留原 OBJ，仅为四个场景实例标记玻璃自发光 |
+| M29b 同机位对照 | [项目截图回放](../tools/museum-v2-replay.hpp) | 项目原创文档图，图内资产沿用对应许可 | 检查灯罩、光斑、接缝和岗亭观察窗 | 单灯四组，逐盏照地修订六组 |

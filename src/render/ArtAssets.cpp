@@ -4,6 +4,7 @@
 
 #include <GL/glew.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <fstream>
 #include <stdexcept>
@@ -79,6 +80,8 @@ constexpr struct Surface {
     {0.72f, 0.00f, 1.00f, 0.0f},   // Night tile
     {0.86f, 0.00f, 1.00f, 0.0f},   // Night panel
     {0.78f, 0.00f, 1.00f, 0.0f},   // Night wood
+    {0.56f, 0.00f, 1.00f, 0.72f},  // Gallery stone and recessed grout
+    {0.68f, 0.00f, 0.82f, 0.62f},  // Outdoor paving between the lawns
 };
 static_assert(std::size(surfaces) == materialNames.size());
 }
@@ -118,30 +121,85 @@ ArtAssets::~ArtAssets() {
         glDeleteTextures(1, &material.albedo);
         glDeleteTextures(1, &material.normal);
     }
+    for (const auto& entry : decorations_) {
+        glDeleteVertexArrays(1,&entry.second.array);
+        glDeleteBuffers(1,&entry.second.buffer);
+    }
+    glDeleteBuffers(1,&instances_);
+    glDeleteTextures(1,&decorationPalette_);
+}
+
+void ArtAssets::loadMesh(Mesh& mesh, const std::filesystem::path& file, bool normalizeBounds) const {
+    auto vertices=readObj(file);
+    if (normalizeBounds) {
+        Vec3 lo=vertices.front().position, hi=lo;
+        for (const auto& vertex : vertices) {
+            const auto p=vertex.position;
+            lo={std::min(lo.x,p.x),std::min(lo.y,p.y),std::min(lo.z,p.z)};
+            hi={std::max(hi.x,p.x),std::max(hi.y,p.y),std::max(hi.z,p.z)};
+        }
+        const Vec3 center{(hi.x+lo.x)*.5f,(hi.y+lo.y)*.5f,(hi.z+lo.z)*.5f};
+        const Vec3 half{std::max(.001f,(hi.x-lo.x)*.5f),std::max(.001f,(hi.y-lo.y)*.5f),std::max(.001f,(hi.z-lo.z)*.5f)};
+        for (auto& vertex : vertices) {
+            vertex.position={(vertex.position.x-center.x)/half.x,(vertex.position.y-center.y)/half.y,
+                             (vertex.position.z-center.z)/half.z};
+            vertex.normal={vertex.normal.x*half.x,vertex.normal.y*half.y,vertex.normal.z*half.z};
+            vertex.faceNormal={vertex.faceNormal.x*half.x,vertex.faceNormal.y*half.y,vertex.faceNormal.z*half.z};
+        }
+    }
+    glGenVertexArrays(1, &mesh.array);
+    glGenBuffers(1, &mesh.buffer);
+    glBindVertexArray(mesh.array);
+    glBindBuffer(GL_ARRAY_BUFFER, mesh.buffer);
+    glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(ObjVertex), vertices.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(ObjVertex), nullptr);
+    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(ObjVertex),
+                          reinterpret_cast<const void*>(offsetof(ObjVertex, normal)));
+    glEnableVertexAttribArray(0);
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, sizeof(ObjVertex),
+                          reinterpret_cast<const void*>(offsetof(ObjVertex, faceNormal)));
+    glEnableVertexAttribArray(3);
+    glVertexAttribPointer(4,2,GL_FLOAT,GL_FALSE,sizeof(ObjVertex),reinterpret_cast<const void*>(offsetof(ObjVertex,uv)));
+    glEnableVertexAttribArray(4);
+    mesh.vertices = static_cast<int>(vertices.size());
 }
 
 void ArtAssets::drawMesh(MeshKind kind) const {
     const auto index = static_cast<std::size_t>(kind);
     auto& mesh = meshes_[index];
-    if (!mesh.array) {
-        const auto vertices = readObj(root_ / "models" / (std::string(meshNames[index]) + ".obj"));
-        glGenVertexArrays(1, &mesh.array);
-        glGenBuffers(1, &mesh.buffer);
-        glBindVertexArray(mesh.array);
-        glBindBuffer(GL_ARRAY_BUFFER, mesh.buffer);
-        glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(ObjVertex), vertices.data(), GL_STATIC_DRAW);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(ObjVertex), nullptr);
-        glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(ObjVertex),
-                              reinterpret_cast<const void*>(offsetof(ObjVertex, normal)));
-        glEnableVertexAttribArray(0);
-        glEnableVertexAttribArray(2);
-        glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, sizeof(ObjVertex),
-                              reinterpret_cast<const void*>(offsetof(ObjVertex, faceNormal)));
-        glEnableVertexAttribArray(3);
-        mesh.vertices = static_cast<int>(vertices.size());
-    }
+    if (!mesh.array) loadMesh(mesh,root_ / "models" / (std::string(meshNames[index]) + ".obj"),false);
     glBindVertexArray(mesh.array);
     glDrawArrays(GL_TRIANGLES, 0, mesh.vertices);
+}
+
+unsigned int ArtAssets::decorationPalette() const {
+    if (!decorationPalette_) {
+        decorationPalette_=loadTexture(root_ / "textures/imported/p4-palette.tga",true);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+    }
+    return decorationPalette_;
+}
+
+void ArtAssets::drawDecoration(const std::string& name, const std::vector<Instance>& instances) const {
+    auto& mesh = decorations_[name];
+    if (!mesh.array) {
+        const auto folder=root_ / "models" / (name=="bevel" || name=="grass-tuft" ? "" : "imported");
+        loadMesh(mesh,folder / (name+".obj"),true);
+    }
+    if (!instances_) glGenBuffers(1,&instances_);
+    glBindVertexArray(mesh.array);
+    glBindBuffer(GL_ARRAY_BUFFER,instances_);
+    glBufferData(GL_ARRAY_BUFFER,instances.size()*sizeof(Instance),instances.data(),GL_STREAM_DRAW);
+    glVertexAttribPointer(5,3,GL_FLOAT,GL_FALSE,sizeof(Instance),nullptr);
+    glVertexAttribPointer(6,3,GL_FLOAT,GL_FALSE,sizeof(Instance),reinterpret_cast<const void*>(offsetof(Instance,halfSize)));
+    glVertexAttribPointer(7,4,GL_FLOAT,GL_FALSE,sizeof(Instance),reinterpret_cast<const void*>(offsetof(Instance,orient)));
+    for (GLuint attribute=5; attribute<=7; ++attribute) {
+        glEnableVertexAttribArray(attribute);
+        glVertexAttribDivisor(attribute,1);
+    }
+    glDrawArraysInstanced(GL_TRIANGLES,0,mesh.vertices,static_cast<GLsizei>(instances.size()));
 }
 
 const ArtAssets::Material& ArtAssets::material(MaterialKind kind) const {
@@ -149,7 +207,8 @@ const ArtAssets::Material& ArtAssets::material(MaterialKind kind) const {
     auto& material = materials_[index];
     if (!material.normal) {
         const auto root = root_ / "textures";
-        const std::string name = kind == MaterialKind::SatinBrass ? "brass" : materialNames[index];
+        const std::string name = kind == MaterialKind::SatinBrass ? "brass" :
+            kind == MaterialKind::CourtyardGround ? "gallery-tile" : materialNames[index];
         if (!material.albedo) material.albedo = loadTexture(root / (name + ".tga"), true);
         const bool printed = kind == MaterialKind::ExhibitLabel || kind == MaterialKind::FreightLabel;
         const bool flat = kind == MaterialKind::NightTile || kind == MaterialKind::NightPanel ||

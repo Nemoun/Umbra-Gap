@@ -2,6 +2,10 @@
 /dist/
 /CMakeUserPresets.json
 /docs/reference/
+/assets/incoming/
+/docs/explain/
+/docs/audit/
+/docs/shots/
 
 # PDF documents
 *.[pP][dD][fF]

@@ -38,17 +38,25 @@ target_link_libraries(umbra_gap PRIVATE umbra_glew glfw_local opengl32 gdi32 win
 # Keep the MinGW runtime inside the executable. GLFW uses its explicit import library.
 target_link_options(umbra_gap PRIVATE -static)
 
+set(umbra_asset_dirs audio levels models shaders textures)
+set(copy_runtime_assets)
+set(install_runtime_assets)
+foreach(asset_dir IN LISTS umbra_asset_dirs)
+    list(APPEND copy_runtime_assets COMMAND ${CMAKE_COMMAND} -E copy_directory
+         "${CMAKE_CURRENT_SOURCE_DIR}/assets/${asset_dir}" "$<TARGET_FILE_DIR:umbra_gap>/assets/${asset_dir}")
+    list(APPEND install_runtime_assets "assets/${asset_dir}")
+endforeach()
 add_custom_target(umbra_runtime ALL
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "$<TARGET_FILE:glfw_local>" "$<TARGET_FILE_DIR:umbra_gap>/glfw3.dll"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${CMAKE_CURRENT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:umbra_gap>/assets"
+    ${copy_runtime_assets}
     DEPENDS umbra_gap
     VERBATIM)
 
 install(TARGETS umbra_gap RUNTIME DESTINATION .)
 install(FILES "$<TARGET_FILE:glfw_local>" DESTINATION .)
-install(DIRECTORY assets DESTINATION . PATTERN ".gitkeep" EXCLUDE)
+install(DIRECTORY ${install_runtime_assets} DESTINATION assets PATTERN ".gitkeep" EXCLUDE)
+install(DIRECTORY docs/licenses DESTINATION .)
 install(FILES third_party/nlohmann/LICENSE.MIT DESTINATION licenses RENAME nlohmann-json.txt)
 
 include(CTest)

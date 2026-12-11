@@ -60,6 +60,8 @@ public:
     void setWallLamp(bool enabled) { wallLamp_ = enabled; }
     void setMuseumArt(bool enabled) { museumArt_ = enabled; }
     void setNightLook(bool enabled) { nightLookEnabled_ = enabled; }
+    void setDecorationBatch(int batch) { decorationBatch_ = batch; }
+    void setDecorationInstancing(bool enabled) { decorationInstancing_ = enabled; }
     void setOutline(bool enabled) { outline_ = enabled; }
     std::optional<double> outlineGpuMilliseconds() { return postProcess_.outlineGpuMilliseconds(); }
     void setGeometryPreview(bool enabled) { geometryPreview_ = enabled; }
@@ -96,7 +98,9 @@ private:
     void prepareGeometry(int width, int height, const CameraView& view, bool hdr) const;
     void drawParticles(const std::vector<EventParticle>& particles, const CameraView& view) const;
     void drawOpaqueBoxes(const SceneBoxes& boxes, float eyeHeight, bool frameDisplayCover = false) const;
-    void drawGlass(const SceneBoxes& boxes, float eyeHeight) const;
+    void drawGlass(const SceneBoxes& boxes, const CameraView& view, float aspect) const;
+    bool decorVisible(const SceneBox& box, const CameraView& view, float aspect) const;
+    void drawDecorations(const SceneBoxes& boxes, const CameraView& view, float aspect) const;
     void renderMoonCasters(const SceneSnapshot& scene, const ShadowMatrix& matrix, const Transform& player,
                            const std::vector<GuardAI>& guards, const SceneOverlay& overlay);
     ShadowMatrices updateShadows(const SceneSnapshot& scene, const Transform* players, int count,
@@ -130,6 +134,8 @@ private:
     bool museumArt_ = false;
     bool nightLookEnabled_ = true;
     bool outline_ = true;
+    bool decorationInstancing_ = true;
+    int decorationBatch_ = 4;
     std::optional<RegionLook> look_;
     bool geometryPreview_ = false;
     bool normalMaps_ = true;
@@ -156,12 +162,15 @@ private:
     int useMaterialLocation_;
     int artMoonLocation_;
     int printedLocation_;
+    int courtyardGroundLocation_;
     int surfaceLocation_;
     int lookLocation_;
     int lookTintLocation_;
     int lookAmbientLocation_;
     int lookBounceLocation_;
     int actorRimLocation_;
+    int decoratingLocation_;
+    int decorEmissionSwatchLocation_;
     int roughnessMaskLocation_;
     int environmentLocation_;
     int debugDepthRangeLocation_;

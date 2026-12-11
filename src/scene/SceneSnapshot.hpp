@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace umbra {
@@ -45,6 +46,15 @@ constexpr bool matchesMask(CollisionMask mask, CollisionMask query) {
     return (static_cast<unsigned>(mask) & static_cast<unsigned>(query)) != 0;
 }
 
+struct Decoration {
+    std::string mesh;
+    float maxDistance;
+    int palette;
+    int swatch;
+    int batch;
+    int emissiveSwatch = -1;
+};
+
 struct SceneBox {
     ObjectId id;
     Transform transform;
@@ -56,6 +66,8 @@ struct SceneBox {
     bool visualOnly = false;
     bool cutawayAbove = false;
     LookSurface lookSurface = LookSurface::Default;
+    std::optional<Decoration> decoration;
+    bool proxyOnly = false;
 };
 
 using SceneBoxes = std::vector<SceneBox>;

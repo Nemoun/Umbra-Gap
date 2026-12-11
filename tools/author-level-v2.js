@@ -3,6 +3,7 @@ const path = require('node:path');
 const { regions, doors, windows, fixtures } = require('./level-v2-data');
 const play = require('./level-v2-play');
 const looks = require('./level-v2-look');
+const decorations = require('./level-v2-decor');
 
 const output = path.join(__dirname, '../assets/levels/museum-v2.json');
 const playOutput = path.join(__dirname, '../assets/levels/museum-v2-play.json');
@@ -12,9 +13,21 @@ const styles = {
     cover: [.43, 'opaque'], hedge: [.32, 'opaque'], glass: [.82, 'glass'],
     stripe: [.94, 'none'], door: [.36, 'opaque'],
 };
+// Floor, lower wall, upper wall, baseboard, opening trim, and wall-band height.
+const finishes = {
+    A: ['courtyard-ground', 'sandstone', 'limestone', 'slate', 'limestone', .48],
+    B: ['courtyard-ground', 'sandstone', 'limestone', 'slate', 'limestone', .48],
+    C: ['gallery-tile', 'teal-panel', 'plaster', 'slate', 'limestone', 1.13],
+    D: ['gallery-tile', 'slate', 'plaster', 'charcoal', 'limestone', .96],
+    F: ['timber', 'timber', 'plaster', 'slate', 'timber', 1.02],
+    G: ['gallery-tile', 'teal-panel', 'plaster', 'slate', 'limestone', 1.13],
+    H: ['gallery-tile', 'teal-panel', 'plaster', 'slate', 'limestone', 1.13],
+    I: ['limestone', 'slate', 'plaster', 'charcoal', 'slate', .98],
+};
 function buildGeometry(regions, doors, windows, fixtures, overrides = new Map(), additions = [], stylized = false) {
     const entities = [];
     const entityIds = new Set();
+    const finishCounts = new Map();
     function box(id, label, x0, x1, n0, n1, y0, y1, style, extra = {}) {
         if (entityIds.has(id) || !Number.isInteger(id) || id < 1) throw Error(`Invalid or duplicate ID: ${label} (${id})`);
         if (!(x0 < x1 && n0 < n1 && y0 < y1)) throw Error(`Invalid box dimensions: ${label}`);
@@ -36,6 +49,18 @@ function buildGeometry(regions, doors, windows, fixtures, overrides = new Map(),
             ({ name, axis, coordinate, min, max, low, high })),
     ];
     const edges = new Map();
+    function wallFinish(region, axis, face, inward, start, end, y0, y1, thickness, material) {
+        if (end - start < .025 || y1 - y0 < .015) return;
+        const count = finishCounts.get(region.id) ?? 0;
+        if (count >= 500) throw Error(`Wall finishes ran out of IDs: ${region.name}`);
+        finishCounts.set(region.id, count + 1);
+        const id = (region.name === 'G' ? 8600 : 10000 + region.id) + count;
+        const lo = Math.min(face, face + inward * thickness);
+        const hi = Math.max(face, face + inward * thickness);
+        const bounds = axis === 'X' ? [lo, hi, start, end] : [start, end, lo, hi];
+        box(id, 'wall-finish', ...bounds, y0, y1, 'wall',
+            { lookSurface: 'regional-material', material, brightness: .9, visualOnly: true, collision: 'none' });
+    }
     function edge(region, id, axis, coordinate, min, max, outside) {
         const key = `${axis}:${coordinate}`;
         if (!edges.has(key)) edges.set(key, []);
@@ -43,9 +68,12 @@ function buildGeometry(regions, doors, windows, fixtures, overrides = new Map(),
     }
 
     for (const [index, region] of regions.entries()) {
+        const materials = finishes[region.annexOf ?? region.name];
         for (const [part, [x0, x1, n0, n1]] of region.floor.entries()) {
             box(index === 0 && part === 0 ? 1 : region.id + part, `${region.name}-floor-${part}`,
-                x0, x1, n0, n1, -.25, 0, 'floor', { brightness: .50 + (index % 4) * .035 });
+                x0, x1, n0, n1, -.25, 0, 'floor', stylized
+                    ? { lookSurface: 'regional-material', material: materials[0], brightness: .9 }
+                    : { brightness: .50 + (index % 4) * .035 });
             if (region.ceiling || (index >= 2 && index <= 7)) {
                 box(region.id + 10 + part, `${region.name}-ceiling`, x0, x1, n0, n1, region.height, region.height + .2, 'roof');
             }
@@ -84,6 +112,31 @@ function buildGeometry(regions, doors, windows, fixtures, overrides = new Map(),
                 wallPieces.set(owner.id, piece + 1);
                 const bounds = axis === 'X' ? [a, b, start, end] : [start, end, a, b];
                 box(owner.id + piece, hole?.name ?? owner.region.name, ...bounds, y0, y1, style);
+                if (!stylized || style !== 'wall') return;
+
+                for (const side of owners) {
+                    const [, lower, upper, base, trim, band] = finishes[side.region.annexOf ?? side.region.name];
+                    const face = side.outside < 0 ? b : a;
+                    const finish = (from, to, bottom, top, thickness, material) =>
+                        wallFinish(side.region, axis, face, -side.outside, from, to,
+                            Math.max(y0, bottom), Math.min(y1, top), thickness, material);
+                    finish(start, end, 0, band, .028, lower);
+                    finish(start, end, band, side.region.height, .013, upper);
+                    finish(start, end, .025, .145, .047, base);
+                    finish(start, end, band - .04, band + .04, .052, lower);
+                    if (hole) {
+                        const sill = hole.low > 0 && y1 === hole.low;
+                        finish(start, end, sill ? hole.low - .09 : hole.high,
+                            sill ? hole.low : hole.high + .14, .08, trim);
+                    } else {
+                        for (const opening of holes) {
+                            if (end === opening.min) finish(Math.max(start, end - .12), end,
+                                opening.low, opening.high + .14, .068, trim);
+                            if (start === opening.max) finish(start, Math.min(end, start + .12),
+                                opening.low, opening.high + .14, .068, trim);
+                        }
+                    }
+                }
             };
             if (!hole) {
                 wall(0, height, 'wall');
@@ -155,6 +208,12 @@ const transitions = doors.slice(1, -1).map(([name, axis, coordinate, center, wid
     const span = [center - width / 2, center + width / 2];
     const thickness = [coordinate - .32, coordinate + .32];
     const bounds = boundsFor(axis === 'X' ? [...thickness, ...span] : [...span, ...thickness], 3);
+    // Local fixtures may use spare slots only when their light cannot reach a seam.
+    for (const light of [...(play.localLights[first] ?? []), ...(play.localLights[second] ?? [])]) {
+        const distance = Math.hypot(...bounds.position.map((center, i) =>
+            Math.max(0, Math.abs(light.position[i] - center) - bounds.halfSize[i])));
+        if (distance < light.range) throw Error(`Local light ${light.id} reaches ${name}`);
+    }
     const lights = [...new Set([...play.activation[first][0], ...play.activation[second][0]])];
     const monitors = [...new Set([...play.activation[first][1], ...play.activation[second][1]])];
     if (lights.length > 4 || monitors.length > 2) throw Error(`Slot budget exceeded at ${name}`);
@@ -165,14 +224,36 @@ const transitions = doors.slice(1, -1).map(([name, axis, coordinate, center, wid
 });
 const playable = {
     ...playLevel, ...play.configuration,
-    regions: playLevel.regions.map(region => {
+    entities:playLevel.entities.concat(Object.values(decorations).flat()).sort((a,b)=>a.id-b.id),
+    regions: playLevel.regions.flatMap(region => {
         const parts = regionsAt(region.name);
-        const [lights, monitors] = play.activation[region.name];
-        const bounds = parts.flatMap(entry => entry.floor.map(part => boundsFor(part, entry.height)));
+        const [sharedLights, monitors] = play.activation[region.name];
+        const locals = play.localLights[region.name] ?? [];
+        const floors = parts.flatMap(entry => entry.floor.map(rect => ({ rect, height: entry.height })));
         const index = connected.indexOf(region.name);
         if (!looks[region.name]) throw Error(`Missing look for ${region.name}`);
-        return { ...region, bounds, lights, monitors, look: looks[region.name], moonBounds: moonBounds(index, index),
+        const base = { ...region, monitors, look: looks[region.name], moonBounds: moonBounds(index, index),
             geometry: parts.flatMap(entry => geometryFor(entry.id)) };
+        return (locals.length ? locals : [null]).map((light, slot) => {
+            const lights = light ? [...sharedLights, light.id] : sharedLights;
+            if (lights.length > 4 || monitors.length > 2) throw Error(`Slot budget exceeded in ${region.name}`);
+            const midpoint = (a, b) => (a.position[0] + b.position[0]) / 2;
+            const left = slot > 0 ? midpoint(locals[slot - 1], light) : -Infinity;
+            const right = slot + 1 < locals.length ? midpoint(light, locals[slot + 1]) : Infinity;
+            if (light && locals.length > 1) {
+                // A cone whose axis has no X component has this maximum sideways reach.
+                const reach = light.range * Math.sin(light.outerAngle * Math.PI / 180);
+                if (light.direction[0] !== 0 || light.position[0] - reach < left ||
+                    light.position[0] + reach > right) throw Error(`Light ${light.id} crosses its slot boundary`);
+            }
+            const bounds = floors.flatMap(({ rect: [x0,x1,n0,n1], height }) => {
+                const min = Math.max(x0, left), max = Math.min(x1, right);
+                return min < max ? [boundsFor([min,max,n0,n1], height)] : [];
+            });
+            return slot ? { ...base, name: `${region.name}-Lamp-${light.id}`,
+                position: [light.position[0], 0, base.position[2]], geometry: [], bounds, lights } :
+                { ...base, bounds, lights };
+        });
     }).concat(transitions),
 };
 const playJson = `${JSON.stringify({ levels: { 'museum-v2-play': playable } }, null, 2)}\n`;

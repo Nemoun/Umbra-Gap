@@ -630,7 +630,10 @@ void Application::addMonitorLights(SceneLights& lights) const {
 }
 
 SceneLights Application::activeLights() const {
-    const auto* region = world_.region();
+    return activeLights(world_.region());
+}
+
+SceneLights Application::activeLights(const LevelRegion* region) const {
     if (!region) {
         auto lights = world_.lights();
         addFlashlights(lights);

@@ -220,8 +220,7 @@ Path measure(const WalkGrid& grid, const CollisionWorld& world, Vec3 start, Vec3
     return path;
 }
 
-void checkPaths(const LevelDefinition& level, const CollisionWorld& world, const char* replayPath) {
-    const WalkGrid grid(level.boxes);
+void checkSeals(const LevelDefinition& level) {
     const WalkGrid crouchGrid(level.boxes, crouching);
     const Vec3 end = level.exit.center;
     const Vec3 finish{end.x, 0, end.z};
@@ -239,6 +238,13 @@ void checkPaths(const LevelDefinition& level, const CollisionWorld& world, const
                 "A route bypasses sealed checkpoint " + std::to_string(i + 1));
     }
     std::cout << "All four sealed checkpoints disconnect the exit\n";
+}
+
+void checkPaths(const LevelDefinition& level, const CollisionWorld& world, const char* replayPath) {
+    checkSeals(level);
+    const WalkGrid grid(level.boxes);
+    const Vec3 end = level.exit.center;
+    const Vec3 finish{end.x, 0, end.z};
 
     // Published centerline waypoints from P1.1, including the lamp detour and
     // transport axis. They are a reference ruler, not navigation input.
@@ -356,6 +362,14 @@ void checkTracks(const LevelDefinition& level, const CollisionWorld& world) {
 int main(int argc, char** argv) {
     try {
         require(argc >= 2 && argc <= 3, "Usage: museum_v2_geometry level-file [replay-output]");
+        if (argc == 3 && std::string(argv[2]) == "--playable") {
+            const auto level = umbra::loadLevel(argv[1],"museum-v2-play");
+            const umbra::CollisionWorld world(level.boxes);
+            checkDoors(world);
+            checkTracks(level,world);
+            checkSeals(level);
+            return 0;
+        }
         const auto level = umbra::loadLevel(argv[1], "museum-v2");
         const umbra::CollisionWorld world(level.boxes);
         require(level.regions.size() == 8 && level.guards.empty() && level.monitors.empty() && !level.light.enabled,

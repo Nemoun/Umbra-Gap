@@ -396,6 +396,59 @@ const [mode = 'inventory', input, output] = process.argv.slice(2);
 if (mode === 'inventory') process.stdout.write(JSON.stringify(inventory(), null, 2) + '\n');
 else if (mode === 'shots' && input && output) shots(input, output);
 else if (mode === 'v2-look-shots' && input && output) lookShots(input, output);
+else if (['v2-gallery-shots', 'v2-lawn-shots', 'v2-lantern-shots'].includes(mode) && input && output) {
+    const views = {
+        'v2-gallery-shots': ['gallery-floor', 'gallery-wall', 'gallery-raking'],
+        'v2-lawn-shots': ['lawn-entry', 'lawn-edge', 'lawn-garden'],
+        'v2-lantern-shots': ['lantern-pool-1', 'lantern-pool-2', 'lantern-pool-3', 'lantern-pool-4',
+            'lantern-seam', 'lantern-window'],
+    }[mode];
+    for (const view of views) {
+        for (const phase of ['before', 'after']) {
+            const name = `${phase}_${view}`;
+            savePng(path.join(output, `${name}.png`), readFrame(input, name));
+        }
+    }
+    if (mode === 'v2-lantern-shots') {
+        const csv = fs.readFileSync(path.join(input, 'courtyard-light.csv'), 'utf8');
+        const rows = new Map(csv.trim().split(/\r?\n/).slice(1).map(line => {
+            const [revision, point, ...values] = line.split(',');
+            return [`${revision}/${point}`, values.map(Number)];
+        }));
+        const expectedIds = {
+            'pool-1': 312, 'pool-2': 313, 'pool-3': 314, 'pool-4': 315,
+            'outside-pool': 312, patrol: 314, 'gate-window': 315, seam: 0, garden: 0,
+        };
+        for (const [point, expectedId] of Object.entries(expectedIds)) {
+            const [, beforeLamp, beforeCpu, beforeGpu, , beforeAlert] = rows.get(`before/${point}`);
+            const [slots, lamp, cpu, gpu, error, alert] = rows.get(`after/${point}`);
+            if (slots !== 4 || lamp !== expectedId || error >= .06) throw Error(`Lantern regression at ${point}`);
+            if (point.startsWith('pool-') && beforeLamp !== lamp &&
+                Math.min(cpu - beforeCpu, gpu - beforeGpu) < .25) throw Error(`Lamp did not light ${point}`);
+            if (['gate-window', 'seam', 'garden'].includes(point) &&
+                (Math.max(Math.abs(cpu - beforeCpu), Math.abs(gpu - beforeGpu)) > .005 ||
+                 Math.abs(alert - beforeAlert) > .001)) throw Error(`Lantern changed ${point}`);
+        }
+        const averageFloor = (phase, i) => {
+            const rgb = readFrame(input, `${phase}_lantern-pool-${i}`);
+            let sum = 0;
+            for (let y = height / 2 - 24; y < height / 2 + 24; y++) {
+                for (let x = width / 2 - 24; x < width / 2 + 24; x++) {
+                    const i = (y * width + x) * 3;
+                    sum += .2126 * rgb[i] + .7152 * rgb[i + 1] + .0722 * rgb[i + 2];
+                }
+            }
+            return sum / (48 * 48);
+        };
+        for (let i = 1; i <= 4; i++) {
+            const before = averageFloor('before', i), after = averageFloor('after', i);
+            const [ , originalLamp] = rows.get(`before/pool-${i}`);
+            if (originalLamp !== 311+i && after - before < 8) throw Error(`Lantern ${i} did not brighten the stone`);
+            console.log(`Lantern ${i} ground brightness: ${before.toFixed(1)} -> ${after.toFixed(1)} out of 255`);
+        }
+        fs.writeFileSync(path.join(output, 'courtyard-light.csv'), csv);
+    }
+}
 else if (mode === 'v2-shots' && input && output) {
     for (const view of ['overview', 'courtyard_overlap', 'plan']) {
         for (const phase of ['before', 'after']) {
@@ -419,7 +472,11 @@ else if (mode === 'v2-play-shots' && input && output) {
 }
 else if (mode === 'v2-play-benchmark' && input && output) {
     const stats = rows => ({frames: rows.length, frameMs: sampleStats(rows.map(row => Number(row[4]))),
-        sceneDraws: sampleStats(rows.map(row => Number(row[5]))), allDraws: sampleStats(rows.map(row => Number(row[6])))});
+        sceneDraws: sampleStats(rows.map(row => Number(row[5]))), allDraws: sampleStats(rows.map(row => Number(row[6]))),
+        ...(rows[0]?.length >= 20 ? {
+            decorationDraws: sampleStats(rows.map(row => Number(row[18]))),
+            decorationInstances: sampleStats(rows.map(row => Number(row[19]))),
+        } : {})});
     const results = [1, 2, 3].map(run => {
         const [, ...lines] = fs.readFileSync(path.join(input, `v2-play-perf-${run}.csv`), 'utf8').trim().split(/\r?\n/);
         const rows = lines.map(line => line.split(','));

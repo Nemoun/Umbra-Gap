@@ -27,6 +27,7 @@ uniform sampler2D uNormalMap;
 uniform int uArtMoon;
 uniform sampler2DArray uMoonDepth;
 uniform bool uPrinted;
+uniform bool uCourtyardGround;
 uniform bool uRoughnessMask;
 uniform samplerCube uGallery;
 uniform vec4 uGalleryProbe;
@@ -37,6 +38,10 @@ uniform vec3 uLookTint;
 uniform vec4 uLookAmbient;
 uniform vec3 uLookBounce;
 uniform vec3 uActorRim;
+uniform bool uDecorating;
+uniform int uDecorEmissionSwatch;
+uniform sampler2D uDecorPalette;
+flat in vec2 vPaletteUv;
 
 vec3 specularResponse(vec3 normal, vec3 light, vec3 view, vec3 reflectance, float roughness) {
     vec3 halfway = normalize(light + view);
@@ -73,16 +78,66 @@ float moonVisibility(vec3 position) {
     return visible;
 }
 
+float pathDistance(vec2 p, vec2 start, vec2 end) {
+    vec2 segment = end - start;
+    vec2 offset = p - start;
+    return length(offset - segment * clamp(dot(offset, segment) / dot(segment, segment), 0.0, 1.0));
+}
+
+float groundHash(vec2 p) {
+    vec3 q = fract(vec3(p.xyx) * .1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float groundNoise(vec2 p) {
+    vec2 cell = floor(p);
+    vec2 blend = smoothstep(vec2(0.0), vec2(1.0), fract(p));
+    return mix(mix(groundHash(cell), groundHash(cell + vec2(1,0)), blend.x),
+               mix(groundHash(cell + vec2(0,1)), groundHash(cell + vec2(1,1)), blend.x), blend.y);
+}
+
+vec3 courtyardSurface(vec2 p, vec3 stone, inout float roughness, inout vec4 relief) {
+    // World-space joins keep the same route across the individual floor boxes.
+    float distanceToPath = pathDistance(p, vec2(-34.0, 4.4), vec2(-18.4, 3.9));
+    distanceToPath = min(distanceToPath, pathDistance(p, vec2(-18.4, 3.9), vec2(5.0, 3.55)));
+    distanceToPath = min(distanceToPath, pathDistance(p, vec2(5.0, 3.55), vec2(8.8, .65)));
+    distanceToPath = min(distanceToPath, pathDistance(p, vec2(8.8, .65), vec2(9.8, 1.6)));
+    distanceToPath = min(distanceToPath, pathDistance(p, vec2(9.8, 1.6), vec2(9.8, 12.0)));
+    distanceToPath = min(distanceToPath, pathDistance(p, vec2(9.8, 12.0), vec2(11.3, 17.0)));
+    distanceToPath = min(distanceToPath, pathDistance(p, vec2(11.3, 17.0), vec2(13.0, 17.0)));
+    float mottle = 1.4 * groundNoise(p * 2.3) - .7;
+    float edge = distanceToPath + .21 * mottle + .1 * (groundNoise(p * 12.0) - .5);
+    float soil = smoothstep(1.28, 1.49, edge);
+    float lawn = smoothstep(1.46, 1.78, edge);
+    vec2 patch = p * vec2(45.0, 38.0);
+    vec2 leaf = fract(patch) - .5;
+    float seed = groundHash(floor(patch));
+    leaf.x -= (seed - .5) * (leaf.y + 1.0);
+    float blade = (1.0 - smoothstep(.035, .15, abs(leaf.x))) *
+                  (1.0 - smoothstep(.18, .46, abs(leaf.y))) *
+                  (1.0 - smoothstep(.3, .95, length(fwidth(patch))));
+    vec3 grass = vec3(.034, .078, .044) * (1.0 + .32*mottle + .26*blade*(seed + .25));
+    vec3 earth = vec3(.071, .054, .041) * (1.0 + .17*mottle);
+    roughness = mix(roughness, .95, soil);
+    relief.xyz = mix(relief.xyz, vec3(.5, .5, 1.0), soil);
+    return mix(mix(stone, earth, soil), grass, lawn);
+}
+
 void main() {
     vec3 baseColor = uHdr ? pow(max(vColor, vec3(0.0)), vec3(2.2)) : vColor;
     vec3 surfaceDirection = normalize(vNormal);
     vec3 normal = surfaceDirection;
     float roughness = uSurface.x;
-    if (uUseMaterial) {
+    if (uDecorating) {
+        baseColor = texture(uDecorPalette, vPaletteUv).rgb;
+    } else if (uUseMaterial) {
         vec2 uv = uPrinted ? clamp(vPanelPosition * 0.5 + 0.5, 0.002, 0.998) : vMaterialUv * uSurface.z;
+        if (uCourtyardGround) uv = vWorldPosition.xz * vec2(1.0, -1.0) * uSurface.z;
         baseColor = texture(uAlbedo, uv).rgb * mix(0.72, 1.0, uBrightness);
         vec4 detail = texture(uNormalMap, uv);
         if (uRoughnessMask) roughness = clamp(detail.a, 0.08, 1.0);
+        if (uCourtyardGround) baseColor = courtyardSurface(vWorldPosition.xz * vec2(1.0, -1.0), baseColor, roughness, detail);
         if (uSurface.w > 0.0) {
             vec3 relief = detail.xyz * 2.0 - 1.0;
             relief.xy *= uSurface.w;
@@ -190,7 +245,10 @@ void main() {
         direct += windowReflection / alpha;
     }
     vec3 emission = uEmission;
-    if (uUseMaterial) {
+    if (uDecorating) {
+        if (int(vPaletteUv.x * 32.0) == uDecorEmissionSwatch)
+            emission = vec3(2.5, .92, .19);
+    } else if (uUseMaterial) {
         // A broad pool of transmitted light gives panes and lenses a recessed, warm core.
         float core = 1.0 - smoothstep(0.08, 1.45, length(vPanelPosition - vec2(-0.12, -0.32)));
         emission *= mix(vec3(0.39, 0.25, 0.20), vec3(1.55, 1.69, 1.34), core);

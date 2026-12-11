@@ -93,20 +93,24 @@ SceneLights World::lights() const {
 
 bool World::updateRegion(Vec3 feet) {
     regionSample_ = feet;
-    std::optional<std::size_t> next;
-    for (std::size_t i = 0; i < initial_.regions.size(); ++i) {
-        const auto& region = initial_.regions[i];
+    const auto* next = regionAt(feet);
+    if (!next || next == region()) return false;
+    region_ = static_cast<std::size_t>(next - initial_.regions.data());
+    ++generation_;
+    return true;
+}
+
+const LevelRegion* World::regionAt(Vec3 feet) const {
+    const LevelRegion* next = nullptr;
+    for (const auto& region : initial_.regions) {
         for (const auto& bounds : region.bounds) {
             if (std::abs(feet.x - bounds.center.x) > bounds.halfSize.x ||
                 std::abs(feet.z - bounds.center.z) > bounds.halfSize.z) continue;
-            if (!next || region.transition) next = i;
+            if (!next || region.transition) next = &region;
             break;
         }
     }
-    if (!next || region_ == next) return false;
-    region_ = next;
-    ++generation_;
-    return true;
+    return next;
 }
 
 const LevelRegion* World::region() const {

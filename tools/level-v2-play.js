@@ -19,6 +19,12 @@ const activation = {
     H: [[9001, 4], [201]],
     I: [[9001], [201]],
 };
+const courtyardLanterns = [[-27,6.62,3],[-20.1,6.45,8,.88],[-12.1,6.65,-12,.94],[-4.7,6.59,17]];
+const localLights = {
+    A: courtyardLanterns.map(([x, north, , scale = 1], index) =>
+        spot(312 + index, at(x, 2.01 * scale, north), [0, -.78, .63],
+            20, 32, 5.8, index === 0 ? 5.6 : 3.5, [1, .68, .31])),
+};
 const observationRoom = { name: 'F-Observation', id: 6000,
     floor: [[27.9, 30.85, 34, 39.45], [27, 32.8, 39.45, 44.7]],
     height: 3.6, ceiling: true, annexOf: 'F' };
@@ -54,6 +60,7 @@ const configuration = {
     regionalLights: [
         spot(310, at(9.8, 2.58, 5.9), [0, -1, 0], 71, 78, 23, 22, [1, .85, .56]),
         { ...spot(311, at(35, 3.23, 27.15), [0, -1, 0], 51, 63, 12, 7, [.81, .91, 1]), breakableFixture: 3146 },
+        ...Object.values(localLights).flat(),
     ],
     moon: { id: 9001, direction: [.28, -.9, -.2], intensity: .037, color: [.48, .66, 1], enabled: true },
     guards: [
@@ -70,4 +77,5 @@ const configuration = {
     switches: [{ entity: 55, monitor: 200, seconds: 6 }],
 };
 
-module.exports = { activation, geometry, overrides, configuration, observationRoom, observationDoor, observationWindow };
+module.exports = { activation, localLights, courtyardLanterns, geometry, overrides, configuration,
+    observationRoom, observationDoor, observationWindow };

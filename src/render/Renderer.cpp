@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <map>
 #include <stdexcept>
 #include <vector>
 
@@ -224,12 +225,15 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       useMaterialLocation_(shader_.uniformLocation("uUseMaterial")),
       artMoonLocation_(shader_.uniformLocation("uArtMoon")),
       printedLocation_(shader_.uniformLocation("uPrinted")),
+      courtyardGroundLocation_(shader_.uniformLocation("uCourtyardGround")),
       surfaceLocation_(shader_.uniformLocation("uSurface")),
       lookLocation_(shader_.uniformLocation("uRegionalLook")),
       lookTintLocation_(shader_.uniformLocation("uLookTint")),
       lookAmbientLocation_(shader_.uniformLocation("uLookAmbient")),
       lookBounceLocation_(shader_.uniformLocation("uLookBounce")),
       actorRimLocation_(shader_.uniformLocation("uActorRim")),
+      decoratingLocation_(shader_.uniformLocation("uDecorating")),
+      decorEmissionSwatchLocation_(shader_.uniformLocation("uDecorEmissionSwatch")),
       roughnessMaskLocation_(shader_.uniformLocation("uRoughnessMask")),
       environmentLocation_(shader_.uniformLocation("uGalleryProbe")),
       debugDepthRangeLocation_(debugShader_.uniformLocation("uDepthRange")),
@@ -238,6 +242,7 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
     debugShader_.bind();
     glUniform1i(debugDepthLocation, 0);
     shader_.bind();
+    glUniform1i(shader_.uniformLocation("uDecorPalette"), 9);
     glUniform1i(shader_.uniformLocation("uAlbedo"), 5);
     glUniform1i(shader_.uniformLocation("uNormalMap"), 6);
 
@@ -283,6 +288,7 @@ void Renderer::prepareGeometry(int width, int height, const CameraView& view, bo
     glUniformMatrix4fv(viewProjectionLocation_, 1, GL_FALSE, projection.data());
     glUniform1i(useLightingLocation_, GL_FALSE);
     glUniform1i(useMaterialLocation_, GL_FALSE);
+    glUniform1i(decoratingLocation_, GL_FALSE);
     glUniform1i(lookLocation_, GL_FALSE);
     setVector(cameraLocation_, view.eye);
     glUniform4f(environmentLocation_, 0, 0, 0, 0);
@@ -330,8 +336,10 @@ void Renderer::drawSurface(const Transform& transform, MeshKind mesh, MaterialKi
         glBindTexture(GL_TEXTURE_2D, surface.normal);
         glActiveTexture(GL_TEXTURE0);
         glUniform1i(printedLocation_, material == MaterialKind::ExhibitLabel || material == MaterialKind::FreightLabel);
+        glUniform1i(courtyardGroundLocation_, material == MaterialKind::CourtyardGround);
         const bool masked = material == MaterialKind::Porcelain || material == MaterialKind::Brass ||
-                            material == MaterialKind::Marble;
+                            material == MaterialKind::Marble || material == MaterialKind::GalleryTile ||
+                            material == MaterialKind::CourtyardGround;
         glUniform1i(roughnessMaskLocation_, masked && roughnessMasks_ && !roughnessOverride_);
         glUniform4f(surfaceLocation_, roughnessOverride_ ? 0.72f : surface.roughness, surface.metalness,
                     surface.tileScale, normalMaps_ ? surface.relief : 0.0f);
@@ -375,6 +383,9 @@ void Renderer::drawSceneBox(const SceneBox& box) const {
             setVector(emissionLocation_, {});
             return;
         }
+        case LookSurface::RegionalMaterial:
+            draw(box.material, {1, 1, 1}, box.mesh);
+            return;
         case LookSurface::Default:
             if (box.opacity < 1.0f) {
                 draw(MaterialKind::Glass, {1, 1, 1}, box.mesh);
@@ -478,9 +489,10 @@ void Renderer::drawOpaqueScene(const SceneSnapshot& scene, float eyeHeight) cons
 
 bool Renderer::intersectsCamera(const Transform& bounds, const CameraView& view, float aspect) {
     const Vec3 offset{bounds.center.x - view.eye.x, bounds.center.y - view.eye.y, bounds.center.z - view.eye.z};
+    const float c = std::cos(bounds.yaw), s = std::sin(bounds.yaw);
     const auto extent = [&](Vec3 axis) {
-        return std::abs(axis.x) * bounds.halfSize.x + std::abs(axis.y) * bounds.halfSize.y +
-               std::abs(axis.z) * bounds.halfSize.z;
+        return std::abs(c*axis.x-s*axis.z) * bounds.halfSize.x + std::abs(axis.y) * bounds.halfSize.y +
+               std::abs(s*axis.x+c*axis.z) * bounds.halfSize.z;
     };
     const float depth = dot(offset, view.forward);
     const float depthExtent = extent(view.forward);
@@ -499,8 +511,9 @@ bool Renderer::intersectsCamera(const Transform& bounds, const CameraView& view,
 
 void Renderer::drawOpaqueBoxes(const SceneBoxes& boxes, float eyeHeight, bool frameDisplayCover) const {
     for (const SceneBox& box : boxes) {
+        if (box.proxyOnly || box.decoration) continue;
         if (box.cutawayAbove && eyeHeight >= box.transform.center.y - box.transform.halfSize.y) continue;
-        if (box.visualOnly && !museumArt_) continue;
+        if (box.visualOnly && !museumArt_ && !(look_ && box.lookSurface == LookSurface::RegionalMaterial)) continue;
         if (box.opacity >= 1.0f) {
             drawSceneBox(box);
         } else if ((museumArt_ && box.material == MaterialKind::Glass && box.transform.halfSize.y > 0.30f) ||
@@ -525,6 +538,50 @@ void Renderer::drawOpaqueBoxes(const SceneBoxes& boxes, float eyeHeight, bool fr
             if (frameDisplayCover && box.id == ObjectId::DisplayGlass) setVector(emissionLocation_, {});
         }
     }
+}
+
+bool Renderer::decorVisible(const SceneBox& box, const CameraView& view, float aspect) const {
+    if (!look_ || box.decoration->batch > decorationBatch_ ||
+        (box.cutawayAbove && view.eye.y >= box.transform.center.y-box.transform.halfSize.y)) return false;
+    const auto& p=box.transform.center;
+    const Vec3 offset{p.x-view.eye.x,p.y-view.eye.y,p.z-view.eye.z};
+    const float limit=box.decoration->maxDistance;
+    return dot(offset,offset)<=limit*limit && intersectsCamera(box.transform,view,aspect);
+}
+
+void Renderer::drawDecorations(const SceneBoxes& boxes, const CameraView& view, float aspect) const {
+    if (!look_ || decorationBatch_ == 0) return;
+    std::map<std::pair<std::string, int>, std::vector<ArtAssets::Instance>> groups;
+    for (const auto& box : boxes) {
+        if (!box.decoration || box.opacity < 1.0f || !decorVisible(box,view,aspect)) continue;
+        const auto& p=box.transform;
+        const auto& d=*box.decoration;
+        groups[{d.mesh, d.emissiveSwatch}].push_back({p.center,p.halfSize,
+            {std::cos(p.yaw),std::sin(p.yaw),(d.palette+.5f)/8,
+             d.swatch < 0 ? -1.0f : (d.swatch+.5f)/32}});
+    }
+    if (groups.empty()) return;
+    glUniform1i(decoratingLocation_,GL_TRUE);
+    glUniform1i(useMaterialLocation_,GL_TRUE);
+    glUniform2f(boxUniforms_.pitch,1,0);
+    glUniform4f(surfaceLocation_,.82f,0,1,0);
+    setVector(lookTintLocation_,{1,1,1});
+    glActiveTexture(GL_TEXTURE9);
+    glBindTexture(GL_TEXTURE_2D,art_.decorationPalette());
+    glActiveTexture(GL_TEXTURE0);
+    glEnable(GL_CULL_FACE);
+    std::vector<ArtAssets::Instance> single(1);
+    for (const auto& [key, instances] : groups) {
+        const auto& [name, emissiveSwatch] = key;
+        glUniform1i(decorEmissionSwatchLocation_, emissiveSwatch);
+        if (decorationInstancing_) art_.drawDecoration(name,instances);
+        else for (const auto& instance : instances) {
+            single.front()=instance;
+            art_.drawDecoration(name,single);
+        }
+    }
+    glDisable(GL_CULL_FACE);
+    glUniform1i(decoratingLocation_,GL_FALSE);
 }
 
 void Renderer::drawParticles(const std::vector<EventParticle>& particles, const CameraView& view) const {
@@ -587,13 +644,14 @@ void Renderer::drawParticles(const std::vector<EventParticle>& particles, const 
     glDisable(GL_BLEND);
 }
 
-void Renderer::drawGlass(const SceneBoxes& boxes, float eyeHeight) const {
+void Renderer::drawGlass(const SceneBoxes& boxes, const CameraView& view, float aspect) const {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glEnable(GL_CULL_FACE);
     glDepthMask(GL_FALSE);
     for (const SceneBox& box : boxes) {
-        if (box.cutawayAbove && eyeHeight >= box.transform.center.y - box.transform.halfSize.y) continue;
+        if (box.cutawayAbove && view.eye.y >= box.transform.center.y - box.transform.halfSize.y) continue;
+        if (box.decoration && !decorVisible(box,view,aspect)) continue;
         if (box.opacity < 1.0f) {
             glUniform1f(opacityLocation_, box.opacity);
             drawSceneBox(box);
@@ -789,6 +847,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         glUniform4f(accentWall_, lamp.wallNormal.x, lamp.wallNormal.y, lamp.wallNormal.z, lamp.wallDistance);
     }
     drawOpaqueBoxes(surfaces, view.eye.y, overlay.frameDisplayCover);
+    drawDecorations(surfaces,view,static_cast<float>(width)/height);
     for (const auto& regionalLamp : scene.lights) {
         if (!regionalLamp.breakableFixture) continue;
         const auto bulb = std::find_if(surfaces.begin(), surfaces.end(), [&](const SceneBox& box) {
@@ -931,7 +990,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         drawBox(point.center, point.halfSize, point.yaw, 1.0f, {0.4f, 1.4f, 0.6f});
     }
     glUniform1i(useLightingLocation_, geometryPreview_ ? GL_FALSE : GL_TRUE);
-    drawGlass(surfaces, view.eye.y);
+    drawGlass(surfaces, view, static_cast<float>(width)/height);
     if (overlay.particles) drawParticles(*overlay.particles, view);
     if (postProcessing_) {
         auto effects = postEffects_;

@@ -1,0 +1,254 @@
+[
+  {
+    "name": "tree-oak",
+    "source": "kenney_nature-kit/Models/OBJ format/tree_oak.obj",
+    "height": 2.65,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/nature-kit",
+    "licenseFile": "kenney_nature-kit/License.txt"
+  },
+  {
+    "name": "tree-pine-tall-a",
+    "source": "kenney_nature-kit/Models/OBJ format/tree_pineTallA.obj",
+    "height": 3,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/nature-kit",
+    "licenseFile": "kenney_nature-kit/License.txt"
+  },
+  {
+    "name": "tree-plateau",
+    "source": "kenney_nature-kit/Models/OBJ format/tree_plateau.obj",
+    "height": 2.5,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/nature-kit",
+    "licenseFile": "kenney_nature-kit/License.txt"
+  },
+  {
+    "name": "plant-bush-small",
+    "source": "kenney_nature-kit/Models/OBJ format/plant_bushSmall.obj",
+    "height": 0.42,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/nature-kit",
+    "licenseFile": "kenney_nature-kit/License.txt"
+  },
+  {
+    "name": "plant-bush-detailed",
+    "source": "kenney_nature-kit/Models/OBJ format/plant_bushDetailed.obj",
+    "height": 0.6,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/nature-kit",
+    "licenseFile": "kenney_nature-kit/License.txt"
+  },
+  {
+    "name": "hedge",
+    "source": "kenney_fantasy-town-kit_2.0/Models/OBJ format/hedge.obj",
+    "height": 0.86,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/fantasy-town-kit",
+    "licenseFile": "kenney_fantasy-town-kit_2.0/License.txt"
+  },
+  {
+    "name": "flower-purple-b",
+    "source": "kenney_nature-kit/Models/OBJ format/flower_purpleB.obj",
+    "height": 0.34,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/nature-kit",
+    "licenseFile": "kenney_nature-kit/License.txt"
+  },
+  {
+    "name": "flower-yellow-a",
+    "source": "kenney_nature-kit/Models/OBJ format/flower_yellowA.obj",
+    "height": 0.34,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/nature-kit",
+    "licenseFile": "kenney_nature-kit/License.txt"
+  },
+  {
+    "name": "pot-large",
+    "source": "kenney_nature-kit/Models/OBJ format/pot_large.obj",
+    "height": 0.55,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/nature-kit",
+    "licenseFile": "kenney_nature-kit/License.txt"
+  },
+  {
+    "name": "lantern",
+    "source": "kenney_fantasy-town-kit_2.0/Models/OBJ format/lantern.obj",
+    "height": 2.45,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/fantasy-town-kit",
+    "licenseFile": "kenney_fantasy-town-kit_2.0/License.txt"
+  },
+  {
+    "name": "path-stone",
+    "source": "kenney_nature-kit/Models/OBJ format/path_stone.obj",
+    "height": 0.12,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/nature-kit",
+    "licenseFile": "kenney_nature-kit/License.txt"
+  },
+  {
+    "name": "stone-small-flat-a",
+    "source": "kenney_nature-kit/Models/OBJ format/stone_smallFlatA.obj",
+    "height": 0.13,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/nature-kit",
+    "licenseFile": "kenney_nature-kit/License.txt"
+  },
+  {
+    "name": "statue-head",
+    "source": "kenney_nature-kit/Models/OBJ format/statue_head.obj",
+    "height": 1.16,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/nature-kit",
+    "licenseFile": "kenney_nature-kit/License.txt"
+  },
+  {
+    "name": "bench",
+    "source": "kenney_furniture-kit/Models/OBJ format/bench.obj",
+    "height": 0.77,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/furniture-kit",
+    "licenseFile": "kenney_furniture-kit/License.txt"
+  },
+  {
+    "name": "bench-cushion-low",
+    "source": "kenney_furniture-kit/Models/OBJ format/benchCushionLow.obj",
+    "height": 0.57,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/furniture-kit",
+    "licenseFile": "kenney_furniture-kit/License.txt"
+  },
+  {
+    "name": "potted-plant",
+    "source": "kenney_furniture-kit/Models/OBJ format/pottedPlant.obj",
+    "height": 0.74,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/furniture-kit",
+    "licenseFile": "kenney_furniture-kit/License.txt"
+  },
+  {
+    "name": "sign",
+    "source": "kenney_nature-kit/Models/OBJ format/sign.obj",
+    "height": 0.85,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/nature-kit",
+    "licenseFile": "kenney_nature-kit/License.txt"
+  },
+  {
+    "name": "bookcase-open-low",
+    "source": "kenney_furniture-kit/Models/OBJ format/bookcaseOpenLow.obj",
+    "height": 0.83,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/furniture-kit",
+    "licenseFile": "kenney_furniture-kit/License.txt"
+  },
+  {
+    "name": "books",
+    "source": "kenney_furniture-kit/Models/OBJ format/books.obj",
+    "height": 0.24,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/furniture-kit",
+    "licenseFile": "kenney_furniture-kit/License.txt"
+  },
+  {
+    "name": "statue-ring",
+    "source": "kenney_nature-kit/Models/OBJ format/statue_ring.obj",
+    "height": 1.05,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/nature-kit",
+    "licenseFile": "kenney_nature-kit/License.txt"
+  },
+  {
+    "name": "cardboard-box-closed",
+    "source": "kenney_furniture-kit/Models/OBJ format/cardboardBoxClosed.obj",
+    "height": 0.48,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/furniture-kit",
+    "licenseFile": "kenney_furniture-kit/License.txt"
+  },
+  {
+    "name": "cart",
+    "source": "kenney_fantasy-town-kit_2.0/Models/OBJ format/cart.obj",
+    "height": 0.89,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/fantasy-town-kit",
+    "licenseFile": "kenney_fantasy-town-kit_2.0/License.txt"
+  },
+  {
+    "name": "computer-screen",
+    "source": "kenney_furniture-kit/Models/OBJ format/computerScreen.obj",
+    "height": 0.44,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/furniture-kit",
+    "licenseFile": "kenney_furniture-kit/License.txt"
+  },
+  {
+    "name": "lamp-square-ceiling",
+    "source": "kenney_furniture-kit/Models/OBJ format/lampSquareCeiling.obj",
+    "height": 0.43,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/furniture-kit",
+    "licenseFile": "kenney_furniture-kit/License.txt"
+  },
+  {
+    "name": "lamp-wall",
+    "source": "kenney_furniture-kit/Models/OBJ format/lampWall.obj",
+    "height": 0.39,
+    "license": "CC0-1.0",
+    "credit": "Kenney",
+    "url": "https://kenney.nl/assets/furniture-kit",
+    "licenseFile": "kenney_furniture-kit/License.txt"
+  },
+  {
+    "name": "poly-vase",
+    "source": "Vase by Poly by Google - 7img3RnfCzZ/vase.obj",
+    "height": 0.49,
+    "license": "CC-BY-3.0",
+    "credit": "Poly by Google",
+    "url": "https://poly.pizza/m/7img3RnfCzZ",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
+  },
+  {
+    "name": "poly-fountain",
+    "source": "Fountain by Poly by Google - 4KKY7CmNe_r/PUSHILIN_fountain.obj",
+    "height": 1.08,
+    "license": "CC-BY-3.0",
+    "credit": "Poly by Google",
+    "url": "https://poly.pizza/m/4KKY7CmNe_r",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
+  },
+  {
+    "name": "angel-statue",
+    "source": "AngelStatue by Zsky - 6v4CL0nKfT/AngelStatue.obj",
+    "height": 2.4,
+    "license": "CC-BY-3.0",
+    "credit": "Zsky",
+    "url": "https://poly.pizza/m/6v4CL0nKfT",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
+  }
+]

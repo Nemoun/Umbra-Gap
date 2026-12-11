@@ -78,3 +78,7 @@ add_test(NAME m27b_region_lighting_and_session COMMAND umbra_gap --m27b-test)
 set_tests_properties(m27b_region_lighting_and_session PROPERTIES TIMEOUT 30)
 add_test(NAME m28_look_exposure_invariance COMMAND umbra_gap --m28-test)
 set_tests_properties(m28_look_exposure_invariance PROPERTIES TIMEOUT 30)
+add_test(NAME m29_decorated_passages COMMAND museum_v2_geometry
+    "${CMAKE_SOURCE_DIR}/assets/levels/museum-v2-play.json" --playable)
+add_test(NAME m29_imported_models COMMAND obj_mesh_test
+    "${CMAKE_SOURCE_DIR}/assets/models/imported" --imported)

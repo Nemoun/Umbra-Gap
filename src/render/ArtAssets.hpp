@@ -3,6 +3,9 @@
 #include "../scene/Appearance.hpp"
 
 #include <filesystem>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 namespace umbra {
 class ArtAssets {
@@ -23,6 +26,13 @@ public:
 
     unsigned int galleryEnvironment() const;
     void drawMesh(MeshKind kind) const;
+    struct Instance {
+        Vec3 center;
+        Vec3 halfSize;
+        std::array<float,4> orient; // cos yaw, sin yaw, palette row, swatch override
+    };
+    void drawDecoration(const std::string& name, const std::vector<Instance>& instances) const;
+    unsigned int decorationPalette() const;
     const Material& material(MaterialKind kind) const;
 
 private:
@@ -31,9 +41,13 @@ private:
         unsigned int buffer = 0;
         int vertices = 0;
     };
+    void loadMesh(Mesh& mesh, const std::filesystem::path& file, bool normalizeBounds) const;
     std::filesystem::path root_;
     mutable unsigned int environment_ = 0;
     mutable std::array<Mesh, meshNames.size()> meshes_{};
     mutable std::array<Material, materialNames.size()> materials_{};
+    mutable std::unordered_map<std::string,Mesh> decorations_;
+    mutable unsigned int instances_ = 0;
+    mutable unsigned int decorationPalette_ = 0;
 };
 }

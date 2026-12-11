@@ -25,10 +25,12 @@ constexpr int width = 1920;
 constexpr int height = 1080;
 GLuint sceneProgram, activeProgram, artFramebuffer;
 unsigned int surfaceDraws, allDraws;
+unsigned int decorationDraws, decorationInstances;
 bool measuring, inArtShadow;
 std::array<GLuint, 2> artTimers{};
 PFNGLUSEPROGRAMPROC useProgram;
 PFNGLBINDFRAMEBUFFERPROC bindFramebuffer;
+PFNGLDRAWARRAYSINSTANCEDPROC drawInstances;
 
 void APIENTRY recordProgram(GLuint program) {
     activeProgram = program;
@@ -58,6 +60,13 @@ double artMilliseconds() {
 void countDraw() {
     ++allDraws;
     if (activeProgram == sceneProgram) ++surfaceDraws;
+}
+
+void APIENTRY recordInstances(GLenum mode, GLint first, GLsizei count, GLsizei instances) {
+    countDraw();
+    ++decorationDraws;
+    decorationInstances += instances;
+    drawInstances(mode,first,count,instances);
 }
 
 float planar(Vec3 a, Vec3 b) { return std::hypot(a.x - b.x, a.z - b.z); }
@@ -548,7 +557,8 @@ int main(int argc, char** argv) {
         if (mode == "v2-verify-unlock") preview = GrayboxOptions{"H", true};
         const bool playable = mode == "v2-play" || mode == "v2-search" || mode == "v2-windows" || mode == "v2-margins" ||
                               mode == "v2-play-after" || mode == "v2-play-benchmark" || mode == "v2-observation-shots" ||
-                              mode == "v2-look-shots";
+                              mode == "v2-look-shots" || mode == "v2-decoration-shots" || mode == "v2-gallery-shots" ||
+                              mode == "v2-lawn-shots" || mode == "v2-lantern-shots";
         Application app(RunMode::Milestone19Test, preview, playable);
         auto* window = app.window_.handle();
         glfwSetWindowSize(window, width, height);
@@ -565,10 +575,16 @@ int main(int argc, char** argv) {
             app.renderer_.setOutline(route != "no-outline");
             if (route == "no-bloom") app.renderer_.setPostEffects({false, false, true});
             if (route == "no-volume") app.renderer_.setVolumetricLighting(false);
+            if (route.rfind("decor-",0)==0) app.renderer_.setDecorationBatch(std::stoi(route.substr(6)));
+            if (route == "no-instances") app.renderer_.setDecorationInstancing(false);
             v2audit::benchmark(app, output);
             return 0;
         }
         if (mode == "v2-look-shots") { v2audit::captureLook(app, output); return 0; }
+        if (mode == "v2-decoration-shots") { v2audit::captureLook(app,output,route); return 0; }
+        if (mode == "v2-gallery-shots") { v2audit::captureLook(app, output, route, "gallery"); return 0; }
+        if (mode == "v2-lawn-shots") { v2audit::captureLook(app, output, route, "lawn"); return 0; }
+        if (mode == "v2-lantern-shots") { v2audit::captureLook(app, output, route, "lantern"); return 0; }
         if (mode == "v2-observation-shots") { v2audit::captureObservation(app, output, route); return 0; }
         if (mode == "v2-play-before" || mode == "v2-play-after") {
             v2audit::capture(app, output, playable);

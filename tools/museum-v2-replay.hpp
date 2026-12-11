@@ -48,7 +48,8 @@ struct PatrolSample {
 
 PatrolSample predictPatrol(Application& app, GuardAI guard, NoiseActions noise, Vec3 feet,
                            const std::vector<Vec3>& path, int waitTicks) {
-    auto lights = app.activeLights();
+    const auto* region = app.world_.region();
+    auto lights = app.activeLights(region);
     PlayerController player;
     player.spawn(feet, app.player_.yaw());
     PatrolSample result;
@@ -56,6 +57,10 @@ PatrolSample predictPatrol(Application& app, GuardAI guard, NoiseActions noise, 
         const auto before = player.position();
         player.step(delta, false, false, float(step), app.collision_);
         const auto pos = player.position();
+        if (const auto* next = app.world_.regionAt(pos); next && next != region) {
+            region = next;
+            lights = app.activeLights(region);
+        }
         const Transform pose{{pos.x, .7f, pos.z}, {.26f, .7f, .22f}, player.yaw()};
         for (auto& light : lights) if (light.id == guard.id()) light = *guard.flashlight();
         const float exposure = sampleCpuExposure(lights, app.collision_, pose).total();
@@ -123,6 +128,7 @@ struct Walkthrough {
         app.advance(step, input);
         double ms = 0;
         surfaceDraws = allDraws = 0;
+        decorationDraws = decorationInstances = 0;
         if (render) {
             app.drawFrame(width, height);
             app.drawSessionPanel(width, height);
@@ -144,7 +150,7 @@ struct Walkthrough {
             const auto& comparison = app.playerExposure_.comparison();
             *trace << ',' << (comparison ? comparison->cpu.total() : -1.f)
                    << ',' << (comparison ? comparison->gpu.exposures[0].total() : -1.f);
-            *trace << '\n';
+            *trace << ',' << decorationDraws << ',' << decorationInstances << '\n';
         }
         if (app.session_.state() == SessionState::Failed) throw Detection{};
     }
@@ -369,7 +375,7 @@ Disabled readDisabled(std::string_view value) {
 }
 
 void traceHeader(std::ostream& out) {
-    out << "tick,section,x,n,frame_ms,scene_draws,all_draws,state,held,g100,g101,g102,g103,g104,m200,m201,cpu,gpu\n";
+    out << "tick,section,x,n,frame_ms,scene_draws,all_draws,state,held,g100,g101,g102,g103,g104,m200,m201,cpu,gpu,decoration_draws,decoration_instances\n";
 }
 
 void test(Application& app, const std::filesystem::path& output, const std::string& profile) {
@@ -693,7 +699,53 @@ void capture(Application& app, const std::filesystem::path& directory, bool afte
     }
 }
 
-void captureLook(Application& app, const std::filesystem::path& directory) {
+void measureCourtyardLantern(Application& app, std::ostream& out, bool after) {
+    const struct { const char* name; Vec3 feet; } points[]{
+        {"pool-1", at(-27, 4.95f)}, {"pool-2", at(-20.1f, 5.0f)},
+        {"pool-3", at(-12.1f, 5.1f)}, {"pool-4", at(-4.7f, 5.0f)},
+        {"outside-pool", at(-27, 1.25f)},
+        {"patrol", at(-15, 3.75f)}, {"gate-window", at(6.35f, 9.2f)},
+        {"seam", at(9.8f, 11)}, {"garden", at(9.8f, 11.55f)},
+    };
+    for (const auto& point : points) {
+        app.player_.spawn(point.feet, 0);
+        app.world_.updateRegion(point.feet);
+        auto scene = app.world_.snapshot();
+        scene.lights = app.activeLights();
+        const auto player = app.playerTransform();
+        glFinish();
+        app.renderer_.pollLightProbes(scene);
+        if (!app.renderer_.captureLightProbes(scene, &player, 1))
+            throw std::runtime_error("Cannot submit courtyard light sample");
+        glFinish();
+        const auto ready = app.renderer_.pollLightProbes(app.world_.snapshot());
+        if (!ready || ready->frame != scene.frame) throw std::runtime_error("Cannot read courtyard light sample");
+        const auto cpu = sampleCpuExposure(scene.lights, app.collision_, player);
+        const auto gpu = ready->exposures[0];
+        float error = 0;
+        for (std::size_t i = 0; i < cpu.points.size(); ++i)
+            error = std::max(error, std::abs(cpu.points[i] - gpu.points[i]));
+        const auto count = std::count_if(scene.lights.begin(), scene.lights.begin() + maxExposureLights,
+            [](const SceneLight& light) { return light.enabled; });
+        const auto localLight = std::find_if(scene.lights.begin(), scene.lights.end(),
+            [](const SceneLight& light) { return light.id >= 312 && light.id <= 315 && light.enabled; });
+        const auto lamp = localLight == scene.lights.end() ? 0 : localLight->id;
+        const auto guard = std::find_if(app.world_.definition().guards.begin(), app.world_.definition().guards.end(),
+            [](const GuardRoute& route) { return route.id == 101; });
+        float peak = 0;
+        for (float phase = 0; phase < patrolPeriod(*guard); phase += .25f) {
+            auto patrol = GuardAI(*guard);
+            patrol.advancePatrol(phase);
+            peak = std::max(peak, predictPatrol(app, patrol, {}, point.feet, {}, 60).peak);
+        }
+        out << (after ? "after" : "before") << ',' << point.name << ',' << count << ',' << lamp << ','
+            << cpu.total() << ',' << gpu.total() << ',' << error << ',' << peak << '\n';
+        if (error >= .06f) throw std::runtime_error("Courtyard CPU/GPU sample disagreement");
+    }
+}
+
+void captureLook(Application& app, const std::filesystem::path& directory, const std::string& beforeLevel = {},
+                 std::string_view sample = {}) {
     // v2 counterparts of the six P0 viewpoints. Both revisions use these exact poses.
     const Shot shots[] = {
         {"01-courtyard", {-29, 2.45f, -1.7f}, {-4, 2.45f, -14}, at(-26.2f, 3.35f), 1.57f},
@@ -702,6 +754,24 @@ void captureLook(Application& app, const std::filesystem::path& directory) {
         {"04-exhibit", {25.10f, 2.22f, -45.45f}, {23.86f, 1.16f, -42.5f}, at(24.63f, 44.1f), 0},
         {"05-gallery-overhead", {21.25f, 12.8f, -29.1f}, {21, 0, -30.1f}, at(21, 30.9f), 0},
         {"06-loading", {29.7f, 2.1f, -53.02f}, {8, 1.0f, -51.55f}, at(27, 52.8f), -1.57f},
+    };
+    const Shot galleryShots[] = {
+        {"gallery-floor", {25.9f, 1.60f, -29.8f}, {25.0f, .12f, -31.25f}, at(25.9f, 29.8f), 0},
+        {"gallery-wall", {25.52f, 1.60f, -31.8f}, {26.78f, 1.43f, -33.2f}, at(25.52f, 31.8f), 0},
+        {"gallery-raking", {23.25f, 1.60f, -24.45f}, {15.0f, 1.1f, -23.50f}, at(23.25f, 24.45f), 0},
+    };
+    const Shot lawnShots[] = {
+        {"lawn-entry", {-30.5f, 1.60f, -4.4f}, {-10, 1.05f, -4.4f}, at(-30.5f, 4.4f), 1.57f},
+        {"lawn-edge", {-27.7f, 1.60f, -4.85f}, {-25.5f, .24f, -6.0f}, at(-27.7f, 4.85f), 1.57f},
+        {"lawn-garden", {7.3f, 1.60f, -18.6f}, {11.7f, .75f, -17.1f}, at(7.3f, 18.6f), 1.57f},
+    };
+    const Shot lanternShots[] = {
+        {"lantern-pool-1", {-29.5f, 2.1f, -3.8f}, {-27.0f, .02f, -4.95f}, at(-29.5f, 3.8f), 1.57f},
+        {"lantern-pool-2", {-22.6f, 2.1f, -3.8f}, {-20.1f, .02f, -5.0f}, at(-22.6f, 3.8f), 1.57f},
+        {"lantern-pool-3", {-14.6f, 2.1f, -3.8f}, {-12.1f, .02f, -5.1f}, at(-14.6f, 3.8f), 1.57f},
+        {"lantern-pool-4", {-7.2f, 2.1f, -3.8f}, {-4.7f, .02f, -5.0f}, at(-7.2f, 3.8f), 1.57f},
+        {"lantern-seam", {10.85f, 1.60f, -10.9f}, {10.85f, 1.38f, -16.8f}, at(10.85f, 10.9f), 0},
+        {"lantern-window", {5.0f, 1.56f, -3.55f}, {9.8f, 1.45f, -11.45f}, at(5.0f, 3.55f), 0},
     };
     const auto draw = [&](const Shot& shot, const std::string& name, bool hidePlayer, bool hideGuards) {
         auto view = camera(shot);
@@ -715,18 +785,40 @@ void captureLook(Application& app, const std::filesystem::path& directory) {
             app.world_.transform(app.world_.definition().objective), app.world_.definition().exit, overlay);
         rawFrame(directory / (name + ".bgra"));
     };
-    for (const auto& shot : shots) {
+    const auto revised = app.world_.definition();
+    const auto capture = [&](const Shot& shot, bool after) {
         app.player_.spawn(shot.feet, shot.yaw);
         app.world_.updateRegion(shot.feet);
-        for (bool after : {false, true}) {
-            const auto name = std::string(after ? "after_" : "before_") + shot.name;
-            app.renderer_.setNightLook(after);
-            app.renderer_.setVolumetricLighting(true);
-            draw(shot, name, false, false);
-            draw(shot, name + "-no-player", true, false);
-            draw(shot, name + "-no-guards", false, true);
-            app.renderer_.setVolumetricLighting(false);
-            draw(shot, name + "-no-volume", false, false);
+        const auto name = std::string(after ? "after_" : "before_") + shot.name;
+        app.renderer_.setNightLook(after || !beforeLevel.empty());
+        app.renderer_.setVolumetricLighting(true);
+        draw(shot, name, !sample.empty(), false);
+        if (!sample.empty()) return;
+        draw(shot, name + "-no-player", true, false);
+        draw(shot, name + "-no-guards", false, true);
+        app.renderer_.setVolumetricLighting(false);
+        draw(shot, name + "-no-volume", false, false);
+    };
+    std::ofstream lanternMeasurements;
+    if (sample == "lantern") {
+        lanternMeasurements.open(directory / "courtyard-light.csv");
+        if (!lanternMeasurements) throw std::runtime_error("Cannot write courtyard measurements");
+        lanternMeasurements << "revision,point,exposure_slots,lamp_id,cpu,gpu,max_point_error,g101_peak\n";
+    }
+    for (bool after : {false, true}) {
+        if (!beforeLevel.empty()) {
+            app.world_.reload(after ? revised : loadLevel(std::filesystem::u8path(beforeLevel),"museum-v2-play"));
+            app.resetPlayer();
+        }
+        if (sample == "gallery") {
+            for (const auto& shot : galleryShots) capture(shot, after);
+        } else if (sample == "lawn") {
+            for (const auto& shot : lawnShots) capture(shot, after);
+        } else if (sample == "lantern") {
+            for (const auto& shot : lanternShots) capture(shot, after);
+            measureCourtyardLantern(app, lanternMeasurements, after);
+        } else {
+            for (const auto& shot : shots) capture(shot, after);
         }
     }
 }
@@ -734,6 +826,8 @@ void captureLook(Application& app, const std::filesystem::path& directory) {
 void benchmark(Application& app, const std::filesystem::path& directory) {
     useProgram = __glewUseProgram;
     __glewUseProgram = recordProgram;
+    drawInstances = __glewDrawArraysInstanced;
+    __glewDrawArraysInstanced = recordInstances;
     sceneProgram = app.renderer_.shader_.handle_;
     for (int run = 1; run <= 3; ++run) {
         std::ofstream trace(directory / ("v2-play-perf-" + std::to_string(run) + ".csv"));

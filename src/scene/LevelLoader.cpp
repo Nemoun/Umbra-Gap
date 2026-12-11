@@ -188,6 +188,40 @@ LevelDefinition decodeLevel(const Field& level) {
             }
         }
         if (entity.has("cutawayAbove")) appearance.cutawayAbove = entity.at("cutawayAbove").boolean();
+        if (entity.has("proxyOnly")) {
+            appearance.proxyOnly = entity.at("proxyOnly").boolean();
+            if (appearance.proxyOnly && mask != CollisionMask::Opaque) entity.at("proxyOnly").fail("Expected solid shadow proxy");
+        }
+        if (entity.has("decoration")) {
+            const auto d = entity.at("decoration");
+            const auto mesh = d.at("mesh").text();
+            const auto distance = d.at("maxDistance").number();
+            const auto palette = d.at("palette").number();
+            const auto swatch = d.at("swatch").number();
+            const auto batch = d.at("batch").number();
+            const auto validIndex = [](float value, int low, int high) {
+                return value >= low && value <= high && std::floor(value) == value;
+            };
+            if (!appearance.visualOnly || mesh.empty() || mesh.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-") != mesh.npos ||
+                distance <= 0 || distance > 100 || !validIndex(palette, 0, 7) ||
+                !validIndex(swatch, -1, 31) || !validIndex(batch, 1, 4))
+                d.fail("Invalid P4 decoration");
+            appearance.decoration = {mesh, distance, static_cast<int>(palette),
+                                     static_cast<int>(swatch), static_cast<int>(batch)};
+            if (d.has("emissiveSwatch")) {
+                const auto field = d.at("emissiveSwatch");
+                const float index = field.number();
+                if (!validIndex(index, 0, 31) || swatch >= 0 || d.has("opacity"))
+                    field.fail("Expected an emissive material swatch on an opaque decoration");
+                appearance.decoration->emissiveSwatch = static_cast<int>(index);
+            }
+            if (d.has("opacity")) {
+                const float alpha = d.at("opacity").number();
+                if (mesh != "bevel" || alpha <= 0 || alpha >= 1) d.at("opacity").fail("Expected a translucent bevel pane");
+                appearance.opacity = alpha;
+                appearance.material = MaterialKind::Glass;
+            }
+        }
         if (entity.has("mesh")) {
             const auto field = entity.at("mesh");
             const auto name = field.text();

@@ -65,6 +65,7 @@ private:
     void addFlashlights(SceneLights& lights) const;
     void addMonitorLights(SceneLights& lights) const;
     SceneLights activeLights() const;
+    SceneLights activeLights(const LevelRegion* region) const;
     bool playingV2() const { return levelName_ == "museum-v2-play"; }
     std::optional<Vec3> aimedLamp() const;
     CameraView currentView(const Transform& player) const;

@@ -13,6 +13,7 @@ std::vector<ObjVertex> readObj(const std::filesystem::path& path) {
     if (!file) throw fail();
     std::vector<Vec3> positions;
     std::vector<Vec3> normals;
+    std::vector<std::array<float, 2>> uvs;
     std::vector<ObjVertex> vertices;
     const auto indexOf = [&](const std::string& token, std::size_t count) {
         int value = 0;
@@ -40,14 +41,22 @@ std::vector<ObjVertex> readObj(const std::filesystem::path& path) {
             } else {
                 positions.push_back(point);
             }
+        } else if (tag == "vt") {
+            std::array<float, 2> uv;
+            if (!(row >> uv[0] >> uv[1]) || !std::isfinite(uv[0]) || !std::isfinite(uv[1])) throw fail();
+            uvs.push_back(uv);
         } else if (tag == "f") {
             std::vector<std::size_t> face;
             std::vector<std::size_t> cornerNormals;
+            std::vector<std::array<float, 2>> cornerUvs;
             std::string token;
             while (row >> token && token.front() != '#') {
                 const auto slash = token.find('/');
                 const auto second = slash == token.npos ? token.npos : token.find('/', slash + 1);
                 face.push_back(indexOf(token.substr(0, slash), positions.size()));
+                const auto uv = slash == token.npos ? std::string{} : token.substr(slash+1,
+                    second == token.npos ? second : second-slash-1);
+                cornerUvs.push_back(uv.empty() ? std::array<float, 2>{} : uvs[indexOf(uv,uvs.size())]);
                 cornerNormals.push_back(second == token.npos ? normals.size() :
                                         indexOf(token.substr(second + 1), normals.size()));
             }
@@ -65,7 +74,7 @@ std::vector<ObjVertex> readObj(const std::filesystem::path& path) {
                 const Vec3 normal{cross.x / length, cross.y / length, cross.z / length};
                 for (const auto corner : {std::size_t{0}, i - 1, i}) {
                     const auto n = cornerNormals[corner];
-                    vertices.push_back({positions[face[corner]], n == normals.size() ? normal : normals[n], normal});
+                    vertices.push_back({positions[face[corner]], n == normals.size() ? normal : normals[n], normal, cornerUvs[corner]});
                 }
             }
         }
