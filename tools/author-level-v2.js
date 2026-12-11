@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { regions, doors, windows, fixtures } = require('./level-v2-data');
 const play = require('./level-v2-play');
+const looks = require('./level-v2-look');
 
 const output = path.join(__dirname, '../assets/levels/museum-v2.json');
 const playOutput = path.join(__dirname, '../assets/levels/museum-v2-play.json');
@@ -11,7 +12,7 @@ const styles = {
     cover: [.43, 'opaque'], hedge: [.32, 'opaque'], glass: [.82, 'glass'],
     stripe: [.94, 'none'], door: [.36, 'opaque'],
 };
-function buildGeometry(regions, doors, windows, fixtures, overrides = new Map(), additions = []) {
+function buildGeometry(regions, doors, windows, fixtures, overrides = new Map(), additions = [], stylized = false) {
     const entities = [];
     const entityIds = new Set();
     function box(id, label, x0, x1, n0, n1, y0, y1, style, extra = {}) {
@@ -19,8 +20,12 @@ function buildGeometry(regions, doors, windows, fixtures, overrides = new Map(),
         if (!(x0 < x1 && n0 < n1 && y0 < y1)) throw Error(`Invalid box dimensions: ${label}`);
         entityIds.add(id);
         const [brightness, collision] = styles[style];
+        const lookSurface = id === 1247 ? 'lantern' : id === 55 || id === 372 ? 'control' :
+            style === 'door' ? 'trim' : style === 'cover'
+            ? (label.startsWith('F-') || id === 2 || id === 54 ? 'wood' : 'trim') : style;
         entities.push({ id, position: [(x0 + x1) / 2, (y0 + y1) / 2, -(n0 + n1) / 2].map(round),
             halfSize: [(x1 - x0) / 2, (y1 - y0) / 2, (n1 - n0) / 2].map(round), brightness, collision,
+            ...(stylized && style !== 'glass' ? { lookSurface } : {}),
             ...(style === 'roof' ? { cutawayAbove: true } : {}), ...extra });
     }
 
@@ -130,7 +135,7 @@ const { level } = buildGeometry(regions, doors, windows, fixtures);
 const json = `${JSON.stringify({ levels: { 'museum-v2': level } }, null, 2)}\n`;
 const playRegions = [...regions, play.observationRoom];
 const { level: playLevel, geometryFor } = buildGeometry(playRegions, [...doors, play.observationDoor],
-    [...windows, play.observationWindow], fixtures, play.overrides, play.geometry);
+    [...windows, play.observationWindow], fixtures, play.overrides, play.geometry, true);
 const connected = ['A', 'B', 'C', 'D', 'F', 'G', 'H', 'I'];
 const regionsAt = name => playRegions.filter(entry => entry.name === name || entry.annexOf === name);
 function boundsFor([x0, x1, n0, n1], height) {
@@ -153,7 +158,9 @@ const transitions = doors.slice(1, -1).map(([name, axis, coordinate, center, wid
     const lights = [...new Set([...play.activation[first][0], ...play.activation[second][0]])];
     const monitors = [...new Set([...play.activation[first][1], ...play.activation[second][1]])];
     if (lights.length > 4 || monitors.length > 2) throw Error(`Slot budget exceeded at ${name}`);
+    const direction = axis === 'N' ? [0, 0, -1] : [first === 'F' ? -1 : 1, 0, 0];
     return { name: `${first}/${second}`, position: bounds.position, yaw: 0, transition: true,
+        lookTransition: { from: first, to: second, axis: direction },
         bounds: [bounds], moonBounds: moonBounds(index, index + 1), lights, monitors };
 });
 const playable = {
@@ -163,7 +170,8 @@ const playable = {
         const [lights, monitors] = play.activation[region.name];
         const bounds = parts.flatMap(entry => entry.floor.map(part => boundsFor(part, entry.height)));
         const index = connected.indexOf(region.name);
-        return { ...region, bounds, lights, monitors, moonBounds: moonBounds(index, index),
+        if (!looks[region.name]) throw Error(`Missing look for ${region.name}`);
+        return { ...region, bounds, lights, monitors, look: looks[region.name], moonBounds: moonBounds(index, index),
             geometry: parts.flatMap(entry => geometryFor(entry.id)) };
     }).concat(transitions),
 };

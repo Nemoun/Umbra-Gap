@@ -76,6 +76,9 @@ constexpr struct Surface {
     {0.79f, 0.00f, 1.00f, 0.00f},  // Printed exhibition card
     {0.83f, 0.00f, 1.00f, 0.00f},  // Freight stencil
     {0.48f, 0.66f, 2.10f, 0.12f},  // Satin bell body
+    {0.72f, 0.00f, 1.00f, 0.0f},   // Night tile
+    {0.86f, 0.00f, 1.00f, 0.0f},   // Night panel
+    {0.78f, 0.00f, 1.00f, 0.0f},   // Night wood
 };
 static_assert(std::size(surfaces) == materialNames.size());
 }
@@ -149,7 +152,9 @@ const ArtAssets::Material& ArtAssets::material(MaterialKind kind) const {
         const std::string name = kind == MaterialKind::SatinBrass ? "brass" : materialNames[index];
         if (!material.albedo) material.albedo = loadTexture(root / (name + ".tga"), true);
         const bool printed = kind == MaterialKind::ExhibitLabel || kind == MaterialKind::FreightLabel;
-        material.normal = loadTexture(root / (printed ? "amber-normal.tga" : name + "-normal.tga"), false);
+        const bool flat = kind == MaterialKind::NightTile || kind == MaterialKind::NightPanel ||
+                          kind == MaterialKind::NightWood;
+        material.normal = loadTexture(root / (printed || flat ? "amber-normal.tga" : name + "-normal.tga"), false);
         const auto& surface = surfaces[index];
         material.roughness = surface.roughness;
         material.metalness = surface.metalness;

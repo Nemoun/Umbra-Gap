@@ -89,7 +89,6 @@ Application::Application(RunMode mode, std::optional<GrayboxOptions> graybox, bo
     renderer_.setPostProcessing(usePost || playingV2());
     if (playingV2()) {
         postEffects_.ambientOcclusion = false;
-        postEffects_.bloom = false;
         renderer_.setPostEffects(postEffects_);
     }
     renderer_.setMuseumArt(useArt);
@@ -275,6 +274,10 @@ void Application::run() {
         verifyMilestone27b();
         return;
     }
+    if (mode_ == RunMode::Milestone28Test) {
+        verifyMilestone28();
+        return;
+    }
     if (mode_ == RunMode::Milestone23Test) {
         verifyMilestone23();
         return;
@@ -386,6 +389,11 @@ void Application::advance(double elapsed, const InputActions& actions) {
         renderer_.setPostEffects(postEffects_);
         nextExposureTitleUpdate_ = 0.0;
     }
+    if (playingV2() && actions.toggleOutline) {
+        outline_ = !outline_;
+        renderer_.setOutline(outline_);
+        nextExposureTitleUpdate_ = 0.0;
+    }
     if (actions.toggleShadowCaching) {
         shadowCaching_ = !shadowCaching_;
         renderer_.setShadowCaching(shadowCaching_);
@@ -435,10 +443,15 @@ void Application::advance(double elapsed, const InputActions& actions) {
             switchLevelPending_ = false;
             try {
                 world_.reload(readLevel(next));
+                const bool wasV2 = playingV2();
                 levelName_ = next;
                 if (graybox_ || playingV2()) buildGrayboxRegions();
                 if (museumV2_) {
                     renderer_.setMuseumArt(!playingV2());
+                    if (wasV2 != playingV2()) {
+                        postEffects_.bloom = playingV2();
+                        renderer_.setPostEffects(postEffects_);
+                    }
                 }
             } catch (const std::exception& error) {
                 if (mode_ != RunMode::Interactive) {
@@ -1098,6 +1111,14 @@ void Application::updateExposureTitle(double now) {
                       shadowCaching_ ? "on" : "off", stats.updated, stats.reused,
                       renderer_.shadowGpuMilliseconds().value_or(0.0));
         baseTitle += shadows;
+        if (playingV2()) {
+            char outline[62];
+            if (!outline_) std::snprintf(outline, sizeof(outline), " | Outline off (O)");
+            else if (const auto ms = renderer_.outlineGpuMilliseconds())
+                std::snprintf(outline, sizeof(outline), " | Outline GPU %.3f ms (O)", *ms);
+            else std::snprintf(outline, sizeof(outline), " | Outline GPU pending (O)");
+            baseTitle += outline;
+        }
     }
     if (!showExposure_) {
         glfwSetWindowTitle(window_.handle(), baseTitle.c_str());
@@ -1129,6 +1150,52 @@ void Application::drawTestCube(int width, int height) const {
                           {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, -1.0f}};
     renderer_.beginFrame(width, height, view);
     renderer_.drawBox({}, {0.65f, 0.65f, 0.65f});
+}
+
+void Application::verifyMilestone28() {
+    const auto at = [&](Vec3 feet) {
+        player_.spawn(feet, 0);
+        world_.updateRegion(feet);
+        return world_.currentLook();
+    };
+    const auto garden = at({11.67f, 0, -17});
+    const auto seam = at({12, 0, -17});
+    const auto hall = at({12.33f, 0, -17});
+    if (!garden || !seam || !hall ||
+        std::abs(seam->ambientStrength - .5f * (garden->ambientStrength + hall->ambientStrength)) > .0001f ||
+        !at({26.67f, 0, -29.2f}) || world_.region()->name != "G") {
+        throw std::runtime_error("M28: missing or discontinuous doorway look");
+    }
+    at({35.25f, 0, -30.6f});
+    const auto player = playerTransform();
+    int width, height;
+    glfwGetFramebufferSize(window_.handle(), &width, &height);
+    const auto compare = [&](bool lookEnabled, PostEffects effects, bool outline) {
+        renderer_.setNightLook(lookEnabled);
+        renderer_.setPostEffects(effects);
+        renderer_.setOutline(outline);
+        drawFrame(width, height);
+        glFinish();
+        auto scene = world_.snapshot();
+        scene.lights = activeLights();
+        const auto gpu = renderer_.pollLightProbes(scene);
+        if (!gpu) throw std::runtime_error("M28: missing gameplay probe after rendering");
+        return std::make_pair(sampleCpuExposure(scene.lights, collision_, player), gpu->exposures.at(0));
+    };
+    const auto baseline = compare(false, {false, false, true}, false);
+    const auto styled = compare(true, {false, true, true}, true);
+    const auto effectsOff = compare(true, {false, false, false}, false);
+    if (baseline.first.total() < .2f) throw std::runtime_error("M28: expected a meaningful lit baseline");
+    for (std::size_t i = 0; i < baseline.first.points.size(); ++i) {
+        if (std::abs(baseline.first.points[i] - baseline.second.points[i]) > .06f ||
+            std::abs(baseline.first.points[i] - styled.first.points[i]) > .00001f ||
+            std::abs(baseline.second.points[i] - styled.second.points[i]) > .00001f ||
+            std::abs(styled.first.points[i] - effectsOff.first.points[i]) > .00001f ||
+            std::abs(styled.second.points[i] - effectsOff.second.points[i]) > .00001f)
+            throw std::runtime_error("M28: visual settings altered gameplay exposure");
+    }
+    std::printf("M28 look, grade, bloom and outline left gameplay exposure unchanged: CPU %.4f GPU %.4f\n",
+                styled.first.total(), styled.second.total());
 }
 
 void Application::verifyMilestone27b() {

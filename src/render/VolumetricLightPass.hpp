@@ -15,7 +15,7 @@ public:
 
     void draw(int width, int height, const CameraView& view, const SceneLights& lights,
               const ShadowMatrices& matrices, float focal, float nearPlane, float farPlane,
-              unsigned int sceneDepth = 0, float scatteringScale = 1.0f);
+              unsigned int sceneDepth = 0, float scatteringScale = 1.0f, bool tightBeam = false);
 
 private:
     ShaderProgram shader_;
@@ -26,6 +26,7 @@ private:
     int rayUp_;
     int depthRange_;
     int scatteringScale_;
+    int tightBeam_;
     unsigned int depthTexture_ = 0;
     int width_ = 0;
     int height_ = 0;

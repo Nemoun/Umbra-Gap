@@ -92,6 +92,7 @@ SceneLights World::lights() const {
 }
 
 bool World::updateRegion(Vec3 feet) {
+    regionSample_ = feet;
     std::optional<std::size_t> next;
     for (std::size_t i = 0; i < initial_.regions.size(); ++i) {
         const auto& region = initial_.regions[i];
@@ -112,7 +113,36 @@ const LevelRegion* World::region() const {
     return region_ ? &initial_.regions[*region_] : nullptr;
 }
 
+std::optional<RegionLook> World::currentLook() const {
+    const auto* active = region();
+    if (!active) return std::nullopt;
+    if (!active->lookTransition) return active->look;
+    const auto& seam = *active->lookTransition;
+    const auto findLook = [&](const std::string& name) -> const RegionLook& {
+        return *std::find_if(initial_.regions.begin(), initial_.regions.end(),
+            [&](const LevelRegion& entry) { return entry.name == name; })->look;
+    };
+    const auto& from = findLook(seam.from);
+    const auto& to = findLook(seam.to);
+    const auto& bounds = active->bounds.front();
+    const float offset = (regionSample_.x - bounds.center.x) * seam.axis.x +
+                         (regionSample_.z - bounds.center.z) * seam.axis.z;
+    const float radius = bounds.halfSize.x * std::abs(seam.axis.x) + bounds.halfSize.z * std::abs(seam.axis.z);
+    const float fraction = std::clamp(0.5f + offset / (2 * radius), 0.0f, 1.0f);
+    const float t = fraction * fraction * (3 - 2 * fraction);
+    const auto blend = [t](float a, float b) { return a + (b - a) * t; };
+    const auto color = [&](Vec3 a, Vec3 b) {
+        return Vec3{blend(a.x, b.x), blend(a.y, b.y), blend(a.z, b.z)};
+    };
+    RegionLook result{color(from.ambient, to.ambient), blend(from.ambientStrength, to.ambientStrength),
+        color(from.zenith, to.zenith), color(from.horizon, to.horizon), color(from.ground, to.ground),
+        color(from.fog, to.fog), blend(from.fogDensity, to.fogDensity), blend(from.exposure, to.exposure),
+        blend(from.saturation, to.saturation), blend(from.bloom, to.bloom), {}};
+    for (std::size_t i = 0; i < result.palette.size(); ++i) result.palette[i] = color(from.palette[i], to.palette[i]);
+    return result;
+}
+
 SceneSnapshot World::snapshot() {
-    return {++frame_, generation_, boxes_, lights(), initial_.accent, lampBroken_};
+    return {++frame_, generation_, boxes_, lights(), initial_.accent, lampBroken_, currentLook()};
 }
 }

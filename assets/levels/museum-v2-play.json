@@ -92,6 +92,60 @@
             101
           ],
           "monitors": [],
+          "look": {
+            "ambient": [
+              0.520996,
+              0.533276,
+              1
+            ],
+            "ambientStrength": 0.68,
+            "zenith": [
+              0.029557,
+              0.019382,
+              0.107023
+            ],
+            "horizon": [
+              0.099899,
+              0.074214,
+              0.177888
+            ],
+            "ground": [
+              0.020289,
+              0.017642,
+              0.076185
+            ],
+            "fog": [
+              0.090842,
+              0.05448,
+              0.181164
+            ],
+            "fogDensity": 0.007,
+            "exposure": 1.05,
+            "saturation": 1,
+            "bloom": 0.047,
+            "palette": [
+              [
+                0.104616,
+                0.064803,
+                0.187821
+              ],
+              [
+                0.181164,
+                0.141263,
+                0.219526
+              ],
+              [
+                0.351533,
+                0.130136,
+                0.059511
+              ],
+              [
+                0.068478,
+                0.215861,
+                0.119538
+              ]
+            ]
+          },
           "moonBounds": {
             "position": [
               -10.8,
@@ -149,6 +203,60 @@
             104
           ],
           "monitors": [],
+          "look": {
+            "ambient": [
+              0.42869,
+              0.871367,
+              0.637597
+            ],
+            "ambientStrength": 0.73,
+            "zenith": [
+              0.029557,
+              0.019382,
+              0.107023
+            ],
+            "horizon": [
+              0.165132,
+              0.122139,
+              0.287441
+            ],
+            "ground": [
+              0.020289,
+              0.017642,
+              0.076185
+            ],
+            "fog": [
+              0.045186,
+              0.135633,
+              0.168269
+            ],
+            "fogDensity": 0.006,
+            "exposure": 1.07,
+            "saturation": 1.12,
+            "bloom": 0.044,
+            "palette": [
+              [
+                0.05448,
+                0.135633,
+                0.099899
+              ],
+              [
+                0.246201,
+                0.318547,
+                0.226966
+              ],
+              [
+                0.234551,
+                0.165132,
+                0.08022
+              ],
+              [
+                0.035601,
+                0.194618,
+                0.099899
+              ]
+            ]
+          },
           "moonBounds": {
             "position": [
               -3.3,
@@ -204,6 +312,60 @@
           "monitors": [
             200
           ],
+          "look": {
+            "ambient": [
+              0.439657,
+              0.679542,
+              0.603827
+            ],
+            "ambientStrength": 0.65,
+            "zenith": [
+              0.029557,
+              0.019382,
+              0.107023
+            ],
+            "horizon": [
+              0.165132,
+              0.122139,
+              0.287441
+            ],
+            "ground": [
+              0.020289,
+              0.017642,
+              0.076185
+            ],
+            "fog": [
+              0.039546,
+              0.119538,
+              0.111932
+            ],
+            "fogDensity": 0.004,
+            "exposure": 1.03,
+            "saturation": 1,
+            "bloom": 0.069,
+            "palette": [
+              [
+                0.056128,
+                0.174647,
+                0.124772
+              ],
+              [
+                0.250158,
+                0.287441,
+                0.23074
+              ],
+              [
+                0.412543,
+                0.238398,
+                0.08022
+              ],
+              [
+                0.036889,
+                0.104616,
+                0.104616
+              ]
+            ]
+          },
           "moonBounds": {
             "position": [
               19.5,
@@ -258,6 +420,60 @@
           "monitors": [
             200
           ],
+          "look": {
+            "ambient": [
+              0.48515,
+              0.693872,
+              0.814847
+            ],
+            "ambientStrength": 0.78,
+            "zenith": [
+              0.029557,
+              0.019382,
+              0.107023
+            ],
+            "horizon": [
+              0.165132,
+              0.122139,
+              0.287441
+            ],
+            "ground": [
+              0.020289,
+              0.017642,
+              0.076185
+            ],
+            "fog": [
+              0.102242,
+              0.059511,
+              0.127438
+            ],
+            "fogDensity": 0.003,
+            "exposure": 1,
+            "saturation": 1.09,
+            "bloom": 0.041,
+            "palette": [
+              [
+                0.132868,
+                0.088656,
+                0.177888
+              ],
+              [
+                0.274677,
+                0.198069,
+                0.184475
+              ],
+              [
+                0.391572,
+                0.187821,
+                0.074214
+              ],
+              [
+                0.068478,
+                0.119538,
+                0.187821
+              ]
+            ]
+          },
           "moonBounds": {
             "position": [
               25.5,
@@ -363,6 +579,60 @@
           "monitors": [
             200
           ],
+          "look": {
+            "ambient": [
+              1,
+              0.854993,
+              0.603827
+            ],
+            "ambientStrength": 0.64,
+            "zenith": [
+              0.029557,
+              0.019382,
+              0.107023
+            ],
+            "horizon": [
+              0.165132,
+              0.122139,
+              0.287441
+            ],
+            "ground": [
+              0.020289,
+              0.017642,
+              0.076185
+            ],
+            "fog": [
+              0.184475,
+              0.119538,
+              0.059511
+            ],
+            "fogDensity": 0.004,
+            "exposure": 1.04,
+            "saturation": 1.12,
+            "bloom": 0.061,
+            "palette": [
+              [
+                0.341914,
+                0.138432,
+                0.07036
+              ],
+              [
+                0.341914,
+                0.291771,
+                0.14996
+              ],
+              [
+                0.502886,
+                0.278894,
+                0.066626
+              ],
+              [
+                0.122139,
+                0.177888,
+                0.102242
+              ]
+            ]
+          },
           "moonBounds": {
             "position": [
               25.5,
@@ -437,6 +707,60 @@
             4
           ],
           "monitors": [],
+          "look": {
+            "ambient": [
+              0.412543,
+              0.665387,
+              0.590619
+            ],
+            "ambientStrength": 0.6,
+            "zenith": [
+              0.029557,
+              0.019382,
+              0.107023
+            ],
+            "horizon": [
+              0.165132,
+              0.122139,
+              0.287441
+            ],
+            "ground": [
+              0.020289,
+              0.017642,
+              0.076185
+            ],
+            "fog": [
+              0.048172,
+              0.111932,
+              0.127438
+            ],
+            "fogDensity": 0.004,
+            "exposure": 1.07,
+            "saturation": 1,
+            "bloom": 0.064,
+            "palette": [
+              [
+                0.05448,
+                0.181164,
+                0.141263
+              ],
+              [
+                0.219526,
+                0.270498,
+                0.215861
+              ],
+              [
+                0.445201,
+                0.215861,
+                0.074214
+              ],
+              [
+                0.033105,
+                0.078187,
+                0.097587
+              ]
+            ]
+          },
           "moonBounds": {
             "position": [
               25.5,
@@ -502,6 +826,60 @@
           "monitors": [
             201
           ],
+          "look": {
+            "ambient": [
+              0.533276,
+              0.730461,
+              0.665387
+            ],
+            "ambientStrength": 0.63,
+            "zenith": [
+              0.029557,
+              0.019382,
+              0.107023
+            ],
+            "horizon": [
+              0.165132,
+              0.122139,
+              0.287441
+            ],
+            "ground": [
+              0.020289,
+              0.017642,
+              0.076185
+            ],
+            "fog": [
+              0.05448,
+              0.124772,
+              0.165132
+            ],
+            "fogDensity": 0.004,
+            "exposure": 1.06,
+            "saturation": 1,
+            "bloom": 0.055,
+            "palette": [
+              [
+                0.066626,
+                0.212231,
+                0.162029
+              ],
+              [
+                0.23074,
+                0.270498,
+                0.223228
+              ],
+              [
+                0.473531,
+                0.283149,
+                0.0865
+              ],
+              [
+                0.049707,
+                0.107023,
+                0.130136
+              ]
+            ]
+          },
           "moonBounds": {
             "position": [
               15.2,
@@ -577,6 +955,60 @@
           "monitors": [
             201
           ],
+          "look": {
+            "ambient": [
+              0.571125,
+              0.686685,
+              1
+            ],
+            "ambientStrength": 0.76,
+            "zenith": [
+              0.029557,
+              0.019382,
+              0.107023
+            ],
+            "horizon": [
+              0.165132,
+              0.122139,
+              0.287441
+            ],
+            "ground": [
+              0.020289,
+              0.017642,
+              0.076185
+            ],
+            "fog": [
+              0.07036,
+              0.099899,
+              0.184475
+            ],
+            "fogDensity": 0.006,
+            "exposure": 1.05,
+            "saturation": 1.08,
+            "bloom": 0.044,
+            "palette": [
+              [
+                0.127438,
+                0.171441,
+                0.266356
+              ],
+              [
+                0.23074,
+                0.283149,
+                0.323143
+              ],
+              [
+                0.361307,
+                0.278894,
+                0.155926
+              ],
+              [
+                0.076185,
+                0.122139,
+                0.212231
+              ]
+            ]
+          },
           "moonBounds": {
             "position": [
               15.2,
@@ -599,6 +1031,15 @@
           ],
           "yaw": 0,
           "transition": true,
+          "lookTransition": {
+            "from": "A",
+            "to": "B",
+            "axis": [
+              0,
+              0,
+              -1
+            ]
+          },
           "bounds": [
             {
               "position": [
@@ -642,6 +1083,15 @@
           ],
           "yaw": 0,
           "transition": true,
+          "lookTransition": {
+            "from": "B",
+            "to": "C",
+            "axis": [
+              1,
+              0,
+              0
+            ]
+          },
           "bounds": [
             {
               "position": [
@@ -687,6 +1137,15 @@
           ],
           "yaw": 0,
           "transition": true,
+          "lookTransition": {
+            "from": "C",
+            "to": "D",
+            "axis": [
+              1,
+              0,
+              0
+            ]
+          },
           "bounds": [
             {
               "position": [
@@ -731,6 +1190,15 @@
           ],
           "yaw": 0,
           "transition": true,
+          "lookTransition": {
+            "from": "D",
+            "to": "F",
+            "axis": [
+              0,
+              0,
+              -1
+            ]
+          },
           "bounds": [
             {
               "position": [
@@ -776,6 +1244,15 @@
           ],
           "yaw": 0,
           "transition": true,
+          "lookTransition": {
+            "from": "F",
+            "to": "G",
+            "axis": [
+              -1,
+              0,
+              0
+            ]
+          },
           "bounds": [
             {
               "position": [
@@ -820,6 +1297,15 @@
           ],
           "yaw": 0,
           "transition": true,
+          "lookTransition": {
+            "from": "G",
+            "to": "H",
+            "axis": [
+              0,
+              0,
+              -1
+            ]
+          },
           "bounds": [
             {
               "position": [
@@ -864,6 +1350,15 @@
           ],
           "yaw": 0,
           "transition": true,
+          "lookTransition": {
+            "from": "H",
+            "to": "I",
+            "axis": [
+              0,
+              0,
+              -1
+            ]
+          },
           "bounds": [
             {
               "position": [
@@ -929,7 +1424,8 @@
             3.5
           ],
           "brightness": 0.5,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "floor"
         },
         {
           "id": 2,
@@ -945,6 +1441,7 @@
           ],
           "brightness": 0.43,
           "collision": "opaque",
+          "lookSurface": "wood",
           "coverTrack": {
             "minX": 23.55,
             "maxX": 24.6
@@ -964,6 +1461,7 @@
           ],
           "brightness": 0.43,
           "collision": "opaque",
+          "lookSurface": "trim",
           "coverTrack": {
             "minX": 24.35,
             "maxX": 26.75
@@ -982,7 +1480,8 @@
             0.13
           ],
           "brightness": 0.43,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "trim"
         },
         {
           "id": 5,
@@ -997,7 +1496,8 @@
             1.31
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 6,
@@ -1013,6 +1513,7 @@
           ],
           "brightness": 0.43,
           "collision": "opaque",
+          "lookSurface": "trim",
           "exhibit": true
         },
         {
@@ -1043,7 +1544,8 @@
             0.025
           ],
           "brightness": 0.94,
-          "collision": "none"
+          "collision": "none",
+          "lookSurface": "stripe"
         },
         {
           "id": 10,
@@ -1058,7 +1560,8 @@
             0.025
           ],
           "brightness": 0.94,
-          "collision": "none"
+          "collision": "none",
+          "lookSurface": "stripe"
         },
         {
           "id": 54,
@@ -1074,6 +1577,7 @@
           ],
           "brightness": 0.43,
           "collision": "opaque",
+          "lookSurface": "wood",
           "coverTrack": {
             "minX": 4,
             "maxX": 28
@@ -1092,7 +1596,8 @@
             0.15
           ],
           "brightness": 0.36,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "control"
         },
         {
           "id": 372,
@@ -1107,7 +1612,8 @@
             0.26
           ],
           "brightness": 0.36,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "control"
         },
         {
           "id": 1001,
@@ -1122,7 +1628,8 @@
             5.5
           ],
           "brightness": 0.5,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "floor"
         },
         {
           "id": 1020,
@@ -1137,7 +1644,8 @@
             1.5
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1021,
@@ -1152,7 +1660,8 @@
             1.4
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1022,
@@ -1167,7 +1676,8 @@
             0.6
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1060,
@@ -1182,7 +1692,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1080,
@@ -1197,7 +1708,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1100,
@@ -1212,7 +1724,8 @@
             2
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1120,
@@ -1227,7 +1740,8 @@
             5.5
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1140,
@@ -1242,7 +1756,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1160,
@@ -1257,7 +1772,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1161,
@@ -1272,7 +1788,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1162,
@@ -1287,7 +1804,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1240,
@@ -1302,7 +1820,8 @@
             3.65
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1241,
@@ -1317,7 +1836,8 @@
             4.975
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1242,
@@ -1332,7 +1852,8 @@
             3.425
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1243,
@@ -1347,7 +1868,8 @@
             0.15
           ],
           "brightness": 0.43,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "trim"
         },
         {
           "id": 1244,
@@ -1362,7 +1884,8 @@
             0.55
           ],
           "brightness": 0.43,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "trim"
         },
         {
           "id": 1245,
@@ -1377,7 +1900,8 @@
             0.425
           ],
           "brightness": 0.43,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "trim"
         },
         {
           "id": 1246,
@@ -1392,7 +1916,8 @@
             0.33
           ],
           "brightness": 0.94,
-          "collision": "none"
+          "collision": "none",
+          "lookSurface": "stripe"
         },
         {
           "id": 1247,
@@ -1407,7 +1932,8 @@
             0.26
           ],
           "brightness": 0.36,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "lantern"
         },
         {
           "id": 1248,
@@ -1422,7 +1948,8 @@
             1.25
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1249,
@@ -1452,7 +1979,8 @@
             1.25
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1251,
@@ -1467,7 +1995,8 @@
             0.075
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1500,
@@ -1482,7 +2011,8 @@
             7
           ],
           "brightness": 0.535,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "floor"
         },
         {
           "id": 1520,
@@ -1497,7 +2027,8 @@
             7
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1540,
@@ -1512,7 +2043,8 @@
             2.2
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1541,
@@ -1527,7 +2059,8 @@
             1.6
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1542,
@@ -1542,7 +2075,8 @@
             0.45
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1543,
@@ -1557,7 +2091,8 @@
             0.6
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1544,
@@ -1587,7 +2122,8 @@
             0.6
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1546,
@@ -1602,7 +2138,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1547,
@@ -1617,7 +2154,8 @@
             2
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1580,
@@ -1632,7 +2170,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 1640,
@@ -1647,7 +2186,8 @@
             0.2
           ],
           "brightness": 0.32,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "hedge"
         },
         {
           "id": 1641,
@@ -1662,7 +2202,8 @@
             0.4
           ],
           "brightness": 0.43,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "trim"
         },
         {
           "id": 2000,
@@ -1677,7 +2218,8 @@
             5
           ],
           "brightness": 0.5700000000000001,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "floor"
         },
         {
           "id": 2010,
@@ -1693,6 +2235,7 @@
           ],
           "brightness": 0.63,
           "collision": "opaque",
+          "lookSurface": "roof",
           "cutawayAbove": true
         },
         {
@@ -1708,7 +2251,8 @@
             2.85
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 2041,
@@ -1723,7 +2267,8 @@
             1.3
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 2042,
@@ -1738,7 +2283,8 @@
             0.85
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 2060,
@@ -1753,7 +2299,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 2080,
@@ -1768,7 +2315,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 2140,
@@ -1783,7 +2331,8 @@
             1.85
           ],
           "brightness": 0.43,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "trim"
         },
         {
           "id": 2141,
@@ -1798,7 +2347,8 @@
             0.2
           ],
           "brightness": 0.43,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "trim"
         },
         {
           "id": 2142,
@@ -1813,7 +2363,8 @@
             0.2
           ],
           "brightness": 0.43,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "trim"
         },
         {
           "id": 2143,
@@ -1828,7 +2379,8 @@
             0.02
           ],
           "brightness": 0.36,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "trim"
         },
         {
           "id": 2500,
@@ -1843,7 +2395,8 @@
             5
           ],
           "brightness": 0.605,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "floor"
         },
         {
           "id": 2510,
@@ -1859,6 +2412,7 @@
           ],
           "brightness": 0.63,
           "collision": "opaque",
+          "lookSurface": "roof",
           "cutawayAbove": true
         },
         {
@@ -1874,7 +2428,8 @@
             5
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 2560,
@@ -1889,7 +2444,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 2580,
@@ -1904,7 +2460,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 2581,
@@ -1919,7 +2476,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 2582,
@@ -1934,7 +2492,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 2640,
@@ -1949,7 +2508,8 @@
             2.475
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 2641,
@@ -1964,7 +2524,8 @@
             2.475
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3000,
@@ -1979,7 +2540,8 @@
             6.5
           ],
           "brightness": 0.5,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "floor"
         },
         {
           "id": 3010,
@@ -1995,6 +2557,7 @@
           ],
           "brightness": 0.63,
           "collision": "opaque",
+          "lookSurface": "roof",
           "cutawayAbove": true
         },
         {
@@ -2010,7 +2573,8 @@
             3.45
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3021,
@@ -2025,7 +2589,8 @@
             1.3
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3022,
@@ -2040,7 +2605,8 @@
             0.8
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3023,
@@ -2055,7 +2621,8 @@
             0.85
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3024,
@@ -2085,7 +2652,8 @@
             0.85
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3026,
@@ -2100,7 +2668,8 @@
             0.1
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3040,
@@ -2115,7 +2684,8 @@
             2.5
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3041,
@@ -2130,7 +2700,8 @@
             1.5
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3042,
@@ -2160,7 +2731,8 @@
             1.5
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3044,
@@ -2175,7 +2747,8 @@
             2.5
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3080,
@@ -2190,7 +2763,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3081,
@@ -2205,7 +2779,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3082,
@@ -2220,7 +2795,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3083,
@@ -2235,7 +2811,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3084,
@@ -2250,7 +2827,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3140,
@@ -2265,7 +2843,8 @@
             1.5
           ],
           "brightness": 0.43,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wood"
         },
         {
           "id": 3141,
@@ -2280,7 +2859,8 @@
             1.05
           ],
           "brightness": 0.43,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wood"
         },
         {
           "id": 3142,
@@ -2295,7 +2875,8 @@
             0.65
           ],
           "brightness": 0.43,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wood"
         },
         {
           "id": 3143,
@@ -2310,7 +2891,8 @@
             1.4
           ],
           "brightness": 0.43,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wood"
         },
         {
           "id": 3144,
@@ -2325,7 +2907,8 @@
             0.18
           ],
           "brightness": 0.36,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "trim"
         },
         {
           "id": 3145,
@@ -2340,7 +2923,8 @@
             0.1
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3146,
@@ -2370,7 +2954,8 @@
             8.5
           ],
           "brightness": 0.535,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "floor"
         },
         {
           "id": 3510,
@@ -2386,6 +2971,7 @@
           ],
           "brightness": 0.63,
           "collision": "opaque",
+          "lookSurface": "roof",
           "cutawayAbove": true
         },
         {
@@ -2401,7 +2987,8 @@
             2.5
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3521,
@@ -2416,7 +3003,8 @@
             2
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3522,
@@ -2446,7 +3034,8 @@
             2
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3524,
@@ -2461,7 +3050,8 @@
             2
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3540,
@@ -2476,7 +3066,8 @@
             2
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3580,
@@ -2491,7 +3082,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3581,
@@ -2506,7 +3098,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3582,
@@ -2521,7 +3114,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3583,
@@ -2536,7 +3130,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3584,
@@ -2566,7 +3161,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3586,
@@ -2581,7 +3177,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3587,
@@ -2596,7 +3193,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3588,
@@ -2626,7 +3224,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3590,
@@ -2641,7 +3240,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3640,
@@ -2686,7 +3286,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3643,
@@ -2701,7 +3302,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3644,
@@ -2716,7 +3318,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3645,
@@ -2731,7 +3334,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3646,
@@ -2746,7 +3350,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 3647,
@@ -2776,7 +3381,8 @@
             3.45
           ],
           "brightness": 0.43,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "trim"
         },
         {
           "id": 3649,
@@ -2791,7 +3397,8 @@
             1
           ],
           "brightness": 0.43,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "trim"
         },
         {
           "id": 3650,
@@ -2806,7 +3413,8 @@
             0.3
           ],
           "brightness": 0.94,
-          "collision": "none"
+          "collision": "none",
+          "lookSurface": "stripe"
         },
         {
           "id": 3651,
@@ -2821,7 +3429,8 @@
             0.165
           ],
           "brightness": 0.94,
-          "collision": "none"
+          "collision": "none",
+          "lookSurface": "stripe"
         },
         {
           "id": 4000,
@@ -2836,7 +3445,8 @@
             4
           ],
           "brightness": 0.5700000000000001,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "floor"
         },
         {
           "id": 4010,
@@ -2852,6 +3462,7 @@
           ],
           "brightness": 0.63,
           "collision": "opaque",
+          "lookSurface": "roof",
           "cutawayAbove": true
         },
         {
@@ -2867,7 +3478,8 @@
             4
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4040,
@@ -2882,7 +3494,8 @@
             0.725
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4041,
@@ -2897,7 +3510,8 @@
             0.225
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4042,
@@ -2912,7 +3526,8 @@
             2.075
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4043,
@@ -2942,7 +3557,8 @@
             2.075
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4045,
@@ -2957,7 +3573,8 @@
             0.325
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4046,
@@ -2972,7 +3589,8 @@
             0.65
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4080,
@@ -2987,7 +3605,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4081,
@@ -3002,7 +3621,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4082,
@@ -3032,7 +3652,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4084,
@@ -3047,7 +3668,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4085,
@@ -3062,7 +3684,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4086,
@@ -3077,7 +3700,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4140,
@@ -3092,7 +3716,8 @@
             1.225
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4141,
@@ -3107,7 +3732,8 @@
             1.225
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4142,
@@ -3122,7 +3748,8 @@
             0.125
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4143,
@@ -3137,7 +3764,8 @@
             0.875
           ],
           "brightness": 0.43,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "trim"
         },
         {
           "id": 4500,
@@ -3152,7 +3780,8 @@
             4
           ],
           "brightness": 0.605,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "floor"
         },
         {
           "id": 4510,
@@ -3168,6 +3797,7 @@
           ],
           "brightness": 0.63,
           "collision": "opaque",
+          "lookSurface": "roof",
           "cutawayAbove": true
         },
         {
@@ -3183,7 +3813,8 @@
             2.625
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4521,
@@ -3198,7 +3829,8 @@
             1.3
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4522,
@@ -3213,7 +3845,8 @@
             0.075
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4540,
@@ -3228,7 +3861,8 @@
             4
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4560,
@@ -3243,7 +3877,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4561,
@@ -3258,7 +3893,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4580,
@@ -3273,7 +3909,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4640,
@@ -3303,7 +3940,8 @@
             0.1
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4642,
@@ -3318,7 +3956,8 @@
             0.1
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4643,
@@ -3333,7 +3972,8 @@
             0.605
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4644,
@@ -3348,7 +3988,8 @@
             0.605
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4645,
@@ -3363,7 +4004,8 @@
             2.175
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 4646,
@@ -3378,7 +4020,8 @@
             0.375
           ],
           "brightness": 0.43,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "trim"
         },
         {
           "id": 5000,
@@ -3393,7 +4036,8 @@
             1.4
           ],
           "brightness": 0.5,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "floor"
         },
         {
           "id": 5020,
@@ -3408,7 +4052,8 @@
             1.4
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 5060,
@@ -3423,7 +4068,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 5080,
@@ -3438,7 +4084,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 5500,
@@ -3453,7 +4100,8 @@
             1.3
           ],
           "brightness": 0.535,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "floor"
         },
         {
           "id": 5520,
@@ -3468,7 +4116,8 @@
             1.3
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 5560,
@@ -3483,7 +4132,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 5580,
@@ -3498,7 +4148,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 6000,
@@ -3513,7 +4164,8 @@
             2.725
           ],
           "brightness": 0.5700000000000001,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "floor"
         },
         {
           "id": 6001,
@@ -3528,7 +4180,8 @@
             2.625
           ],
           "brightness": 0.5700000000000001,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "floor"
         },
         {
           "id": 6010,
@@ -3544,6 +4197,7 @@
           ],
           "brightness": 0.63,
           "collision": "opaque",
+          "lookSurface": "roof",
           "cutawayAbove": true
         },
         {
@@ -3560,6 +4214,7 @@
           ],
           "brightness": 0.63,
           "collision": "opaque",
+          "lookSurface": "roof",
           "cutawayAbove": true
         },
         {
@@ -3575,7 +4230,8 @@
             2.725
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 6040,
@@ -3590,7 +4246,8 @@
             2.725
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 6120,
@@ -3605,7 +4262,8 @@
             2.625
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 6140,
@@ -3620,7 +4278,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 6141,
@@ -3635,7 +4294,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         },
         {
           "id": 6160,
@@ -3650,7 +4310,8 @@
             0.15
           ],
           "brightness": 0.68,
-          "collision": "opaque"
+          "collision": "opaque",
+          "lookSurface": "wall"
         }
       ],
       "lights": [

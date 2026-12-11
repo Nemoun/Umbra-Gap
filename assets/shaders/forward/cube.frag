@@ -32,6 +32,11 @@ uniform samplerCube uGallery;
 uniform vec4 uGalleryProbe;
 uniform vec4 uSurface; // roughness, metalness, repeats per meter, normal strength
 uniform float uBrightness;
+uniform bool uRegionalLook;
+uniform vec3 uLookTint;
+uniform vec4 uLookAmbient;
+uniform vec3 uLookBounce;
+uniform vec3 uActorRim;
 
 vec3 specularResponse(vec3 normal, vec3 light, vec3 view, vec3 reflectance, float roughness) {
     vec3 halfway = normalize(light + view);
@@ -87,6 +92,7 @@ void main() {
     }
     ambientColor = vec3(0.0);
     surfaceNormal = surfaceDirection;
+    if (uRegionalLook) baseColor *= uLookTint;
     if (!uUseLighting) {
         fragmentColor = vec4(baseColor + uEmission, uOpacity);
         return;
@@ -120,7 +126,13 @@ void main() {
             }
             float visibility = i == uArtMoon ? moonVisibility(vWorldPosition + surfaceDirection * 0.014)
                                                    : shadowVisibility(i, shadowPosition, geometricFacing);
-            direct += uLights[i].color * strength * facing * visibility * response;
+            vec3 lightColor = uLights[i].color;
+            if (uRegionalLook && !monitor) {
+                if (uLights[i].directional) lightColor = vec3(0.45, 0.74, 1.0);
+                else if (lightColor.r > lightColor.b) lightColor = vec3(1.0, 0.68, 0.33);
+                else lightColor = mix(lightColor, vec3(0.76, 0.89, 1.0), 0.65);
+            }
+            direct += lightColor * strength * facing * visibility * response;
         }
     }
     if (uAccentPositionRange.w > 0.0 && uUseMaterial) {
@@ -140,6 +152,14 @@ void main() {
         // Cool skylight fills upward planes while vertical recesses retain deep blue shadow.
         float sky = smoothstep(-0.75, 0.9, surfaceDirection.y);
         ambient *= mix(vec3(0.53, 0.68, 0.89), vec3(0.87, 1.02, 1.12), sky);
+    }
+    if (uRegionalLook) {
+        float up = smoothstep(-0.65, 0.85, surfaceDirection.y);
+        ambient = baseColor * uLookAmbient.w * mix(uLookBounce, uLookAmbient.rgb, up) *
+                  mix(1.0, 0.8, metallic);
+        // Art-only cloth bounce. The guard and exposure paths never read this value.
+        float edge = 1.0 - abs(dot(surfaceDirection, eye));
+        ambient += uActorRim * (0.64 + 0.36 * edge * edge * edge);
     }
     float nv = clamp(dot(normal, eye), 0.0, 1.0);
     float grazing = pow(1.0 - nv, 5.0);

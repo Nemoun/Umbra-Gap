@@ -10,6 +10,7 @@ uniform vec3 uRayRight;
 uniform vec3 uRayUp;
 uniform vec2 uDepthRange;
 uniform float uScatteringScale;
+uniform bool uTightBeam;
 
 // Clip a world-space ray against the six planes of the spotlight's shadow frustum.
 bool clipToLight(vec4 origin, vec4 direction, inout float entry, inout float exit) {
@@ -51,6 +52,7 @@ vec3 scatterBeam(int layer, vec3 ray, float entry, float exit, float scale) {
 
     bool monitor = layer >= exposureLightCount;
     int steps = monitor ? 16 : 28;
+    if (uTightBeam && !monitor) steps = 18;
     float stride = (exit - entry) / float(steps);
     vec2 texel = 0.5 / vec2(textureSize(uShadowDepth, 0).xy);
     float scattering = 0.0;
@@ -63,6 +65,10 @@ vec3 scatterBeam(int layer, vec3 ray, float entry, float exit, float scale) {
             float travel = length(lamp.position - point);
             float phase = 0.55 + 0.45 * pow(max(dot(ray, toLamp), 0.0), 2.0);
             float transmission = exp(-0.055 * (distance + travel));
+            if (uTightBeam && !monitor) {
+                float radial = dot(-toLamp, lamp.direction);
+                transmission *= smoothstep(lamp.coneCosines.x, mix(lamp.coneCosines.x, lamp.coneCosines.y, .85), radial);
+            }
             scattering += strength * beamVisibility(layer, lightOrigin + lightRay * distance, texel)
                            * phase * transmission;
         }
@@ -85,7 +91,7 @@ void main() {
         scattering += scatterBeam(layer, ray, entry, exit, uScatteringScale);
     }
     for (int layer = exposureLightCount; layer < lightCount; ++layer) {
-        scattering += scatterBeam(layer, ray, entry, exit, 0.095);
+        scattering += scatterBeam(layer, ray, entry, exit, uTightBeam ? 0.061 : 0.095);
     }
     fragmentColor = vec4(scattering, 0.0);
 }

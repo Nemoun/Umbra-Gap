@@ -59,6 +59,9 @@ public:
     void setPostEffects(PostEffects effects) { postEffects_ = effects; }
     void setWallLamp(bool enabled) { wallLamp_ = enabled; }
     void setMuseumArt(bool enabled) { museumArt_ = enabled; }
+    void setNightLook(bool enabled) { nightLookEnabled_ = enabled; }
+    void setOutline(bool enabled) { outline_ = enabled; }
+    std::optional<double> outlineGpuMilliseconds() { return postProcess_.outlineGpuMilliseconds(); }
     void setGeometryPreview(bool enabled) { geometryPreview_ = enabled; }
     void setMaterialComparison(bool normalMaps, bool roughnessOverride) {
         normalMaps_ = normalMaps;
@@ -86,7 +89,7 @@ private:
     void setPose(const Transform& transform, const BoxUniforms& uniforms, float pitch = 0.0f) const;
     void drawGeometry(const Transform& transform, const BoxUniforms& uniforms) const;
     void drawSurface(const Transform& transform, MeshKind mesh, MaterialKind material,
-                     float brightness = 1.0f, float pitch = 0.0f) const;
+                     float brightness = 1.0f, float pitch = 0.0f, Vec3 tint = {1, 1, 1}) const;
     void drawSceneBox(const SceneBox& box) const;
     void drawOptic(const SceneLight& light, bool handheld) const;
     void drawCharacter(Vec3 feet, float yaw, float height, CharacterPose pose, bool guard) const;
@@ -125,6 +128,9 @@ private:
     bool postProcessing_ = false;
     bool wallLamp_ = true;
     bool museumArt_ = false;
+    bool nightLookEnabled_ = true;
+    bool outline_ = true;
+    std::optional<RegionLook> look_;
     bool geometryPreview_ = false;
     bool normalMaps_ = true;
     bool roughnessMasks_ = true;
@@ -151,6 +157,11 @@ private:
     int artMoonLocation_;
     int printedLocation_;
     int surfaceLocation_;
+    int lookLocation_;
+    int lookTintLocation_;
+    int lookAmbientLocation_;
+    int lookBounceLocation_;
+    int actorRimLocation_;
     int roughnessMaskLocation_;
     int environmentLocation_;
     int debugDepthRangeLocation_;

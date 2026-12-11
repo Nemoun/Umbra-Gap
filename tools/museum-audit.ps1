@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('route', 'benchmark', 'shots', 'v2-benchmark', 'v2-shots', 'v2-play', 'v2-windows', 'v2-margins', 'v2-play-benchmark', 'v2-play-shots', 'v2-observation-shots')][string]$Mode = 'route',
+    [ValidateSet('route', 'benchmark', 'shots', 'v2-benchmark', 'v2-shots', 'v2-play', 'v2-windows', 'v2-margins', 'v2-play-benchmark', 'v2-play-shots', 'v2-observation-shots', 'v2-look-shots')][string]$Mode = 'route',
     [string]$Build = 'build',
     [string]$Output = 'docs/audit',
     [ValidateSet('reference', 'short', 'search')][string]$Route = 'short',
@@ -66,6 +66,12 @@ if ($Mode -eq 'v2-play-shots') {
     exit $LASTEXITCODE
 }
 if ($Mode -eq 'v2-play-benchmark') {
+    & $executable $Mode $rawPath $Candidate
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    & node (Join-Path $PSScriptRoot 'museum-audit.js') $Mode $rawPath $outputPath
+    exit $LASTEXITCODE
+}
+if ($Mode -eq 'v2-look-shots') {
     & $executable $Mode $rawPath $Candidate
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & node (Join-Path $PSScriptRoot 'museum-audit.js') $Mode $rawPath $outputPath

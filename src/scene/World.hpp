@@ -22,6 +22,7 @@ public:
     const std::vector<SceneLight>& regionalLights() const { return regionalLights_; }
     bool updateRegion(Vec3 feet);
     const LevelRegion* region() const;
+    std::optional<RegionLook> currentLook() const;
     std::uint64_t generation() const { return generation_; }
     const SceneBoxes& boxes() const { return boxes_; }
     const LevelDefinition& definition() const { return initial_; }
@@ -37,5 +38,6 @@ private:
     bool lampBroken_ = false;
     bool lightEnabled_ = true;
     std::optional<std::size_t> region_;
+    Vec3 regionSample_;
 };
 }

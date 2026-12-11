@@ -53,6 +53,7 @@ InputActions Input::sample() {
     actions.toggleVolumetricLighting = pressed(GLFW_KEY_F7, toggleVolumetricLightingHeld_);
     actions.toggleAmbientOcclusion = pressed(GLFW_KEY_F8, toggleAmbientOcclusionHeld_);
     actions.toggleBloom = pressed(GLFW_KEY_F9, toggleBloomHeld_);
+    actions.toggleOutline = pressed(GLFW_KEY_O, toggleOutlineHeld_);
     actions.toggleToneMapping = pressed(GLFW_KEY_F10, toggleToneMappingHeld_);
     actions.toggleWallLamp = pressed(GLFW_KEY_K, toggleWallLampHeld_);
     actions.toggleMasks = pressed(GLFW_KEY_M, masksHeld_);

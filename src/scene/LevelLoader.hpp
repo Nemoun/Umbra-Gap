@@ -41,6 +41,12 @@ struct CoverTrack {
     float maxX;
 };
 
+struct LookTransition {
+    std::string from;
+    std::string to;
+    Vec3 axis;
+};
+
 struct LevelRegion {
     std::string name;
     PlayerSpawn spawn;
@@ -50,6 +56,8 @@ struct LevelRegion {
     std::vector<std::uint32_t> monitors;
     std::optional<Transform> moonBounds;
     bool transition = false;
+    std::optional<RegionLook> look;
+    std::optional<LookTransition> lookTransition;
 };
 
 struct LevelDefinition {

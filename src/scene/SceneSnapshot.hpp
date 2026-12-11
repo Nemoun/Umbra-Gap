@@ -55,6 +55,7 @@ struct SceneBox {
     MaterialKind material = MaterialKind::Graybox;
     bool visualOnly = false;
     bool cutawayAbove = false;
+    LookSurface lookSurface = LookSurface::Default;
 };
 
 using SceneBoxes = std::vector<SceneBox>;
@@ -75,6 +76,7 @@ struct SceneLight {
     bool volumetric = false;
     std::optional<ObjectId> breakableFixture;
     bool broken = false;
+    bool handheld = false;
 };
 
 inline constexpr int maxExposureLights = 4;
@@ -97,6 +99,7 @@ struct SceneSnapshot {
     SceneLights lights;
     std::optional<WallLamp> accent{};
     bool lampBroken = false;
+    std::optional<RegionLook> look;
     // Legacy fixtures can still address their original spotlight. The v2
     // color, probe and depth passes resolve the same logical ID to a slot.
     int primarySlot() const {

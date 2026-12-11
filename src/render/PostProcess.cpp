@@ -54,6 +54,8 @@ PostProcess::PostProcess(const std::filesystem::path& assets)
                      assets / "shaders/post/depth.glsl"),
       combine_(assets / "shaders/shadow/debug.vert", assets / "shaders/post/combine.frag",
                assets / "shaders/post/depth.glsl"),
+      outline_(assets / "shaders/shadow/debug.vert", assets / "shaders/post/outline.frag",
+               assets / "shaders/post/depth.glsl"),
       bloomExtract_(assets / "shaders/shadow/debug.vert", assets / "shaders/post/bloom_extract.frag"),
       bloomBlur_(assets / "shaders/shadow/debug.vert", assets / "shaders/post/bloom_blur.frag"),
       present_(assets / "shaders/shadow/debug.vert", assets / "shaders/post/present.frag"),
@@ -67,12 +69,18 @@ PostProcess::PostProcess(const std::filesystem::path& assets)
       skyEnabled_(combine_.uniformLocation("uNightSky")),
       skyBasis_(combine_.uniformLocation("uSkyBasis")),
       moonDirection_(combine_.uniformLocation("uMoonDirection")),
+      regionalSky_(combine_.uniformLocation("uRegionalSky")),
+      skyColors_(combine_.uniformLocation("uSkyColors[0]")),
+      fog_(combine_.uniformLocation("uFog")),
+      outlineRange_(outline_.uniformLocation("uDepthRange")),
       bloomStep_(bloomBlur_.uniformLocation("uStep")),
       presentBloom_(present_.uniformLocation("uUseBloom")),
-      presentToneMap_(present_.uniformLocation("uToneMap")) {
+      presentToneMap_(present_.uniformLocation("uToneMap")),
+      presentGrade_(present_.uniformLocation("uGrade")) {
     setSamplers(occlusion_, {"uDepth", "uNormal"});
     setSamplers(occlusionBlur_, {"uSource", "uDepth", "uNormal"});
     setSamplers(combine_, {"uDirect", "uAmbient", "uOcclusion", "uDepth", "uNormal"});
+    setSamplers(outline_, {"uDepth", "uNormal"});
     setSamplers(bloomExtract_, {"uSource"});
     setSamplers(bloomBlur_, {"uSource"});
     setSamplers(present_, {"uScene", "uBloom"});
@@ -81,6 +89,7 @@ PostProcess::PostProcess(const std::filesystem::path& assets)
     glGenTextures(static_cast<GLsizei>(sceneColors_.size()), sceneColors_.data());
     glGenTextures(1, &depth_);
     glGenTextures(1, &compositeColor_);
+    glGenQueries(static_cast<GLsizei>(outlineTimers_.size()), outlineTimers_.data());
     for (auto* pair : {&occlusionTargets_, &bloomTargets_}) {
         for (auto& target : *pair) {
             glGenFramebuffers(1, &target.framebuffer);
@@ -90,6 +99,7 @@ PostProcess::PostProcess(const std::filesystem::path& assets)
 }
 
 PostProcess::~PostProcess() {
+    glDeleteQueries(static_cast<GLsizei>(outlineTimers_.size()), outlineTimers_.data());
     for (auto* pair : {&occlusionTargets_, &bloomTargets_}) {
         for (auto& target : *pair) {
             glDeleteFramebuffers(1, &target.framebuffer);
@@ -150,7 +160,7 @@ void PostProcess::beginScene(int width, int height, Vec3 background) {
 }
 
 void PostProcess::composite(const CameraView& view, float focal, float nearPlane, float farPlane, bool occlusion,
-                            bool nightSky, Vec3 moonDirection) {
+                            bool nightSky, Vec3 moonDirection, const std::optional<RegionLook>& look) {
     glDisable(GL_DEPTH_TEST);
     if (occlusion) {
         const int halfWidth = reducedSize(width_, 2);
@@ -195,6 +205,13 @@ void PostProcess::composite(const CameraView& view, float focal, float nearPlane
     glUniform2f(combineRange_, nearPlane, farPlane);
     glUniform1i(combineEnabled_, occlusion);
     glUniform1i(skyEnabled_, nightSky);
+    glUniform1i(regionalSky_, look.has_value());
+    if (look) {
+        const float colors[] = {look->zenith.x, look->zenith.y, look->zenith.z,
+            look->horizon.x, look->horizon.y, look->horizon.z, look->ground.x, look->ground.y, look->ground.z};
+        glUniform3fv(skyColors_, 3, colors);
+        glUniform4f(fog_, look->fog.x, look->fog.y, look->fog.z, look->fogDensity);
+    }
     const float horizontal = static_cast<float>(width_) / (height_ * focal);
     const float skyBasis[] = {view.right.x * horizontal, view.right.y * horizontal, view.right.z * horizontal,
                               view.up.x / focal, view.up.y / focal, view.up.z / focal,
@@ -205,12 +222,46 @@ void PostProcess::composite(const CameraView& view, float focal, float nearPlane
     glActiveTexture(GL_TEXTURE0);
 }
 
+std::optional<double> PostProcess::outlineGpuMilliseconds() {
+    while (pendingOutlineTimers_ > 0) {
+        const auto timer = outlineTimers_[oldestOutlineTimer_];
+        GLint ready = GL_FALSE;
+        glGetQueryObjectiv(timer, GL_QUERY_RESULT_AVAILABLE, &ready);
+        if (!ready) break;
+        GLuint64 nanos = 0;
+        glGetQueryObjectui64v(timer, GL_QUERY_RESULT, &nanos);
+        outlineMs_ = static_cast<double>(nanos) / 1000000.0;
+        oldestOutlineTimer_ = (oldestOutlineTimer_ + 1) % outlineTimers_.size();
+        --pendingOutlineTimers_;
+    }
+    return outlineMs_;
+}
+
+void PostProcess::outline(float nearPlane, float farPlane) {
+    outlineGpuMilliseconds();
+    const bool timing = pendingOutlineTimers_ < outlineTimers_.size();
+    if (timing) glBeginQuery(GL_TIME_ELAPSED, outlineTimers_[(oldestOutlineTimer_ + pendingOutlineTimers_) % outlineTimers_.size()]);
+    outline_.bind();
+    bindTexture(GL_TEXTURE0, depth_);
+    bindTexture(GL_TEXTURE1, sceneColors_[2]);
+    glUniform2f(outlineRange_, nearPlane, farPlane);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    fullscreen();
+    glDisable(GL_BLEND);
+    if (timing) {
+        glEndQuery(GL_TIME_ELAPSED);
+        ++pendingOutlineTimers_;
+    }
+    glActiveTexture(GL_TEXTURE0);
+}
+
 void PostProcess::beginTransparency() const {
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depth_, 0);
     glEnable(GL_DEPTH_TEST);
 }
 
-void PostProcess::present(const PostEffects& effects) const {
+void PostProcess::present(const PostEffects& effects, const std::optional<RegionLook>& look) const {
     glDisable(GL_DEPTH_TEST);
     if (effects.bloom) {
         const int quarterWidth = reducedSize(width_, 4);
@@ -239,6 +290,8 @@ void PostProcess::present(const PostEffects& effects) const {
     bindTexture(GL_TEXTURE1, bloomTargets_[0].texture);
     glUniform1i(presentBloom_, effects.bloom);
     glUniform1i(presentToneMap_, effects.toneMapping);
+    if (look) glUniform3f(presentGrade_, look->exposure, look->saturation, look->bloom);
+    else glUniform3f(presentGrade_, 1, 1, 0.16f);
     fullscreen();
     // Later passes and the next frame bind their inputs explicitly.
     for (int unit = 4; unit >= 0; --unit) bindTexture(GL_TEXTURE0 + unit, 0);

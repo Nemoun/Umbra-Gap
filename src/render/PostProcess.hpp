@@ -1,9 +1,10 @@
 #pragma once
 
 #include "ShaderProgram.hpp"
-#include "../math/Vec3.hpp"
+#include "../scene/Appearance.hpp"
 
 #include <array>
+#include <optional>
 
 namespace umbra {
 struct CameraView;
@@ -22,9 +23,12 @@ public:
     PostProcess& operator=(const PostProcess&) = delete;
 
     void beginScene(int width, int height, Vec3 background);
-    void composite(const CameraView& view, float focal, float nearPlane, float farPlane, bool occlusion, bool nightSky, Vec3 moonDirection);
+    void composite(const CameraView& view, float focal, float nearPlane, float farPlane, bool occlusion,
+                   bool nightSky, Vec3 moonDirection, const std::optional<RegionLook>& look);
+    void outline(float nearPlane, float farPlane);
+    std::optional<double> outlineGpuMilliseconds();
     void beginTransparency() const;
-    void present(const PostEffects& effects) const;
+    void present(const PostEffects& effects, const std::optional<RegionLook>& look) const;
     unsigned int sceneDepth() const { return depth_; }
 
 private:
@@ -37,6 +41,7 @@ private:
     ShaderProgram occlusion_;
     ShaderProgram occlusionBlur_;
     ShaderProgram combine_;
+    ShaderProgram outline_;
     ShaderProgram bloomExtract_;
     ShaderProgram bloomBlur_;
     ShaderProgram present_;
@@ -50,9 +55,14 @@ private:
     int skyEnabled_;
     int skyBasis_;
     int moonDirection_;
+    int regionalSky_;
+    int skyColors_;
+    int fog_;
+    int outlineRange_;
     int bloomStep_;
     int presentBloom_;
     int presentToneMap_;
+    int presentGrade_;
 
     unsigned int sceneFramebuffer_ = 0;
     unsigned int compositeFramebuffer_ = 0;
@@ -61,6 +71,10 @@ private:
     unsigned int compositeColor_ = 0;
     std::array<Target, 2> occlusionTargets_{};
     std::array<Target, 2> bloomTargets_{};
+    std::array<unsigned int, 3> outlineTimers_{};
+    std::size_t oldestOutlineTimer_ = 0;
+    std::size_t pendingOutlineTimers_ = 0;
+    std::optional<double> outlineMs_;
     int width_ = 0;
     int height_ = 0;
 };

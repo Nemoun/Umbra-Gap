@@ -241,6 +241,65 @@ function summarize(scene, noPlayer) {
         playerBounds: foreground ? [minX, minY, maxX, maxY] : null};
 }
 
+const linearChannel = Array.from({length: 256}, (_, i) => {
+    const v = i / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+});
+function lab(r, g, b) {
+    const f = t => t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+    const x = f((.4124564 * r + .3575761 * g + .1804375 * b) / .95047);
+    const y = f(.2126729 * r + .7151522 * g + .0721750 * b);
+    const z = f((.0193339 * r + .1191920 * g + .9503041 * b) / 1.08883);
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+
+function actorContrast(scene, hidden) {
+    const differences = [];
+    for (let i = 0; i < scene.length; i += 3) {
+        if (Math.max(Math.abs(scene[i] - hidden[i]), Math.abs(scene[i + 1] - hidden[i + 1]),
+            Math.abs(scene[i + 2] - hidden[i + 2])) < 8) continue;
+        const a = lab(linearChannel[scene[i]], linearChannel[scene[i + 1]], linearChannel[scene[i + 2]]);
+        const b = lab(linearChannel[hidden[i]], linearChannel[hidden[i + 1]], linearChannel[hidden[i + 2]]);
+        differences.push(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
+    }
+    differences.sort((a, b) => a - b);
+    const at = p => differences.length ? round(differences[Math.floor(p * (differences.length - 1))]) : null;
+    return {pixels: differences.length, deltaE10: at(.1), deltaE50: at(.5)};
+}
+
+function meanHue(scene) {
+    let cos = 0, sin = 0;
+    for (let i = 0; i < scene.length; i += 3) {
+        const r = scene[i], g = scene[i + 1], b = scene[i + 2];
+        const high = Math.max(r, g, b), spread = high - Math.min(r, g, b);
+        if (high < 13 || spread / high < .1) continue;
+        const sector = high === r ? (g - b) / spread : high === g ? 2 + (b - r) / spread : 4 + (r - g) / spread;
+        cos += Math.cos(sector * Math.PI / 3);
+        sin += Math.sin(sector * Math.PI / 3);
+    }
+    return round((Math.atan2(sin, cos) * 180 / Math.PI + 360) % 360);
+}
+
+function lookShots(input, output) {
+    fs.mkdirSync(output, {recursive: true});
+    const result = {};
+    const frames = fs.readdirSync(input).filter(file => /^(before|after)_0[1-6]-[a-z-]+\.bgra$/.test(file) &&
+        !/-no-(player|guards|volume)\.bgra$/.test(file)).sort();
+    if (frames.length !== 12) throw Error('Expected six P3 camera pairs');
+    for (const file of frames) {
+        const name = file.slice(0, -5);
+        const scene = readFrame(input, name);
+        const hidden = readFrame(input, name + '-no-player');
+        const data = summarize(scene, hidden);
+        result[name] = {meanH: meanHue(scene), meanS: data.meanS, meanV: data.meanV,
+            hue180to210Pct: data.huePct[6], playerLowLumaContrastPct: data.lowLumaContrastPct,
+            player: actorContrast(scene, hidden), guards: actorContrast(scene, readFrame(input, name + '-no-guards')),
+            volume: effect(scene, readFrame(input, name + '-no-volume'))};
+        savePng(path.join(output, name + '.png'), scene);
+    }
+    fs.writeFileSync(path.join(output, 'look-metrics.json'), JSON.stringify(result, null, 2) + '\n');
+}
+
 function shots(input, output) {
     const destination = path.join(output, 'shots', 'P0');
     fs.mkdirSync(destination, {recursive: true});
@@ -336,6 +395,7 @@ function replayStats(file) {
 const [mode = 'inventory', input, output] = process.argv.slice(2);
 if (mode === 'inventory') process.stdout.write(JSON.stringify(inventory(), null, 2) + '\n');
 else if (mode === 'shots' && input && output) shots(input, output);
+else if (mode === 'v2-look-shots' && input && output) lookShots(input, output);
 else if (mode === 'v2-shots' && input && output) {
     for (const view of ['overview', 'courtyard_overlap', 'plan']) {
         for (const phase of ['before', 'after']) {

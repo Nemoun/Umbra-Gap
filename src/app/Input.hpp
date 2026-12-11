@@ -29,6 +29,7 @@ struct InputActions {
     bool toggleVolumetricLighting = false;
     bool toggleAmbientOcclusion = false;
     bool toggleBloom = false;
+    bool toggleOutline = false;
     bool toggleToneMapping = false;
     bool toggleMasks = false;
     bool toggleReflections = false;
@@ -69,6 +70,7 @@ private:
     bool toggleVolumetricLightingHeld_ = false;
     bool toggleAmbientOcclusionHeld_ = false;
     bool toggleBloomHeld_ = false;
+    bool toggleOutlineHeld_ = false;
     bool toggleToneMappingHeld_ = false;
     bool masksHeld_ = false;
     bool reflectionsHeld_ = false;

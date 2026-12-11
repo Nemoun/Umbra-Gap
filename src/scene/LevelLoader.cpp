@@ -133,6 +133,28 @@ SceneLight readSpotlight(const Field& field) {
     return light;
 }
 
+RegionLook readLook(const Field& field) {
+    const auto color = [](const Field& entry) {
+        const Vec3 value = entry.vector();
+        if (std::min({value.x, value.y, value.z}) < 0 || std::max({value.x, value.y, value.z}) > 1)
+            entry.fail("expected linear RGB in [0, 1]");
+        return value;
+    };
+    const auto scalar = [&](const char* name, float maximum) {
+        const auto entry = field.at(name);
+        const float value = entry.number();
+        if (value < 0 || value > maximum) entry.fail("look parameter outside its supported range");
+        return value;
+    };
+    const auto palette = field.at("palette");
+    if (palette.size() != 4) palette.fail("expected four palette colors");
+    return {color(field.at("ambient")), scalar("ambientStrength", 2),
+            color(field.at("zenith")), color(field.at("horizon")), color(field.at("ground")),
+            color(field.at("fog")), scalar("fogDensity", 0.05f), scalar("exposure", 2),
+            scalar("saturation", 2), scalar("bloom", 0.5f),
+            {color(palette.at(0u)), color(palette.at(1u)), color(palette.at(2u)), color(palette.at(3u))}};
+}
+
 LevelDefinition decodeLevel(const Field& level) {
     LevelDefinition definition{};
     std::unordered_set<std::uint32_t> ids;
@@ -152,6 +174,13 @@ LevelDefinition decodeLevel(const Field& level) {
         definition.boxes.push_back({static_cast<ObjectId>(id), transform(entity), brightness, mask,
                                     mask == (CollisionMask::Solid | CollisionMask::Camera) ? 0.32f : 1.0f});
         auto& appearance = definition.boxes.back();
+        if (entity.has("lookSurface")) {
+            const auto field = entity.at("lookSurface");
+            const auto name = field.text();
+            const auto role = std::find(lookSurfaceNames.begin(), lookSurfaceNames.end(), name);
+            if (role == lookSurfaceNames.end()) field.fail("unknown look surface");
+            appearance.lookSurface = static_cast<LookSurface>(role - lookSurfaceNames.begin());
+        }
         if (entity.has("visualOnly")) {
             appearance.visualOnly = entity.at("visualOnly").boolean();
             if (appearance.visualOnly && mask != CollisionMask::None) {
@@ -249,6 +278,15 @@ LevelDefinition decodeLevel(const Field& level) {
             readSlots("monitors", entry.monitors, maxMonitorLights);
             if (region.has("moonBounds")) entry.moonBounds = transform(region.at("moonBounds"));
             if (region.has("transition")) entry.transition = region.at("transition").boolean();
+            if (region.has("look")) entry.look = readLook(region.at("look"));
+            if (region.has("lookTransition")) {
+                const auto field = region.at("lookTransition");
+                const Vec3 axis = field.at("axis").vector();
+                if (!entry.transition || entry.bounds.size() != 1 || axis.y != 0 ||
+                    std::abs(axis.x) + std::abs(axis.z) != 1 || axis.x * axis.z != 0)
+                    field.fail("expected one doorway bound and a signed horizontal unit axis");
+                entry.lookTransition = {field.at("from").text(), field.at("to").text(), axis};
+            }
             definition.regions.push_back(std::move(entry));
         }
     }
@@ -360,6 +398,7 @@ LevelDefinition decodeLevel(const Field& level) {
             if (pitch < 0.0f || pitch >= 90.0f) field.at("downAngle").fail("expected 0 <= angle < 90 degrees");
             auto flashlight = readSpotlight(field);
             flashlight.id = id;
+            flashlight.handheld = true;
             flashlight.direction = {0.0f, -std::sin(pitch * radians), std::cos(pitch * radians)};
             guardRoute.flashlight = flashlight;
         }
@@ -417,6 +456,15 @@ LevelDefinition decodeLevel(const Field& level) {
         for (const auto id : region.monitors) if (!monitorIds.count(id)) level.fail("region references an unknown monitor");
         if ((!region.lights.empty() || !region.monitors.empty()) && region.bounds.empty()) level.fail("regional slots need walkable bounds");
         if (region.transition && region.bounds.empty()) level.fail("a regional transition needs an aperture bound");
+        if (region.lookTransition) {
+            const auto hasLook = [&](const std::string& name) {
+                return std::any_of(definition.regions.begin(), definition.regions.end(),
+                    [&](const LevelRegion& target) { return name == target.name && target.look && !target.transition; });
+            };
+            if (!hasLook(region.lookTransition->from) || !hasLook(region.lookTransition->to) ||
+                region.lookTransition->from == region.lookTransition->to)
+                level.fail("look transition must connect two distinct regional looks");
+        }
     }
     return definition;
 }

@@ -693,6 +693,44 @@ void capture(Application& app, const std::filesystem::path& directory, bool afte
     }
 }
 
+void captureLook(Application& app, const std::filesystem::path& directory) {
+    // v2 counterparts of the six P0 viewpoints. Both revisions use these exact poses.
+    const Shot shots[] = {
+        {"01-courtyard", {-29, 2.45f, -1.7f}, {-4, 2.45f, -14}, at(-26.2f, 3.35f), 1.57f},
+        {"02-reception", {13.35f, 1.9f, -13.15f}, {23.7f, 1.44f, -18}, at(15.25f, 14.38f), 1.57f},
+        {"03-workshop", {37.55f, 2.0f, -31.6f}, {35.0f, 1.20f, -26.2f}, at(36.35f, 29.9f), 0},
+        {"04-exhibit", {25.10f, 2.22f, -45.45f}, {23.86f, 1.16f, -42.5f}, at(24.63f, 44.1f), 0},
+        {"05-gallery-overhead", {21.25f, 12.8f, -29.1f}, {21, 0, -30.1f}, at(21, 30.9f), 0},
+        {"06-loading", {29.7f, 2.1f, -53.02f}, {8, 1.0f, -51.55f}, at(27, 52.8f), -1.57f},
+    };
+    const auto draw = [&](const Shot& shot, const std::string& name, bool hidePlayer, bool hideGuards) {
+        auto view = camera(shot);
+        view.hidePlayer = hidePlayer;
+        auto scene = app.world_.snapshot();
+        scene.lights = app.activeLights();
+        const auto player = app.playerTransform();
+        const auto overlay = app.sceneOverlay(scene, player);
+        const std::vector<GuardAI> empty;
+        app.renderer_.drawLitScene(width, height, view, scene, player, false, hideGuards ? empty : app.guards_, {},
+            app.world_.transform(app.world_.definition().objective), app.world_.definition().exit, overlay);
+        rawFrame(directory / (name + ".bgra"));
+    };
+    for (const auto& shot : shots) {
+        app.player_.spawn(shot.feet, shot.yaw);
+        app.world_.updateRegion(shot.feet);
+        for (bool after : {false, true}) {
+            const auto name = std::string(after ? "after_" : "before_") + shot.name;
+            app.renderer_.setNightLook(after);
+            app.renderer_.setVolumetricLighting(true);
+            draw(shot, name, false, false);
+            draw(shot, name + "-no-player", true, false);
+            draw(shot, name + "-no-guards", false, true);
+            app.renderer_.setVolumetricLighting(false);
+            draw(shot, name + "-no-volume", false, false);
+        }
+    }
+}
+
 void benchmark(Application& app, const std::filesystem::path& directory) {
     useProgram = __glewUseProgram;
     __glewUseProgram = recordProgram;

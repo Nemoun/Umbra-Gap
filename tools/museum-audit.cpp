@@ -547,7 +547,8 @@ int main(int argc, char** argv) {
         if (graybox) preview.emplace();
         if (mode == "v2-verify-unlock") preview = GrayboxOptions{"H", true};
         const bool playable = mode == "v2-play" || mode == "v2-search" || mode == "v2-windows" || mode == "v2-margins" ||
-                              mode == "v2-play-after" || mode == "v2-play-benchmark" || mode == "v2-observation-shots";
+                              mode == "v2-play-after" || mode == "v2-play-benchmark" || mode == "v2-observation-shots" ||
+                              mode == "v2-look-shots";
         Application app(RunMode::Milestone19Test, preview, playable);
         auto* window = app.window_.handle();
         glfwSetWindowSize(window, width, height);
@@ -559,7 +560,15 @@ int main(int argc, char** argv) {
         if (mode == "v2-search") { v2audit::search(app, output, route); return 0; }
         if (mode == "v2-windows") { v2audit::scanWindows(app, output); return 0; }
         if (mode == "v2-margins") { v2audit::scanMargins(app, output); return 0; }
-        if (mode == "v2-play-benchmark") { v2audit::benchmark(app, output); return 0; }
+        if (mode == "v2-play-benchmark") {
+            app.renderer_.setNightLook(route != "before");
+            app.renderer_.setOutline(route != "no-outline");
+            if (route == "no-bloom") app.renderer_.setPostEffects({false, false, true});
+            if (route == "no-volume") app.renderer_.setVolumetricLighting(false);
+            v2audit::benchmark(app, output);
+            return 0;
+        }
+        if (mode == "v2-look-shots") { v2audit::captureLook(app, output); return 0; }
         if (mode == "v2-observation-shots") { v2audit::captureObservation(app, output, route); return 0; }
         if (mode == "v2-play-before" || mode == "v2-play-after") {
             v2audit::capture(app, output, playable);

@@ -14,7 +14,8 @@ VolumetricLightPass::VolumetricLightPass(const std::filesystem::path& assetRoot)
       rayRight_(shader_.uniformLocation("uRayRight")),
       rayUp_(shader_.uniformLocation("uRayUp")),
       depthRange_(shader_.uniformLocation("uDepthRange")),
-      scatteringScale_(shader_.uniformLocation("uScatteringScale")) {
+      scatteringScale_(shader_.uniformLocation("uScatteringScale")),
+      tightBeam_(shader_.uniformLocation("uTightBeam")) {
     shader_.bind();
     glUniform1i(shader_.uniformLocation("uSceneDepth"), 1);
     glGenTextures(1, &depthTexture_);
@@ -32,7 +33,7 @@ VolumetricLightPass::~VolumetricLightPass() {
 
 void VolumetricLightPass::draw(int width, int height, const CameraView& view, const SceneLights& lights,
                                const ShadowMatrices& matrices, float focal, float nearPlane, float farPlane,
-                               unsigned int sceneDepth, float scatteringScale) {
+                               unsigned int sceneDepth, float scatteringScale, bool tightBeam) {
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, sceneDepth ? sceneDepth : depthTexture_);
     if (!sceneDepth) {
@@ -55,6 +56,7 @@ void VolumetricLightPass::draw(int width, int height, const CameraView& view, co
     glUniform3f(rayUp_, view.up.x / focal, view.up.y / focal, view.up.z / focal);
     glUniform2f(depthRange_, nearPlane, farPlane);
     glUniform1f(scatteringScale_, scatteringScale);
+    glUniform1i(tightBeam_, tightBeam);
     glDisable(GL_DEPTH_TEST);
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, GL_ONE);

@@ -225,6 +225,11 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       artMoonLocation_(shader_.uniformLocation("uArtMoon")),
       printedLocation_(shader_.uniformLocation("uPrinted")),
       surfaceLocation_(shader_.uniformLocation("uSurface")),
+      lookLocation_(shader_.uniformLocation("uRegionalLook")),
+      lookTintLocation_(shader_.uniformLocation("uLookTint")),
+      lookAmbientLocation_(shader_.uniformLocation("uLookAmbient")),
+      lookBounceLocation_(shader_.uniformLocation("uLookBounce")),
+      actorRimLocation_(shader_.uniformLocation("uActorRim")),
       roughnessMaskLocation_(shader_.uniformLocation("uRoughnessMask")),
       environmentLocation_(shader_.uniformLocation("uGalleryProbe")),
       debugDepthRangeLocation_(debugShader_.uniformLocation("uDepthRange")),
@@ -278,6 +283,7 @@ void Renderer::prepareGeometry(int width, int height, const CameraView& view, bo
     glUniformMatrix4fv(viewProjectionLocation_, 1, GL_FALSE, projection.data());
     glUniform1i(useLightingLocation_, GL_FALSE);
     glUniform1i(useMaterialLocation_, GL_FALSE);
+    glUniform1i(lookLocation_, GL_FALSE);
     setVector(cameraLocation_, view.eye);
     glUniform4f(environmentLocation_, 0, 0, 0, 0);
     glUniform4f(accentPosition_, 0, 0, 0, 0);
@@ -292,6 +298,7 @@ void Renderer::drawBox(Vec3 center, Vec3 halfSize, float yaw, float brightness, 
     glUniform1i(useMaterialLocation_, GL_FALSE);
     glUniform1f(brightnessLocation_, brightness);
     setVector(tintLocation_, tint);
+    if (look_) setVector(lookTintLocation_, {1, 1, 1});
     drawGeometry({center, halfSize, yaw}, boxUniforms_);
 }
 
@@ -309,11 +316,12 @@ void Renderer::drawGeometry(const Transform& transform, const BoxUniforms& unifo
 }
 
 void Renderer::drawSurface(const Transform& transform, MeshKind mesh, MaterialKind material,
-                           float brightness, float pitch) const {
+                           float brightness, float pitch, Vec3 tint) const {
     const bool textured = material != MaterialKind::Graybox;
     glUniform1i(useMaterialLocation_, textured);
     glUniform1f(brightnessLocation_, brightness);
     setVector(tintLocation_, {1.0f, 1.0f, 1.0f});
+    if (look_) setVector(lookTintLocation_, tint);
     if (textured) {
         glActiveTexture(GL_TEXTURE5);
         const auto& surface = art_.material(material);
@@ -340,6 +348,41 @@ void Renderer::drawSurface(const Transform& transform, MeshKind mesh, MaterialKi
 
 void Renderer::drawSceneBox(const SceneBox& box) const {
     const auto& pose = box.transform;
+    if (look_) {
+        const auto& colors = look_->palette;
+        const auto draw = [&](MaterialKind material, Vec3 tint, MeshKind mesh = MeshKind::Box) {
+            drawSurface(pose, mesh, material, box.brightness, 0, tint);
+        };
+        switch (box.lookSurface) {
+        case LookSurface::Floor: draw(MaterialKind::NightTile, colors[1]); return;
+        case LookSurface::Wall: draw(MaterialKind::NightPanel, colors[0]); return;
+        case LookSurface::Roof: draw(MaterialKind::NightPanel, colors[3]); return;
+        case LookSurface::Wood: draw(MaterialKind::NightWood, colors[2], MeshKind::Bevel); return;
+        case LookSurface::Hedge: draw(MaterialKind::NightPanel, colors[3], MeshKind::Bevel); return;
+        case LookSurface::Trim: draw(MaterialKind::NightPanel, colors[2], MeshKind::Bevel); return;
+        case LookSurface::Lantern: {
+            setVector(emissionLocation_, {0.83f, 0.225f, 0.031f});
+            draw(MaterialKind::Amber, {1, 1, 1}, MeshKind::Lantern);
+            setVector(emissionLocation_, {});
+            return;
+        }
+        case LookSurface::Control:
+            draw(MaterialKind::NightPanel, {0.59f, 0.33f, 0.055f}, MeshKind::Bevel);
+            return;
+        case LookSurface::Stripe: {
+            setVector(emissionLocation_, {0.16f, 0.088f, 0.012f});
+            draw(MaterialKind::NightPanel, {0.64f, 0.45f, 0.12f});
+            setVector(emissionLocation_, {});
+            return;
+        }
+        case LookSurface::Default:
+            if (box.opacity < 1.0f) {
+                draw(MaterialKind::Glass, {1, 1, 1}, box.mesh);
+                return;
+            }
+            break;
+        }
+    }
     if (!museumArt_ || (box.mesh == MeshKind::Box && box.material == MaterialKind::Graybox)) {
         drawBox(pose.center, pose.halfSize, pose.yaw, box.brightness);
         return;
@@ -416,9 +459,11 @@ void Renderer::drawOptic(const SceneLight& light, bool handheld) const {
 }
 
 void Renderer::drawCharacter(Vec3 feet, float yaw, float height, CharacterPose pose, bool guard) const {
+    if (look_) setVector(actorRimLocation_, guard ? Vec3{.048f, .029f, .012f} : Vec3{.38f, .27f, .18f});
     for (const auto& part : characterParts(feet, yaw, height, pose, guard)) {
         drawSurface(part.transform, part.mesh, part.material, 1.0f, part.pitch);
     }
+    if (look_) setVector(actorRimLocation_, {});
 }
 
 void Renderer::verifyDepth(int width, int height) const {
@@ -683,6 +728,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     const SceneBoxes& surfaces = cameraBoxes ? *cameraBoxes : scene.boxes;
     const auto matrices = updateShadows(scene, &player, 1, showDepth);
     submitLightProbes(scene, matrices, &player, 1);
+    look_ = nightLookEnabled_ && postProcessing_ && !showDepth ? scene.look : std::nullopt;
     if (showDepth) {
         glDisable(GL_DEPTH_TEST);
         glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
@@ -711,6 +757,15 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         beginFrame(width, height, view);
     }
     glUniform1i(useLightingLocation_, geometryPreview_ ? GL_FALSE : GL_TRUE);
+    if (look_) {
+        glUniform1i(lookLocation_, GL_TRUE);
+        setVector(lookTintLocation_, {1, 1, 1});
+        glUniform4f(lookAmbientLocation_, look_->ambient.x, look_->ambient.y, look_->ambient.z, look_->ambientStrength);
+        setVector(lookBounceLocation_, {look_->ambient.x * .44f + look_->ground.x * .65f,
+                                      look_->ambient.y * .43f + look_->ground.y * .65f,
+                                      look_->ambient.z * .52f + look_->ground.z * .65f});
+        setVector(actorRimLocation_, {});
+    }
     glUniform1i(artMoonLocation_, artMoon ? moonSlot : -1);
     if (artMoon) artMoonShadow_.bindDepthTexture(8);
     glActiveTexture(GL_TEXTURE0);
@@ -755,7 +810,8 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     const float playerRadius = std::hypot(player.halfSize.x, player.halfSize.z);
     if (!view.hidePlayer && (eyeRadius > playerRadius + nearPlane ||
         std::abs(view.eye.y - player.center.y) > player.halfSize.y + nearPlane)) {
-        if (museumArt_) {
+        if (museumArt_ || look_) {
+            if (look_) glUniform1i(useLightingLocation_, GL_TRUE);
             drawCharacter({player.center.x, player.center.y - player.halfSize.y, player.center.z},
                           player.yaw, 1.40f, overlay.playerPose, false);
         } else {
@@ -795,7 +851,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     }
     if (exhibit) {
         const auto p = exhibit->center;
-        if (museumArt_) {
+        if (museumArt_ || look_) {
             glUniform1i(useLightingLocation_, GL_TRUE);
             const float surface = p.y + exhibit->halfSize.y;
             drawSurface({{p.x, surface + 0.035f, p.z}, {0.31f, 0.035f, 0.29f}}, MeshKind::Plinth, MaterialKind::Brass);
@@ -825,7 +881,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         }
         const Vec3 feet = guard.position();
         const float yaw = guard.yaw();
-        if (museumArt_) {
+        if (museumArt_ || look_) {
             glUniform1i(useLightingLocation_, GL_TRUE);
             const CharacterPose pose = i < overlay.guardPoses.size() ? overlay.guardPoses[i] : CharacterPose{};
             drawCharacter(feet, yaw, 1.72f, pose, true);
@@ -839,13 +895,16 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     }
     if (postProcessing_) {
         postProcess_.composite(view, cameraFocal, cameraNear, cameraFar, postEffects_.ambientOcclusion,
-                               museumArt_ && moon != scene.lights.end(), moon != scene.lights.end() ? moon->direction : Vec3{});
+                               museumArt_ && moon != scene.lights.end(), moon != scene.lights.end() ? moon->direction : Vec3{}, look_);
+        if (look_ && outline_) postProcess_.outline(cameraNear, cameraFar);
         shadowPass_.bindDepthTexture();
     }
     bool lampBeam = false;
     for (int i = 0; i < maxExposureLights; ++i) {
         auto& beam = visualLights[i];
-        beam.enabled = beam.enabled && !beam.directional && (beam.volumetric || i == primarySlot);
+        const bool handLight = look_ && beam.handheld;
+        beam.enabled = beam.enabled && !beam.directional && (beam.volumetric || i == primarySlot || handLight);
+        if (look_ && beam.enabled && beam.color.x > beam.color.z) beam.color = {1, .69f, .36f};
         lampBeam = lampBeam || (beam.enabled && beam.intensity > 0.0f);
     }
     const bool monitorBeam = std::any_of(scene.lights.begin() + maxExposureLights, scene.lights.end(),
@@ -853,7 +912,8 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     if (volumetricLighting_ && (lampBeam || monitorBeam)) {
         volumetricPass_.draw(width, height, view, visualLights, matrices, cameraFocal, cameraNear, cameraFar,
                              postProcessing_ ? postProcess_.sceneDepth() : 0,
-                             museumArt_ && postProcessing_ ? 0.21f : postProcessing_ ? 0.26f : 1.0f);
+                             look_ ? 0.028f : museumArt_ && postProcessing_ ? 0.21f : postProcessing_ ? 0.26f : 1.0f,
+                             look_.has_value());
         shader_.bind();
     }
     if (postProcessing_) {
@@ -873,7 +933,11 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     glUniform1i(useLightingLocation_, geometryPreview_ ? GL_FALSE : GL_TRUE);
     drawGlass(surfaces, view.eye.y);
     if (overlay.particles) drawParticles(*overlay.particles, view);
-    if (postProcessing_) postProcess_.present(postEffects_);
+    if (postProcessing_) {
+        auto effects = postEffects_;
+        if (scene.look && !look_) effects.bloom = false;
+        postProcess_.present(effects, look_);
+    }
 }
 
 void Renderer::verifyCratePixels(int occupiedX, int vacantX, int y, float brightness) const {
