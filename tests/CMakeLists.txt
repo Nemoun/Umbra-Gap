@@ -71,6 +71,7 @@ set_tests_properties(m27a_geometry PROPERTIES TIMEOUT 30)
 
 find_program(UMBRA_NODE node)
 if(UMBRA_NODE)
+    add_test(NAME m30b_gallery_textures COMMAND "${UMBRA_NODE}" "${CMAKE_SOURCE_DIR}/tools/author-night-textures.js" --check)
     add_test(NAME m27a_generated_level COMMAND "${UMBRA_NODE}" "${CMAKE_SOURCE_DIR}/tools/author-level-v2.js" --check)
 endif()
 

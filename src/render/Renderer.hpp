@@ -167,6 +167,7 @@ private:
     int artMoonLocation_;
     int printedLocation_;
     int courtyardGroundLocation_;
+    int worldPavingLocation_;
     int surfaceLocation_;
     int lookLocation_;
     int lookTintLocation_;

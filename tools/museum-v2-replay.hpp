@@ -863,9 +863,36 @@ void captureLook(Application& app, const std::filesystem::path& directory, const
         {"06-loading", {29.7f, 2.1f, -53.02f}, {8, 1.0f, -51.55f}, at(27, 52.8f), -1.57f},
     };
     const Shot galleryShots[] = {
+        {"gallery-entry", {}, {}, at(25.96f,29.25f), -1.57f},
+        {"gallery-turn", {}, {}, at(25.96f,33.85f), 0},
+        {"gallery-corner", {23.9f,1.6f,-24.35f}, {26.2f,1.89f,-21.45f}, at(23.9f,24.35f), 2.47f},
+        {"gallery-inlay", {24.8f,1.6f,-25.43f}, {21.1f,.1f,-24.4f}, at(24.8f,25.43f), -1.8f},
         {"gallery-floor", {25.9f, 1.60f, -29.8f}, {25.0f, .12f, -31.25f}, at(25.9f, 29.8f), 0},
         {"gallery-wall", {25.52f, 1.60f, -31.8f}, {26.78f, 1.43f, -33.2f}, at(25.52f, 31.8f), 0},
         {"gallery-raking", {23.25f, 1.60f, -24.45f}, {15.0f, 1.1f, -23.50f}, at(23.25f, 24.45f), 0},
+    };
+    const Shot rolloutShots[] = {
+        {"approach", {9.8, 1.55, -11.9}, {11.95, 1.98, -17}, at(9.8, 11.9), 0},
+        {"facade", {5.75, 1.58, -17}, {12, 2.27, -17}, at(5.75, 17), 0},
+        {"wing", {8.45, 1.62, -20.9}, {12, 1.98, -23.2}, at(8.45, 20.9), 0},
+        {"walk", {-30.5, 1.6, -4.4}, {-15, 1.25, -4.3}, at(-30.5, 4.4), 0},
+        {"pool", {-26.4, 2, -4.13}, {-24.1, 0.64, -1.4}, at(-26.4, 4.13), 0},
+        {"post", {6.12, 1.6, -3.24}, {9.9, 1.3, -1.42}, at(6.12, 3.24), 0},
+        {"garden", {8.74, 1.58, -13.35}, {4, 1.45, -20}, at(8.74, 13.35), 0},
+        {"foyer", {13.25, 1.6, -17}, {17.8, 1.04, -16.1}, at(13.25, 17), 0},
+        {"foyer-side", {15.45, 1.55, -14.38}, {20.5, 1.37, -11.6}, at(15.45, 14.38), 0},
+        {"porch", {28.3, 1.58, -18}, {35.6, 1.21, -15.2}, at(28.3, 18), 0},
+        {"studio", {33.2, 1.6, -22.75}, {31.2, 1.02, -26.9}, at(33.2, 22.75), 0},
+        {"workbench", {36.1, 1.52, -29.3}, {38.6, 1, -27.32}, at(36.1, 29.3), 0},
+        {"control", {30.07, 1.58, -40.34}, {27, 1.27, -42.7}, at(30.07, 40.34), 0},
+        {"case", {25.1, 1.62, -45.4}, {23.86, 1.04, -42.5}, at(25.1, 45.4), 0},
+        {"exhibit", {17.6, 1.55, -39.48}, {13.5, 1.6, -44.1}, at(17.6, 39.48), 0},
+        {"freight", {29.7, 1.58, -53}, {8, 1.2, -52.63}, at(29.7, 53), 0},
+        {"w8", {9.9,1.55,-7.34}, {8,1.42,-9.62}, at(9.9,7.34),0},
+        {"garden-path", {9.8,1.55,-11.64}, {10.33,.42,-14.6}, at(9.8,11.64),0},
+        {"apron", {25.8,1.55,-46.97}, {29,.35,-48.65}, at(25.8,46.97),0},
+        {"return", {2,1.6,-21.5}, {12,2.47,-24}, at(2,21.5),0},
+        {"rack", {21.8, 1.59, -49.78}, {16, 1.03, -47.8}, at(21.8, 49.78), 0},
     };
     const Shot portalShots[] = {
         {"approach", {9.8f,1.55f,-11.9f}, {11.95f,1.98f,-17}, at(9.8f,11.9f), .4f},
@@ -891,8 +918,11 @@ void captureLook(Application& app, const std::filesystem::path& directory, const
         {"fountain-close", {-25.95f, 1.68f, -3.48f}, {-24.10f, .84f, -1.40f}, at(-25.95f, 3.48f), 1.57f},
     };
     const auto draw = [&](const Shot& shot, const std::string& name, bool hidePlayer, bool hideGuards) {
-        auto view = camera(shot);
-        view.hidePlayer = hidePlayer;
+        const bool entry = sample == "gallery" && (std::string_view(shot.name) == "gallery-entry" ||
+            std::string_view(shot.name) == "gallery-turn");
+        if (entry) app.camera_.face(shot.yaw);
+        auto view = entry ? app.currentView(app.playerTransform()) : camera(shot);
+        view.hidePlayer = hidePlayer && !entry;
         auto scene = app.world_.snapshot();
         scene.lights = app.activeLights();
         const auto player = app.playerTransform();
@@ -929,6 +959,8 @@ void captureLook(Application& app, const std::filesystem::path& directory, const
         }
         if (sample == "gallery") {
             for (const auto& shot : galleryShots) capture(shot, after);
+        } else if (sample == "rollout") {
+            for (const auto& shot : rolloutShots) capture(shot, after);
         } else if (sample == "portal") {
             for (const auto& shot : portalShots) capture(shot, after);
         } else if (sample == "lawn") {

@@ -82,6 +82,10 @@ constexpr struct Surface {
     {0.78f, 0.00f, 1.00f, 0.0f},   // Night wood
     {0.56f, 0.00f, 1.00f, 0.72f},  // Gallery stone and recessed grout
     {0.68f, 0.00f, 0.82f, 0.62f},  // Outdoor paving between the lawns
+    {0.49f, 0.00f, 0.25f, 0.83f},  // Four metres of staggered gallery stone
+    {0.63f, 0.00f, 0.25f, 0.77f},  // Workshop floorboards
+    {0.79f, 0.00f, 0.25f, 0.81f},  // Loading bay concrete
+    {0.72f, 0.00f, 0.25f, 0.67f},  // Outdoor stone and lawn
 };
 static_assert(std::size(surfaces) == materialNames.size());
 }
@@ -186,7 +190,8 @@ void ArtAssets::drawDecoration(const std::string& name, const std::vector<Instan
     auto& mesh = decorations_[name];
     if (!mesh.array) {
         const bool fountainPart = name == "fountain-water" || name == "fountain-basin";
-        const auto folder=root_ / "models" / (name=="bevel" || name=="grass-tuft" || name=="moon-portal" || fountainPart ? "" : "imported");
+        const auto folder=root_ / "models" / (name=="bevel" || name=="grass-tuft" || name=="moon-portal" ||
+            name=="gallery-trim" || name.rfind("trim-",0)==0 || fountainPart ? "" : "imported");
         loadMesh(mesh,folder / (name+".obj"),!fountainPart);
     }
     if (!instances_) glGenBuffers(1,&instances_);
@@ -209,7 +214,8 @@ const ArtAssets::Material& ArtAssets::material(MaterialKind kind) const {
     if (!material.normal) {
         const auto root = root_ / "textures";
         const std::string name = kind == MaterialKind::SatinBrass ? "brass" :
-            kind == MaterialKind::CourtyardGround ? "gallery-tile" : materialNames[index];
+            kind == MaterialKind::CourtyardGround ? "gallery-tile" :
+            kind == MaterialKind::GardenPath ? "gallery-ashlar" : materialNames[index];
         if (!material.albedo) material.albedo = loadTexture(root / (name + ".tga"), true);
         const bool printed = kind == MaterialKind::ExhibitLabel || kind == MaterialKind::FreightLabel;
         const bool flat = kind == MaterialKind::NightTile || kind == MaterialKind::NightPanel ||

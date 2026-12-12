@@ -17,18 +17,20 @@ const styles = {
 };
 // Floor, lower wall, upper wall, baseboard, opening trim, and wall-band height.
 const finishes = {
-    A: ['courtyard-ground', 'sandstone', 'limestone', 'slate', 'limestone', .48],
-    B: ['courtyard-ground', 'sandstone', 'limestone', 'slate', 'limestone', .48],
-    C: ['gallery-tile', 'teal-panel', 'plaster', 'slate', 'limestone', 1.13],
-    D: ['gallery-tile', 'slate', 'plaster', 'charcoal', 'limestone', .96],
-    F: ['timber', 'timber', 'plaster', 'slate', 'timber', 1.02],
-    G: ['gallery-tile', 'teal-panel', 'plaster', 'slate', 'limestone', 1.13],
-    H: ['gallery-tile', 'teal-panel', 'plaster', 'slate', 'limestone', 1.13],
-    I: ['limestone', 'slate', 'plaster', 'charcoal', 'slate', .98],
+    A: ['garden-path', 'sandstone', 'limestone', 'slate', 'limestone', .48],
+    B: ['garden-path', 'sandstone', 'limestone', 'slate', 'limestone', .48],
+    C: ['gallery-ashlar', 'teal-panel', 'plaster', 'slate', 'limestone', 1.13],
+    D: ['gallery-ashlar', 'slate', 'plaster', 'charcoal', 'limestone', .96],
+    F: ['workshop-planks', 'timber', 'plaster', 'slate', 'timber', 1.02],
+    G: ['gallery-ashlar', 'teal-panel', 'plaster', 'slate', 'limestone', 1.13],
+    H: ['gallery-ashlar', 'teal-panel', 'plaster', 'slate', 'limestone', 1.13],
+    I: ['loading-slab', 'slate', 'plaster', 'charcoal', 'slate', .98],
 };
 function buildGeometry(regions, doors, windows, fixtures, overrides = new Map(), additions = [], stylized = false) {
     const entities = [];
     const entityIds = new Set();
+    const gallerySpans = [];
+    const regionalSpans = {};
     const finishCounts = new Map();
     function box(id, label, x0, x1, n0, n1, y0, y1, style, extra = {}) {
         if (entityIds.has(id) || !Number.isInteger(id) || id < 1) throw Error(`Invalid or duplicate ID: ${label} (${id})`);
@@ -119,6 +121,19 @@ function buildGeometry(regions, doors, windows, fixtures, overrides = new Map(),
                 for (const side of owners) {
                     const [, lower, upper, base, trim, band] = finishes[side.region.annexOf ?? side.region.name];
                     const face = side.outside < 0 ? b : a;
+                    // The west elevation beyond the garden wall still rises above its coping.
+                    if (side.region.name === 'G' && axis === 'X' && coordinate === 12 && !shared && y1>2.8)
+                        regionalSpans.B.push({axis,plane:a,inward:-1,start,end,low:Math.max(2.8,y0),high:y1,returnWall:true});
+                    if (side.region.name === 'G') gallerySpans.push({
+                        axis, plane:face, inward:-side.outside, start, end, low:y0, high:y1
+                    });
+                    else {
+                        const room = side.region.annexOf ?? side.region.name;
+                        const top = room === 'B' && axis === 'X' && face > 11 ? y1 : Math.min(side.region.height,y1);
+                        if (top > y0) (regionalSpans[room] ??= []).push({
+                            axis, plane:face, inward:-side.outside, start, end, low:y0, high:top
+                        });
+                    }
                     const finish = (from, to, bottom, top, thickness, material) =>
                         wallFinish(side.region, axis, face, -side.outside, from, to,
                             Math.max(y0, bottom), Math.min(y1, top), thickness, material);
@@ -160,9 +175,29 @@ function buildGeometry(regions, doors, windows, fixtures, overrides = new Map(),
     }
     for (const [id, label, ...shape] of fixtures) {
         const replacement = overrides.get(id);
+        if (stylized && /^G-W0[34]/.test(label) && shape[6] === 'wall') {
+            const [start,end,south,north,low,high] = shape;
+            for (const inward of [-1,1]) gallerySpans.push({axis:'N', plane:inward<0?south:north,
+                inward,start,end,low,high,internal:true});
+        }
+        if (stylized && /^(A-W0|D-W0|H-Booth|I-W0|I-Observation-End|I-Baffle)/.test(label) && shape[6]==='wall') {
+            const [x0,x1,n0,n1,low,high] = replacement ?? shape;
+            const vertical = x1-x0 < n1-n0;
+            for (const inward of [-1,1]) regionalSpans[label[0]].push({
+                axis:vertical?'X':'N', plane:vertical?(inward<0?x0:x1):(inward<0?n0:n1),
+                start:vertical?n0:x0, end:vertical?n1:x1, low,high,inward,internal:true
+            });
+        }
         box(id, label, ...(replacement ? [...replacement, shape[7]] : shape));
     }
-    for (const fixture of additions) box(...fixture);
+    for (const fixture of additions) {
+        box(...fixture);
+        const [, label, west, east, start, end, low, high] = fixture;
+        if (stylized && /^W8-Guard-(Sill|Header)$/.test(label)) {
+            for (const inward of [-1,1]) regionalSpans.A.push({axis:'X', plane:inward<0?west:east,
+                inward,start,end,low,high,window:true});
+        }
+    }
 
     const spawn = ([x, north, yaw]) => ({ position: [x, 0, -north], yaw });
     const geometryFor = id => entities.filter(entity => entity.id >= id && entity.id < id + 500).map(entity => entity.id);
@@ -183,15 +218,35 @@ function buildGeometry(regions, doors, windows, fixtures, overrides = new Map(),
         if (!entityIds.has(reference)) throw Error(`Missing referenced entity ${reference}`);
     }
     if (!entities.some(entity => entity.id === level.objective.exhibit && entity.exhibit)) throw Error('Invalid exhibit reference');
-    return { level, geometryFor };
+    return { level, geometryFor, gallerySpans, regionalSpans };
 }
 
 const { level } = buildGeometry(regions, doors, windows, fixtures);
 const json = `${JSON.stringify({ levels: { 'museum-v2': level } }, null, 2)}\n`;
 const playRegions = [...regions, play.observationRoom];
-const { level: playLevel, geometryFor } = buildGeometry(playRegions, [...doors, play.observationDoor],
+const { level: playLevel, geometryFor, gallerySpans, regionalSpans } = buildGeometry(playRegions, [...doors, play.observationDoor],
     [...windows, play.observationWindow], fixtures, play.overrides, play.geometry, true);
+const trimFile = path.join(__dirname, '../assets/models/gallery-trim.obj');
+const trim = require('./author-gallery-trim')(gallerySpans);
+if (playLevel.entities.concat(Object.values(decorations).flat()).some(e=>e.id===8900))
+    throw Error('Gallery trim id already used');
+playLevel.entities.push({id:8900,position:trim.center.map(round),halfSize:trim.half.map(round),
+    brightness:1,collision:'none',visualOnly:true,
+    decoration:{mesh:'gallery-trim',palette:5,swatch:-1,batch:4,maxDistance:40}});
 const connected = ['A', 'B', 'C', 'D', 'F', 'G', 'H', 'I'];
+const regionalFiles = new Map();
+for (const [room, spans] of Object.entries(regionalSpans)) {
+    const palette = connected.indexOf(room);
+    const id = 8901 + palette;
+    const mesh = 'trim-' + room.toLowerCase();
+    if (palette<0 || playLevel.entities.concat(Object.values(decorations).flat()).some(e=>e.id===id))
+        throw Error('Invalid regional trim: '+room);
+    const model = require('./author-gallery-trim')(spans, require('./author-regional-trim')(room));
+    regionalFiles.set(path.join(path.dirname(trimFile),mesh+'.obj'), model.obj);
+    playLevel.entities.push({id,position:model.center.map(round),halfSize:model.half.map(round),
+        brightness:1,collision:'none',visualOnly:true,
+        decoration:{mesh,palette,swatch:-1,batch:4,maxDistance:60}});
+}
 const regionsAt = name => playRegions.filter(entry => entry.name === name || entry.annexOf === name);
 function boundsFor([x0, x1, n0, n1], height) {
     return {
@@ -260,10 +315,15 @@ const playable = {
 };
 const playJson = `${JSON.stringify({ levels: { 'museum-v2-play': playable } }, null, 2)}\n`;
 if (process.argv[2] === '--check' && process.argv.length === 3) {
+    for (const [file,obj] of regionalFiles)
+        if (fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n') !== obj) throw Error('Regenerate '+file);
+    if (fs.readFileSync(trimFile,'utf8').replace(/\r\n/g,'\n') !== trim.obj) throw Error('Regenerate gallery-trim.obj');
     if (fs.readFileSync(portalFile,'utf8').replace(/\r\n/g,'\n') !== portal.obj) throw Error('Regenerate moon-portal.obj');
     if (fs.readFileSync(output, 'utf8').replace(/\r\n/g, '\n') !== json) throw Error('Regenerate museum-v2.json');
     if (fs.readFileSync(playOutput, 'utf8').replace(/\r\n/g, '\n') !== playJson) throw Error('Regenerate museum-v2-play.json');
 } else if (process.argv.length === 2) {
+    for (const [file,obj] of regionalFiles) fs.writeFileSync(file,obj);
+    fs.writeFileSync(trimFile, trim.obj);
     fs.writeFileSync(portalFile, portal.obj);
     fs.writeFileSync(output, json);
     fs.writeFileSync(playOutput, playJson);

@@ -226,6 +226,7 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       artMoonLocation_(shader_.uniformLocation("uArtMoon")),
       printedLocation_(shader_.uniformLocation("uPrinted")),
       courtyardGroundLocation_(shader_.uniformLocation("uCourtyardGround")),
+      worldPavingLocation_(shader_.uniformLocation("uWorldPaving")),
       surfaceLocation_(shader_.uniformLocation("uSurface")),
       lookLocation_(shader_.uniformLocation("uRegionalLook")),
       lookTintLocation_(shader_.uniformLocation("uLookTint")),
@@ -338,9 +339,13 @@ void Renderer::drawSurface(const Transform& transform, MeshKind mesh, MaterialKi
         glBindTexture(GL_TEXTURE_2D, surface.normal);
         glActiveTexture(GL_TEXTURE0);
         glUniform1i(printedLocation_, material == MaterialKind::ExhibitLabel || material == MaterialKind::FreightLabel);
-        glUniform1i(courtyardGroundLocation_, material == MaterialKind::CourtyardGround);
-        const bool masked = material == MaterialKind::Porcelain || material == MaterialKind::Brass ||
+        const bool garden = material == MaterialKind::GardenPath;
+        const bool paving = garden || material == MaterialKind::WorkshopPlanks || material == MaterialKind::LoadingSlab;
+        glUniform1i(worldPavingLocation_, paving);
+        glUniform1i(courtyardGroundLocation_, garden || material == MaterialKind::CourtyardGround);
+        const bool masked = paving || material == MaterialKind::Porcelain || material == MaterialKind::Brass ||
                             material == MaterialKind::Marble || material == MaterialKind::GalleryTile ||
+                            material == MaterialKind::GalleryAshlar ||
                             material == MaterialKind::CourtyardGround;
         glUniform1i(roughnessMaskLocation_, masked && roughnessMasks_ && !roughnessOverride_);
         glUniform4f(surfaceLocation_, roughnessOverride_ ? 0.72f : surface.roughness, surface.metalness,

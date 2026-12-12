@@ -102,3 +102,14 @@ P1.1 无新增游戏资源或第三方库。
 |---|---|---|---|---|
 | [月相门楼](../assets/models/moon-portal.obj) | [项目生成脚本](../tools/author-portal.js) | 项目原创，未单独授权 | D2 立面、门扇、铺装 | 程序生成，复用 P4 色板，无新增第三方贴图 |
 | [四组对照图](explain/M30a.md) | [回放机位](../tools/museum-v2-replay.hpp) | 项目截图，画面中各资源沿用原许可 | 入口验收 | 帧缓冲转 PNG，未修图 |
+
+### M30b · 主展厅样板
+
+| 名称 | 来源 | 许可 | 用途 | 修改 |
+|---|---|---|---|---|
+| [展厅饰线与嵌饰](../assets/models/gallery-trim.obj) | [项目脚本](../tools/author-gallery-trim.js) | 项目原创，未单独授权 | G 护墙、檐线、角柱、拼花 | 原创几何，复用已有色板 |
+| gallery-ashlar 与 gallery-ashlar-normal | [贴图生成脚本](../tools/author-night-textures.js) | 项目原创，未单独授权 | G 错缝石板 | 原创颜色及法线图，粗糙度存入 Alpha |
+| [七组对照](explain/M30b.md) | [回放夹具](../tools/museum-v2-replay.hpp) | 项目截图，画面内资产沿用原许可 | 样板验收 | 帧缓冲转 PNG，无修图 |
+| M30b-2～6 trim-{a,b,c,d,f,h,i}.obj | [区域脚本](../tools/author-regional-trim.js)、[截面生成器](../tools/author-gallery-trim.js) | 项目原创，未单独授权 | 墙面、立面及地面嵌饰 | 新建，沿用 P4 色板 |
+| workshop-planks、loading-slab 及对应 -normal.tga | [贴图脚本](../tools/author-night-textures.js) | 项目原创，未单独授权 | 木板、混凝土 | 新建四张 TGA；室外复用原 gallery-ashlar |
+| [推广对照及数据](shots/M30b-rollout/index.md) | [回放夹具](../tools/museum-v2-replay.hpp) | 项目截图和实测数据，画面内资产沿用原许可 | M30b-2～6 验收 | 帧缓冲转 PNG，无修图 |

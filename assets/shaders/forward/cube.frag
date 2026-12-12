@@ -28,6 +28,7 @@ uniform int uArtMoon;
 uniform sampler2DArray uMoonDepth;
 uniform bool uPrinted;
 uniform bool uCourtyardGround;
+uniform bool uWorldPaving;
 uniform bool uRoughnessMask;
 uniform samplerCube uGallery;
 uniform vec4 uGalleryProbe;
@@ -122,6 +123,19 @@ vec3 courtyardSurface(vec2 p, vec3 stone, inout float roughness, inout vec4 reli
                   (1.0 - smoothstep(.3, .95, length(fwidth(patch))));
     vec3 grass = vec3(.034, .078, .044) * (1.0 + .32*mottle + .26*blade*(seed + .25));
     vec3 earth = vec3(.071, .054, .041) * (1.0 + .17*mottle);
+    if (uWorldPaving) {
+        // Follow the real path through bends. Break up the outer gravel edge into mossy pockets.
+        float along = p.x < 5.0 ? p.x : p.y;
+        float curb = smoothstep(1.14,1.17,distanceToPath)*(1.0-smoothstep(1.30,1.32,distanceToPath));
+        float gap = smoothstep(.0,.04,abs(fract(along*1.6)-.5));
+        stone = mix(stone, vec3(.22,.204,.17)*(.52+.48*gap+.1*mottle), curb);
+        float chip = groundHash(floor(p*22.0));
+        float gravel = smoothstep(1.31,1.39,distanceToPath)*(1.0-smoothstep(1.46,1.68,edge));
+        earth = mix(earth, mix(vec3(.05,.083,.037),vec3(.17,.15,.118),chip), gravel);
+        lawn *= smoothstep(1.33,1.46,distanceToPath);
+        soil = max(soil*(1.0-curb),gravel);
+        relief.xyz = mix(relief.xyz,vec3(.5,.5,1.0),curb);
+    }
     roughness = mix(roughness, .95, soil);
     relief.xyz = mix(relief.xyz, vec3(.5, .5, 1.0), soil);
     return mix(mix(stone, earth, soil), grass, lawn);
@@ -168,7 +182,14 @@ void main() {
         }
     } else if (uUseMaterial) {
         vec2 uv = uPrinted ? clamp(vPanelPosition * 0.5 + 0.5, 0.002, 0.998) : vMaterialUv * uSurface.z;
-        if (uCourtyardGround) uv = vWorldPosition.xz * vec2(1.0, -1.0) * uSurface.z;
+        if (uCourtyardGround || uWorldPaving) {
+            vec2 metres = vWorldPosition.xz * vec2(1.0, -1.0);
+            uv = metres * uSurface.z;
+            if (uCourtyardGround && uWorldPaving) {
+                float garden = smoothstep(11.0, 12.5, metres.y);
+                uv += garden * .044 * (vec2(groundNoise(metres), groundNoise(metres.yx + 3.0)) - .5);
+            }
+        }
         baseColor = texture(uAlbedo, uv).rgb * mix(0.72, 1.0, uBrightness);
         vec4 detail = texture(uNormalMap, uv);
         if (uRoughnessMask) roughness = clamp(detail.a, 0.08, 1.0);

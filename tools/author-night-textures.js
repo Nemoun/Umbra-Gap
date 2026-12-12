@@ -31,7 +31,7 @@ const finishes = {
 
 const byte = value => Math.round(Math.max(0, Math.min(255, value)));
 
-function writeTexture(name, channels, sample) {
+function writeTexture(name, channels, sample, size = 256) {
     const file = path.join(__dirname, '../assets/textures', `${name}.tga`);
     const pixels = Buffer.alloc(18 + size * size * channels);
     pixels[2] = 2;
@@ -91,3 +91,59 @@ writeTexture('gallery-tile-normal', 4, (u, v) => {
     const scale = 127.5 / Math.hypot(x, y, 1);
     return [127.5 + x * scale, 127.5 + y * scale, 127.5 + scale, 255 * stone(u, v).roughness];
 });
+
+// M30b. A four-metre repeat keeps the same 256 texels/m as the 1 m gallery tile.
+// Offset every other course by half a block. The even row count closes the seam.
+const resolution = 1024;
+const elevation = new Float32Array(resolution ** 2);
+const finish = new Uint8Array(elevation.length);
+writeTexture('gallery-ashlar', 3, (u,v) => {
+    const row = Math.floor(v*6);
+    const x = u*4 + .5*(row%2);
+    const col = Math.floor(x)%4;
+    const key = row*4+col;
+    const edge = Math.min(.5-Math.abs(cycle(x)-.5), (.5-Math.abs(cycle(v*6)-.5))*2/3);
+    const bevel = Math.min(1, Math.max(0,(edge-.002)/.012));
+    const smooth = bevel*bevel*(3-2*bevel);
+    const drift = Math.sin(key*39.31);
+    const vein = Math.sin(turn*(5*u-7*v+.21*Math.cos(turn*(3*u+v))+.046*Math.sin(turn*(14*u+5*v)))+key);
+    const fleck = Math.pow(Math.max(0,vein),12);
+    const value = 78+smooth*(56+8*drift+6*fleck+2*vein);
+    const i = Math.floor(v*resolution)*resolution+Math.floor(u*resolution);
+    elevation[i] = smooth*(.0032+.00022*vein);
+    finish[i] = 225-smooth*(99+12*drift+10*fleck);
+    return [value+9+3*drift,value+6,value-3];
+}, resolution);
+writeNormal('gallery-ashlar');
+function writeNormal(name) {
+    writeTexture(name+'-normal',4,(u,v)=>{
+        const x=Math.floor(u*resolution), y=Math.floor(v*resolution);
+        const h=(a,b)=>elevation[((b+resolution)%resolution)*resolution+(a+resolution)%resolution];
+        const dx=(h(x-1,y)-h(x+1,y))*resolution/8;
+        const dy=(h(x,y-1)-h(x,y+1))*resolution/8;
+        const k=127.5/Math.hypot(dx,dy,1);
+        return [127.5+k*dx,127.5+k*dy,127.5+k,finish[y*resolution+x]];
+},resolution);
+}
+
+// Four metre sheets. Use the same joint profile for the colour, relief and finish.
+for(const wood of [true,false]) {
+    const name=wood?'workshop-planks':'loading-slab';
+    writeTexture(name,3,(u,v)=>{
+        const rows=wood?16:2;
+        const y=v*rows, row=Math.floor(y), x=u*2+(wood?.25*(row%4):0);
+        const seed=Math.sin(13*row+Math.floor(x)%2*57);
+        const edge=Math.min(2*Math.min(cycle(x),1-cycle(x)),4/rows*Math.min(cycle(y),1-cycle(y)));
+        const t=Math.min(1,Math.max(0,(edge-.002)/(wood?.007:.014)));
+        const bevel=t*t*(3-2*t);
+        const i=Math.floor(v*resolution)*resolution+Math.floor(u*resolution);
+        const grain=Math.sin(turn*(v*76+.47*Math.sin(turn*u+seed)+.12*Math.cos(turn*3*u))+seed*8);
+        const fleck=Math.sin(turn*(49*u+73*v))*Math.sin(turn*(83*u-19*v));
+        const scuff=Math.max(0,Math.sin(turn*(u*3-v*7)))**16 * Math.max(0,fleck);
+        elevation[i]=bevel*((wood?.0022:.004)+.00028*(wood?grain:fleck));
+        finish[i]=226-bevel*((wood?72:30)+seed*10+scuff*23);
+        const k=bevel*(1+seed*.067+(wood?.046*grain:.039*fleck)-.09*scuff);
+        return wood?[66+101*k,45+72*k,36+42*k]:[68+59*k,72+64*k,80+69*k];
+    },resolution);
+    writeNormal(name);
+}
