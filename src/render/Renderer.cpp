@@ -233,6 +233,9 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       lookAmbientLocation_(shader_.uniformLocation("uLookAmbient")),
       lookBounceLocation_(shader_.uniformLocation("uLookBounce")),
       actorRimLocation_(shader_.uniformLocation("uActorRim")),
+      finishLocation_(shader_.uniformLocation("uFinish")),
+      finishOptionsLocation_(shader_.uniformLocation("uFinishOptions")),
+      breezeLocation_(shader_.uniformLocation("uBreeze")),
       decoratingLocation_(shader_.uniformLocation("uDecorating")),
       decorEmissionSwatchLocation_(shader_.uniformLocation("uDecorEmissionSwatch")),
       fountainWaterLocation_(shader_.uniformLocation("uFountainWater")),
@@ -246,6 +249,7 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
     glUniform1i(debugDepthLocation, 0);
     shader_.bind();
     glUniform1i(shader_.uniformLocation("uDecorPalette"), 9);
+    glUniform1i(shader_.uniformLocation("uLayers"), 10);
     glUniform1i(shader_.uniformLocation("uAlbedo"), 5);
     glUniform1i(shader_.uniformLocation("uNormalMap"), 6);
 
@@ -292,6 +296,7 @@ void Renderer::prepareGeometry(int width, int height, const CameraView& view, bo
     glUniform1i(useLightingLocation_, GL_FALSE);
     glUniform1i(useMaterialLocation_, GL_FALSE);
     glUniform1i(decoratingLocation_, GL_FALSE);
+    glUniform1i(finishLocation_, -1);
     glUniform1i(lookLocation_, GL_FALSE);
     setVector(cameraLocation_, view.eye);
     glUniform4f(environmentLocation_, 0, 0, 0, 0);
@@ -331,6 +336,25 @@ void Renderer::drawSurface(const Transform& transform, MeshKind mesh, MaterialKi
     glUniform1f(brightnessLocation_, brightness);
     setVector(tintLocation_, {1.0f, 1.0f, 1.0f});
     if (look_) setVector(lookTintLocation_, tint);
+    if (look_ && pbrEnabled_) {
+        int layer = -1;
+        switch (material) {
+        case MaterialKind::GalleryAshlar: layer = 0; break;
+        case MaterialKind::Plaster: layer = 1; break;
+        case MaterialKind::NightWood:
+        case MaterialKind::Timber: layer = 2; break;
+        case MaterialKind::WorkshopPlanks: layer = 3; break;
+        case MaterialKind::LoadingSlab: layer = 4; break;
+        case MaterialKind::Slate: layer = 5; break;
+        case MaterialKind::Limestone:
+        case MaterialKind::Sandstone: layer = 6; break;
+        case MaterialKind::Steel: layer = 7; break;
+        case MaterialKind::GardenPath: layer = 8; break;
+        case MaterialKind::TealPanel: layer = 2; break;
+        default: break;
+        }
+        glUniform1i(finishLocation_, layer);
+    }
     if (textured) {
         glActiveTexture(GL_TEXTURE5);
         const auto& surface = art_.material(material);
@@ -579,6 +603,34 @@ void Renderer::drawDecorations(const SceneBoxes& boxes, const CameraView& view, 
             {std::cos(p.yaw),std::sin(p.yaw),(d.palette+.5f)/8,
              d.swatch < 0 ? -1.0f : (d.swatch+.5f)/32}});
     }
+    // Seed small clusters around the authored planting sites, without adding scene boxes.
+    // Cull using an expanded bound, then taper the height before the last visible metre.
+    if (pbrEnabled_ && decorationBatch_ >= 1) {
+        for (const auto& box : boxes) {
+            if (!box.decoration || box.decoration->mesh != "grass-tuft") continue;
+            const auto& p = box.transform.center;
+            const Vec3 delta{p.x-view.eye.x,p.y-view.eye.y,p.z-view.eye.z};
+            if (dot(delta,delta) > 15*15 || !intersectsCamera({p,{2,.22f,2},0},view,aspect)) continue;
+            auto& grass = groups[{"grass-tuft",-1}];
+            for (int i = 1; i <= 76; ++i) {
+                const float angle = i * 2.399963f + p.x;
+                const float radius = std::sqrt(i / 76.f);
+                const float x = p.x + 1.62f * radius * std::cos(angle);
+                const float n = -p.z + .86f * radius * std::sin(angle);
+                if (x < -31.8f || n < .19f || n > 24.8f || x > 11.7f ||
+                    (n < 11 && (n > 6.82f || (n > 2.05f && n < 5.87f))) ||
+                    (n > 11 && x > 7.92f && n < 19.6f) ||
+                    (x+24.1f)*(x+24.1f)+(n-1.4f)*(n-1.4f)<2.15f) continue;
+                const Vec3 offset{x-view.eye.x,-view.eye.y,-n-view.eye.z};
+                const float fade = std::min(1.f, (13.f - std::sqrt(dot(offset,offset))) / 3.f);
+                if (fade <= .05f) continue;
+                const float h = (.052f + .019f * std::sin(angle*7)) * fade;
+                const float w = .19f + .054f * std::cos(angle*13);
+                grass.push_back({{x,h-.002f,-n},{w,h,w*.8f},{std::cos(angle),std::sin(angle),
+                                 (box.decoration->palette+.5f)/8,(12.5f+i%3)/32}});
+            }
+        }
+    }
     if (groups.empty()) return;
     glUniform1i(decoratingLocation_,GL_TRUE);
     glUniform1i(fountainWaterLocation_, GL_FALSE);
@@ -593,6 +645,15 @@ void Renderer::drawDecorations(const SceneBoxes& boxes, const CameraView& view, 
     std::vector<ArtAssets::Instance> single(1);
     for (const auto& [key, instances] : groups) {
         const auto& [name, emissiveSwatch] = key;
+        int layer = -1;
+        if (pbrEnabled_) {
+            if (name == "grass-tuft") layer = 14; // vertex wind only
+            else if (name == "moon-portal" || name == "fountain-basin") layer = 6;
+            else if (name == "trim-a" || name == "trim-b") layer = 13;
+            else if (name == "trim-i" || name == "cart") layer = 7;
+            else if (name == "gallery-trim" || name.rfind("trim-",0) == 0 || name == "bevel") layer = 15;
+        }
+        glUniform1i(finishLocation_, layer);
         glUniform1i(decorEmissionSwatchLocation_, emissiveSwatch);
         if (decorationInstancing_) art_.drawDecoration(name, instances);
         else for (const auto& instance : instances) {
@@ -600,6 +661,7 @@ void Renderer::drawDecorations(const SceneBoxes& boxes, const CameraView& view, 
             art_.drawDecoration(name, single);
         }
     }
+    glUniform1i(finishLocation_, -1);
     glDisable(GL_CULL_FACE);
     glUniform1i(decoratingLocation_,GL_FALSE);
 }
@@ -618,6 +680,7 @@ void Renderer::drawFountainWater(const SceneBoxes& boxes, const CameraView& view
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glEnable(GL_CULL_FACE);
     glDepthMask(GL_FALSE);
+    glUniform1i(finishLocation_, -1);
     glUniform1i(decoratingLocation_, GL_TRUE);
     glUniform1i(fountainWaterLocation_, GL_TRUE);
     glUniform1i(decorEmissionSwatchLocation_, -1);
@@ -940,6 +1003,14 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         glUniform4f(accentPosition_, lamp.position.x, lamp.position.y, lamp.position.z, lamp.range);
         setVector(accentRadiance_, lamp.radiance);
         glUniform4f(accentWall_, lamp.wallNormal.x, lamp.wallNormal.y, lamp.wallNormal.z, lamp.wallDistance);
+    }
+    if (look_ && pbrEnabled_) {
+        glActiveTexture(GL_TEXTURE10);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, art_.surfaceLayers());
+        glActiveTexture(GL_TEXTURE0);
+        glUniform3f(finishOptionsLocation_, normalMaps_ ? 1.f : 0.f,
+                    roughnessMasks_ ? 1.f : 0.f, roughnessOverride_ ? 1.f : 0.f);
+        glUniform1f(breezeLocation_, overlay.waterTime);
     }
     drawOpaqueBoxes(surfaces, view.eye.y, overlay.frameDisplayCover);
     drawDecorations(surfaces,view,static_cast<float>(width)/height);

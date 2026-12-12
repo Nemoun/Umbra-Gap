@@ -131,6 +131,7 @@ ArtAssets::~ArtAssets() {
     }
     glDeleteBuffers(1,&instances_);
     glDeleteTextures(1,&decorationPalette_);
+    glDeleteTextures(1,&surfaceLayers_);
 }
 
 void ArtAssets::loadMesh(Mesh& mesh, const std::filesystem::path& file, bool normalizeBounds) const {
@@ -175,6 +176,29 @@ void ArtAssets::drawMesh(MeshKind kind) const {
     if (!mesh.array) loadMesh(mesh,root_ / "models" / (std::string(meshNames[index]) + ".obj"),false);
     glBindVertexArray(mesh.array);
     glDrawArrays(GL_TRIANGLES, 0, mesh.vertices);
+}
+
+unsigned int ArtAssets::surfaceLayers() const {
+    if (surfaceLayers_) return surfaceLayers_;
+    // Layer IDs in forward/cube.frag. All four channels are linear data.
+    constexpr std::array names{"Marble012", "Plaster002", "Wood067", "WoodFloor043", "Concrete031",
+        "Concrete044D", "Concrete046", "Metal010", "PavingStones111", "Grass007", "Ground103",
+        "Gravel043", "sandy_gravel_02", "sandstone_cracks"};
+    glGenTextures(1, &surfaceLayers_);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, surfaceLayers_);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, 512, 512, names.size(), 0, GL_BGRA, GL_UNSIGNED_BYTE, nullptr);
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        const auto path = root_ / "textures/pbr" / (std::string(names[i]) + ".tga");
+        const auto image = readTga(path);
+        if (image.width != 512 || image.height != 512 || image.channels != 4)
+            throw std::runtime_error("Invalid PBR layer: " + path.u8string());
+        glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, static_cast<int>(i), 512, 512, 1,
+                        GL_BGRA, GL_UNSIGNED_BYTE, image.pixels.data());
+    }
+    glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    return surfaceLayers_;
 }
 
 unsigned int ArtAssets::decorationPalette() const {

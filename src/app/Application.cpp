@@ -1329,11 +1329,16 @@ void Application::verifyMilestone28() {
         return std::make_pair(sampleCpuExposure(scene.lights, collision_, player), gpu->exposures.at(0));
     };
     const auto baseline = compare(false, {false, false, true}, false);
+    renderer_.setSurfaceDetail(false);
+    const auto plain = compare(true, {false, true, true}, true);
+    renderer_.setSurfaceDetail(true);
     const auto styled = compare(true, {false, true, true}, true);
     const auto effectsOff = compare(true, {false, false, false}, false);
     if (baseline.first.total() < .2f) throw std::runtime_error("M28: expected a meaningful lit baseline");
     for (std::size_t i = 0; i < baseline.first.points.size(); ++i) {
         if (std::abs(baseline.first.points[i] - baseline.second.points[i]) > .06f ||
+            std::abs(plain.first.points[i] - styled.first.points[i]) > .00001f ||
+            std::abs(plain.second.points[i] - styled.second.points[i]) > .00001f ||
             std::abs(baseline.first.points[i] - styled.first.points[i]) > .00001f ||
             std::abs(baseline.second.points[i] - styled.second.points[i]) > .00001f ||
             std::abs(styled.first.points[i] - effectsOff.first.points[i]) > .00001f ||

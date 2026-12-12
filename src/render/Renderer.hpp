@@ -61,6 +61,7 @@ public:
     void setWallLamp(bool enabled) { wallLamp_ = enabled; }
     void setMuseumArt(bool enabled) { museumArt_ = enabled; }
     void setNightLook(bool enabled) { nightLookEnabled_ = enabled; }
+    void setSurfaceDetail(bool enabled) { pbrEnabled_ = enabled; }
     void setDecorationBatch(int batch) { decorationBatch_ = batch; }
     void setDecorationInstancing(bool enabled) { decorationInstancing_ = enabled; }
     void setOutline(bool enabled) { outline_ = enabled; }
@@ -138,6 +139,7 @@ private:
     bool museumArt_ = false;
     bool nightLookEnabled_ = true;
     bool outline_ = true;
+    bool pbrEnabled_ = true;
     bool decorationInstancing_ = true;
     int decorationBatch_ = 4;
     std::optional<RegionLook> look_;
@@ -174,6 +176,9 @@ private:
     int lookAmbientLocation_;
     int lookBounceLocation_;
     int actorRimLocation_;
+    int finishLocation_;
+    int finishOptionsLocation_;
+    int breezeLocation_;
     int decoratingLocation_;
     int decorEmissionSwatchLocation_;
     int fountainWaterLocation_;

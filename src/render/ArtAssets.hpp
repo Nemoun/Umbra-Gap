@@ -33,6 +33,7 @@ public:
     };
     void drawDecoration(const std::string& name, const std::vector<Instance>& instances) const;
     unsigned int decorationPalette() const;
+    unsigned int surfaceLayers() const;
     const Material& material(MaterialKind kind) const;
 
 private:
@@ -48,6 +49,7 @@ private:
     mutable std::array<Material, materialNames.size()> materials_{};
     mutable std::unordered_map<std::string,Mesh> decorations_;
     mutable unsigned int instances_ = 0;
+    mutable unsigned int surfaceLayers_ = 0;
     mutable unsigned int decorationPalette_ = 0;
 };
 }

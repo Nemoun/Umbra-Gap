@@ -917,7 +917,7 @@ void captureLook(Application& app, const std::filesystem::path& directory, const
         {"fountain-entry", {-30.5f, 1.60f, -4.4f}, {-17, .94f, -3.1f}, at(-30.5f, 4.4f), 1.57f},
         {"fountain-close", {-25.95f, 1.68f, -3.48f}, {-24.10f, .84f, -1.40f}, at(-25.95f, 3.48f), 1.57f},
     };
-    const auto draw = [&](const Shot& shot, const std::string& name, bool hidePlayer, bool hideGuards) {
+    const auto draw = [&](const Shot& shot, const std::string& name, bool hidePlayer, bool hideGuards, float wind = 0) {
         const bool entry = sample == "gallery" && (std::string_view(shot.name) == "gallery-entry" ||
             std::string_view(shot.name) == "gallery-turn");
         if (entry) app.camera_.face(shot.yaw);
@@ -926,12 +926,14 @@ void captureLook(Application& app, const std::filesystem::path& directory, const
         auto scene = app.world_.snapshot();
         scene.lights = app.activeLights();
         const auto player = app.playerTransform();
-        const auto overlay = app.sceneOverlay(scene, player);
+        auto overlay = app.sceneOverlay(scene, player);
+        overlay.waterTime += wind;
         const std::vector<GuardAI> empty;
         app.renderer_.drawLitScene(width, height, view, scene, player, false, hideGuards ? empty : app.guards_, {},
             app.world_.transform(app.world_.definition().objective), app.world_.definition().exit, overlay);
         rawFrame(directory / (name + ".bgra"));
     };
+    const bool compareFinish = beforeLevel == "M30b";
     const auto revised = app.world_.definition();
     const auto capture = [&](const Shot& shot, bool after) {
         app.player_.spawn(shot.feet, shot.yaw);
@@ -954,7 +956,8 @@ void captureLook(Application& app, const std::filesystem::path& directory, const
     }
     for (bool after : {false, true}) {
         if (!beforeLevel.empty()) {
-            app.world_.reload(after ? revised : loadLevel(std::filesystem::u8path(beforeLevel),"museum-v2-play"));
+            app.renderer_.setSurfaceDetail(!compareFinish || after);
+            app.world_.reload(after || compareFinish ? revised : loadLevel(std::filesystem::u8path(beforeLevel),"museum-v2-play"));
             app.resetPlayer();
         }
         if (sample == "gallery") {
@@ -965,6 +968,11 @@ void captureLook(Application& app, const std::filesystem::path& directory, const
             for (const auto& shot : portalShots) capture(shot, after);
         } else if (sample == "lawn") {
             for (const auto& shot : lawnShots) capture(shot, after);
+            if (after && compareFinish) {
+                // No water in this crop. Only the tuft vertices depend on the clock.
+                for (int frame=0; frame<3; ++frame)
+                    draw(lawnShots[1], "wind-"+std::to_string(frame), true, true, frame ? 1.25f : 0.f);
+            }
         } else if (sample == "lantern") {
             for (const auto& shot : lanternShots) capture(shot, after);
             measureCourtyardLantern(app, lanternMeasurements, after);

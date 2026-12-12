@@ -18,6 +18,8 @@ uniform vec3 uHalfSize;
 uniform float uBrightness;
 uniform vec3 uTint;
 uniform bool uDecorating;
+uniform int uFinish;
+uniform float uBreeze;
 
 out vec3 vColor;
 out vec3 vWorldPosition;
@@ -49,6 +51,11 @@ void main() {
     vec3 tangent = normalize(axis - normal * dot(normal, axis));
     vec3 bitangent = cross(normal, tangent);
     vWorldPosition = (uDecorating ? aInstanceCenter : uCenter) + orient(local);
+    if (uDecorating && uFinish == 14) {
+        float tip = clamp(.5 + .5*aPosition.y, 0.0, 1.0);
+        float phase = dot(aInstanceCenter.xz, vec2(.91,.46)) + 1.83*uBreeze;
+        vWorldPosition.xz += vec2(.019*sin(phase), .012*cos(phase*1.37))*tip*tip;
+    }
     gl_Position = uViewProjection * vec4(vWorldPosition, 1.0);
     vNormal = orient(normalize(aNormal / halfSize));
     vTangent = orient(tangent);

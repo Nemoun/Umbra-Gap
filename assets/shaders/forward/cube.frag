@@ -29,6 +29,9 @@ uniform sampler2DArray uMoonDepth;
 uniform bool uPrinted;
 uniform bool uCourtyardGround;
 uniform bool uWorldPaving;
+uniform sampler2DArray uLayers;
+uniform int uFinish;
+uniform vec3 uFinishOptions;
 uniform bool uRoughnessMask;
 uniform samplerCube uGallery;
 uniform vec4 uGalleryProbe;
@@ -101,6 +104,72 @@ float groundNoise(vec2 p) {
                mix(groundHash(cell + vec2(0,1)), groundHash(cell + vec2(1,1)), blend.x), blend.y);
 }
 
+// Packed linear layers: relative luminance, roughness, normal.xy. Keep gameplay
+// lightStrength and the silhouette normal independent of surface detail.
+vec4 finishSample(int layer, vec2 metres) {
+    return texture(uLayers, vec3(metres*.5, float(layer)));
+}
+
+vec3 gardenFinish(vec2 p, float distanceToPath, float edge, float mottle,
+                  inout float roughness, inout vec4 relief) {
+    float grass = smoothstep(1.49,1.89,edge + .17*mottle);
+    float soil = smoothstep(1.23,1.42,edge);
+    float sand = smoothstep(1.3,1.72,edge + .08*mottle);
+    float curb = smoothstep(1.15,1.18,distanceToPath)*(1.0-smoothstep(1.29,1.32,distanceToPath));
+    float joint = smoothstep(.0,.042,abs(fract(1.6*(p.x<5.0?p.x:p.y))-.5));
+    vec4 stone = finishSample(8,p*.5); // 4 m across for the sixteen paving blocks
+    vec4 margin = finishSample(6,p);
+    vec4 gravel = finishSample(11,p);
+    vec4 dirt = finishSample(10,p);
+    vec4 sandLayer = finishSample(12,p);
+    vec4 lawn = finishSample(9,p);
+    float bare = smoothstep(.70,1.03,groundNoise(p*1.24)+.15*mottle);
+    float basin = length(p - vec2(-24.1,1.4));
+    float shoulder = 1.0 - smoothstep(1.35,1.63,basin + .08*mottle);
+    bare = max(bare,shoulder);
+    // The gravel apron follows the stone ring, not the path centreline.
+    soil = max(soil,shoulder);
+    sand *= 1.0-shoulder;
+    vec4 ground = mix(mix(gravel,sandLayer,sand),dirt,max(bare,sand*.65));
+    ground = mix(ground,gravel,shoulder);
+    vec4 data = mix(mix(mix(stone,ground,soil),lawn,grass*(1.0-bare)),margin,curb);
+    vec3 colour = mix(vec3(.239,.221,.199),vec3(.145,.122,.091),soil);
+    colour = mix(colour,vec3(.038,.095,.044),grass*(1.0-bare));
+    colour = mix(colour,vec3(.228,.212,.186)*(.45+.55*joint),curb);
+    roughness = uFinishOptions.y > .5 ? mix(.52,clamp(data.g,.58,.95),soil) : .68;
+    relief = vec4(data.ba,1.0,roughness);
+    return colour*(1.0 + .18*mottle + (data.r-.5)*mix(.75,1.25,grass));
+}
+
+void surfaceFinish(int layer, vec3 direction, inout vec3 colour, inout vec3 normal,
+                   inout float roughness, inout float metallic) {
+    // Keep flush enamel/brass medallions clean, especially under the puzzle light.
+    if (uDecorating && direction.y > .94 && vWorldPosition.y < .03) return;
+    if (layer == 15) {
+        int row = int(vPaletteUv.y*8.0);
+        int swatch = int(vPaletteUv.x*32.0);
+        if (row == 7 || (swatch >= 20 && swatch <= 23 && row == 4)) layer = 7;
+        else if (row == 4 || swatch < 4 || (swatch >= 24 && swatch <= 27)) layer = 2;
+        else if (row < 2) layer = 5;
+        else layer = abs(direction.y) > .8 ? 0 : 2;
+    }
+    if (layer == 13 && vWorldPosition.y > .8) layer = 6;
+    vec3 tangent = normalize(vTangent-direction*dot(vTangent,direction));
+    vec3 across = cross(direction,tangent);
+    vec2 p = vec2(dot(vWorldPosition,tangent),dot(vWorldPosition,across));
+    vec4 data = finishSample(layer,p);
+    float strength = layer == 0 ? .47 : layer == 1 ? 1.02 : layer == 6 ? .55 : .78;
+    if (layer == 3) colour = vec3(.345,.173,.072);
+    if (layer == 4) colour = vec3(.207,.238,.269);
+    if (layer == 1) colour = mix(colour,vec3(.49,.46,.41),.38);
+    colour *= 1.0 + strength*(data.r-.5);
+    if (layer == 7) metallic = .56;
+    float target = layer == 0 ? .36 : layer == 7 ? .38 : layer == 2 || layer == 3 ? .54 : .74;
+    roughness = clamp(target + uFinishOptions.y*(data.g-.55)*.62,.23,.93);
+    vec2 slope = (data.ba*2.0-1.0)*(layer == 1 ? 1.48 : .82);
+    normal = normalize(normal + uFinishOptions.x*(tangent*slope.x+across*slope.y));
+}
+
 vec3 courtyardSurface(vec2 p, vec3 stone, inout float roughness, inout vec4 relief) {
     // World-space joins keep the same route across the individual floor boxes.
     float distanceToPath = pathDistance(p, vec2(-34.0, 4.4), vec2(-18.4, 3.9));
@@ -112,6 +181,7 @@ vec3 courtyardSurface(vec2 p, vec3 stone, inout float roughness, inout vec4 reli
     distanceToPath = min(distanceToPath, pathDistance(p, vec2(11.3, 17.0), vec2(13.0, 17.0)));
     float mottle = 1.4 * groundNoise(p * 2.3) - .7;
     float edge = distanceToPath + .21 * mottle + .1 * (groundNoise(p * 12.0) - .5);
+    if (uFinish == 8) return gardenFinish(p,distanceToPath,edge,mottle,roughness,relief);
     float soil = smoothstep(1.28, 1.49, edge);
     float lawn = smoothstep(1.46, 1.78, edge);
     vec2 patch = p * vec2(45.0, 38.0);
@@ -185,21 +255,29 @@ void main() {
         if (uCourtyardGround || uWorldPaving) {
             vec2 metres = vWorldPosition.xz * vec2(1.0, -1.0);
             uv = metres * uSurface.z;
-            if (uCourtyardGround && uWorldPaving) {
+            if (uCourtyardGround && uWorldPaving && uFinish != 8) {
                 float garden = smoothstep(11.0, 12.5, metres.y);
                 uv += garden * .044 * (vec2(groundNoise(metres), groundNoise(metres.yx + 3.0)) - .5);
             }
         }
-        baseColor = texture(uAlbedo, uv).rgb * mix(0.72, 1.0, uBrightness);
-        vec4 detail = texture(uNormalMap, uv);
-        if (uRoughnessMask) roughness = clamp(detail.a, 0.08, 1.0);
+        vec4 detail = vec4(.5,.5,1.0,1.0);
+        if (uFinish != 8 && uFinish != 3 && uFinish != 4) {
+            baseColor = texture(uAlbedo, uv).rgb * mix(0.72, 1.0, uBrightness);
+            detail = texture(uNormalMap, uv);
+            if (uRoughnessMask) roughness = clamp(detail.a, 0.08, 1.0);
+        }
         if (uCourtyardGround) baseColor = courtyardSurface(vWorldPosition.xz * vec2(1.0, -1.0), baseColor, roughness, detail);
-        if (uSurface.w > 0.0) {
+        if (uSurface.w > 0.0 && uFinish != 3 && uFinish != 4) {
             vec3 relief = detail.xyz * 2.0 - 1.0;
             relief.xy *= uSurface.w;
             vec3 tangent = normalize(vTangent - surfaceDirection * dot(vTangent, surfaceDirection));
             normal = normalize(mat3(tangent, cross(surfaceDirection, tangent), surfaceDirection) * relief);
         }
+    }
+    float metallic = uUseMaterial ? uSurface.y : 0.0;
+    if (uUseMaterial && uFinish >= 0 && uFinish != 14) {
+        if (uFinish != 8) surfaceFinish(uFinish,surfaceDirection,baseColor,normal,roughness,metallic);
+        if (uFinishOptions.z > .5) roughness = .72;
     }
     ambientColor = vec3(0.0);
     surfaceNormal = surfaceDirection;
@@ -210,7 +288,6 @@ void main() {
     }
 
     vec3 direct = vec3(0.0);
-    float metallic = uUseMaterial ? uSurface.y : 0.0;
     vec3 diffuse = baseColor * (1.0 - metallic * 0.67);
     vec3 reflectance = mix(vec3(0.04), baseColor, metallic);
     for (int i = 0; i < lightCount; ++i) {

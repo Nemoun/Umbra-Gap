@@ -462,6 +462,14 @@ else if (['v2-gallery-shots', 'v2-rollout-shots', 'v2-portal-shots', 'v2-lawn-sh
             savePng(path.join(output, `${name}.png`), readFrame(input, name));
         }
     }
+    if (mode === 'v2-lawn-shots' && process.argv[5] === 'M30b') {
+        const [still, moved, repeated] = [0,1,2].map(i=>fs.readFileSync(path.join(input,'wind-'+i+'.bgra')));
+        if (!moved.equals(repeated)) throw Error('Grass changed at identical simulation time');
+        let pixels=0;
+        for(let i=0;i<still.length;i+=4) if(Math.abs(still[i+1]-moved[i+1])>3) pixels++;
+        if(pixels<50) throw Error('No visible blade motion');
+        console.log('Grass wind: '+pixels+' pixels changed, repeated time identical');
+    }
     if (mode === 'v2-lantern-shots') {
         const csv = fs.readFileSync(path.join(input, 'courtyard-light.csv'), 'utf8');
         const rows = new Map(csv.trim().split(/\r?\n/).slice(1).map(line => {
@@ -475,6 +483,9 @@ else if (['v2-gallery-shots', 'v2-rollout-shots', 'v2-portal-shots', 'v2-lawn-sh
         for (const [point, expectedId] of Object.entries(expectedIds)) {
             const [, beforeLamp, beforeCpu, beforeGpu, , beforeAlert] = rows.get(`before/${point}`);
             const [slots, lamp, cpu, gpu, error, alert] = rows.get(`after/${point}`);
+            if (process.argv[5] === 'M30b' && rows.get('before/'+point).some((v,i)=>
+                Math.abs(v-rows.get('after/'+point)[i])>.00001))
+                throw Error('Surface detail changed exposure or patrol at '+point);
             if (slots !== 4 || lamp !== expectedId || error >= .06) throw Error(`Lantern regression at ${point}`);
             if (point.startsWith('pool-') && beforeLamp !== lamp &&
                 Math.min(cpu - beforeCpu, gpu - beforeGpu) < .25) throw Error(`Lamp did not light ${point}`);

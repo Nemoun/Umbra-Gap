@@ -113,3 +113,25 @@ P1.1 无新增游戏资源或第三方库。
 | M30b-2～6 trim-{a,b,c,d,f,h,i}.obj | [区域脚本](../tools/author-regional-trim.js)、[截面生成器](../tools/author-gallery-trim.js) | 项目原创，未单独授权 | 墙面、立面及地面嵌饰 | 新建，沿用 P4 色板 |
 | workshop-planks、loading-slab 及对应 -normal.tga | [贴图脚本](../tools/author-night-textures.js) | 项目原创，未单独授权 | 木板、混凝土 | 新建四张 TGA；室外复用原 gallery-ashlar |
 | [推广对照及数据](shots/M30b-rollout/index.md) | [回放夹具](../tools/museum-v2-replay.hpp) | 项目截图和实测数据，画面内资产沿用原许可 | M30b-2～6 验收 | 帧缓冲转 PNG，无修图 |
+
+### M30c · v2 表面材质与草地
+
+作者提供原包，来源按文件编号核对。[ambientCG 许可](https://docs.ambientcg.com/license/)和 [Poly Haven 许可](https://polyhaven.com/license/)均为 CC0 1.0。用[导入脚本](../tools/import-pbr.js)离线降采样、提取相对明度、合并粗糙度与 OpenGL 法线 XY，输出到 [textures/pbr](../assets/textures/pbr/)。原始 PNG、预览模型和材质工程不随游戏分发。
+
+| 名称 | 来源 | 许可 | 用途 | 修改 |
+|---|---|---|---|---|
+| Marble012 | [ambientCG](https://ambientcg.com/view?id=Marble012) | CC0 1.0 | 展厅、前厅及门廊错缝石板 | 是，重映射并合图 |
+| Plaster002 | [ambientCG](https://ambientcg.com/view?id=Plaster002) | CC0 1.0 | 室内上墙灰泥 | 是，重映射并合图 |
+| Wood067 | [ambientCG](https://ambientcg.com/view?id=Wood067) | CC0 1.0 | 木护墙、展台及家具木纹 | 是，重映射并合图 |
+| WoodFloor043 | [ambientCG](https://ambientcg.com/view?id=WoodFloor043) | CC0 1.0 | 修复间与观察间地板 | 是，等比缩放、纵向重复并合图 |
+| Concrete031 | [ambientCG](https://ambientcg.com/view?id=Concrete031) | CC0 1.0 | 装卸廊地坪 | 是，重映射并合图 |
+| Concrete044D | [ambientCG](https://ambientcg.com/view?id=Concrete044D) | CC0 1.0 | 板岩饰面和室外部分基座 | 是，重映射并合图 |
+| Concrete046 | [ambientCG](https://ambientcg.com/view?id=Concrete046) | CC0 1.0 | 门楼、石质线脚、喷泉盆体 | 是，重映射并合图 |
+| Metal010 | [ambientCG](https://ambientcg.com/view?id=Metal010) | CC0 1.0 | 钢肋、货架及手推车 | 是，重映射并合图 |
+| PavingStones111 | [ambientCG](https://ambientcg.com/view?id=PavingStones111) | CC0 1.0 | 庭院和花园的步道 | 是，等比缩放、纵向重复并合图 |
+| Grass007 | [ambientCG](https://ambientcg.com/view?id=Grass007) | CC0 1.0 | 草坪底色细节 | 是，重映射并合图 |
+| Ground103 | [ambientCG](https://ambientcg.com/view?id=Ground103) | CC0 1.0 | 草地裸土 | 是，重映射并合图 |
+| Gravel043 | [ambientCG](https://ambientcg.com/view?id=Gravel043) | CC0 1.0 | 道路边缘和喷泉外圈 | 是，重映射并合图 |
+| sandy_gravel_02 | [Poly Haven](https://polyhaven.com/a/sandy_gravel_02) | CC0 1.0 | 碎石到泥土的过渡 | 是，提取 ARM 绿通道并合图 |
+| sandstone_cracks | [Poly Haven](https://polyhaven.com/a/sandstone_cracks) | CC0 1.0 | 围墙下部石饰 | 是，提取 ARM 绿通道并合图 |
+| [37 组画面对照与实测表](shots/M30c/index.md) | [项目回放工具](../tools/museum-v2-replay.hpp) | 项目自制，画面中原资产许可不变 | 复核材质、草地和光照 | 帧缓冲转 PNG，无修图 |

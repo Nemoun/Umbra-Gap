@@ -49,11 +49,11 @@ if ($Mode -eq 'v2-motion') {
 }
 if ($Mode -in 'v2-observation-shots', 'v2-decoration-shots', 'v2-gallery-shots', 'v2-rollout-shots', 'v2-portal-shots', 'v2-lawn-shots', 'v2-lantern-shots', 'v2-fountain-shots') {
     if (!$BeforeLevel) { throw 'Pass the pre-change museum-v2-play.json with -BeforeLevel.' }
-    $baseline = (Resolve-Path -LiteralPath $BeforeLevel).Path
+    $baseline = if ($BeforeLevel -ceq 'M30b') { 'M30b' } else { (Resolve-Path -LiteralPath $BeforeLevel).Path }
     & $executable $Mode $rawPath $baseline
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $imageMode = if ($Mode -eq 'v2-decoration-shots') { 'v2-look-shots' } else { $Mode }
-    & node (Join-Path $PSScriptRoot 'museum-audit.js') $imageMode $rawPath $outputPath
+    & node (Join-Path $PSScriptRoot 'museum-audit.js') $imageMode $rawPath $outputPath $BeforeLevel
     exit $LASTEXITCODE
 }
 if ($Mode -eq 'v2-play') {
