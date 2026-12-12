@@ -176,6 +176,7 @@ private:
     int lookAmbientLocation_;
     int lookBounceLocation_;
     int actorRimLocation_;
+    int objectWoodLocation_;
     int finishLocation_;
     int finishOptionsLocation_;
     int breezeLocation_;

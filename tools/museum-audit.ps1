@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('route', 'benchmark', 'shots', 'v2-benchmark', 'v2-shots', 'v2-play', 'v2-windows', 'v2-margins', 'v2-play-benchmark', 'v2-play-shots', 'v2-observation-shots', 'v2-look-shots', 'v2-decoration-shots', 'v2-gallery-shots', 'v2-rollout-shots', 'v2-portal-shots', 'v2-lawn-shots', 'v2-lantern-shots', 'v2-fountain-shots', 'v2-motion')][string]$Mode = 'route',
+    [ValidateSet('route', 'benchmark', 'shots', 'v2-benchmark', 'v2-shots', 'v2-play', 'v2-windows', 'v2-margins', 'v2-play-benchmark', 'v2-play-shots', 'v2-observation-shots', 'v2-look-shots', 'v2-decoration-shots', 'v2-gallery-shots', 'v2-wood-shots', 'v2-rollout-shots', 'v2-portal-shots', 'v2-lawn-shots', 'v2-lantern-shots', 'v2-fountain-shots', 'v2-motion')][string]$Mode = 'route',
     [string]$Build = 'build',
     [string]$Output = 'docs/audit',
     [ValidateSet('reference', 'short', 'search')][string]$Route = 'short',
@@ -41,6 +41,12 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $rawPath = Join-Path $buildPath 'museum-audit-data'
 $null = New-Item -ItemType Directory -Force $rawPath
+if ($Mode -eq 'v2-wood-shots') {
+    & $executable $Mode $rawPath $Candidate
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    & node (Join-Path $PSScriptRoot 'museum-audit.js') $Mode $rawPath $outputPath $Candidate
+    exit $LASTEXITCODE
+}
 if ($Mode -eq 'v2-motion') {
     & $executable $Mode $rawPath $Candidate
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

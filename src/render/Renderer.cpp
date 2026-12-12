@@ -233,6 +233,7 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       lookAmbientLocation_(shader_.uniformLocation("uLookAmbient")),
       lookBounceLocation_(shader_.uniformLocation("uLookBounce")),
       actorRimLocation_(shader_.uniformLocation("uActorRim")),
+      objectWoodLocation_(shader_.uniformLocation("uObjectWood")),
       finishLocation_(shader_.uniformLocation("uFinish")),
       finishOptionsLocation_(shader_.uniformLocation("uFinishOptions")),
       breezeLocation_(shader_.uniformLocation("uBreeze")),
@@ -353,6 +354,7 @@ void Renderer::drawSurface(const Transform& transform, MeshKind mesh, MaterialKi
         case MaterialKind::TealPanel: layer = 2; break;
         default: break;
         }
+        glUniform1i(objectWoodLocation_, material == MaterialKind::NightWood);
         glUniform1i(finishLocation_, layer);
     }
     if (textured) {

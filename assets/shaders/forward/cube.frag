@@ -31,6 +31,7 @@ uniform bool uCourtyardGround;
 uniform bool uWorldPaving;
 uniform sampler2DArray uLayers;
 uniform int uFinish;
+uniform bool uObjectWood;
 uniform vec3 uFinishOptions;
 uniform bool uRoughnessMask;
 uniform samplerCube uGallery;
@@ -156,7 +157,9 @@ void surfaceFinish(int layer, vec3 direction, inout vec3 colour, inout vec3 norm
     if (layer == 13 && vWorldPosition.y > .8) layer = 6;
     vec3 tangent = normalize(vTangent-direction*dot(vTangent,direction));
     vec3 across = cross(direction,tangent);
-    vec2 p = vec2(dot(vWorldPosition,tangent),dot(vWorldPosition,across));
+    // Use the same metre-scaled local UV as the base wood, even while dragging.
+    vec2 p = !uDecorating && uObjectWood ? vMaterialUv :
+             vec2(dot(vWorldPosition,tangent),dot(vWorldPosition,across));
     vec4 data = finishSample(layer,p);
     float strength = layer == 0 ? .47 : layer == 1 ? 1.02 : layer == 6 ? .55 : .78;
     if (layer == 3) colour = vec3(.345,.173,.072);

@@ -933,6 +933,20 @@ void captureLook(Application& app, const std::filesystem::path& directory, const
             app.world_.transform(app.world_.definition().objective), app.world_.definition().exit, overlay);
         rawFrame(directory / (name + ".bgra"));
     };
+    if (sample == "wood") {
+        // Track the broad face from the north. Non-periodic offsets reveal world-locked grain.
+        const auto id = static_cast<ObjectId>(54);
+        auto cover = app.world_.transform(id);
+        for (const float x : {28.f, 27.36f, 26.73f}) {
+            cover.center.x = x;
+            app.world_.setTransform(id,cover);
+            const Shot shot{"wood", {x,.95f,-53.53f}, {x,.95f,-51.15f}, at(x,52.55f), 0};
+            app.player_.spawn(shot.feet,shot.yaw);
+            app.world_.updateRegion(shot.feet);
+            draw(shot,"wood-"+std::to_string(std::lround((28.f-x)*100)),true,true);
+        }
+        return;
+    }
     const bool compareFinish = beforeLevel == "M30b";
     const auto revised = app.world_.definition();
     const auto capture = [&](const Shot& shot, bool after) {

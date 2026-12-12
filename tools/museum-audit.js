@@ -396,6 +396,28 @@ const [mode = 'inventory', input, output] = process.argv.slice(2);
 if (mode === 'inventory') process.stdout.write(JSON.stringify(inventory(), null, 2) + '\n');
 else if (mode === 'shots' && input && output) shots(input, output);
 else if (mode === 'v2-look-shots' && input && output) lookShots(input, output);
+else if (mode === 'v2-wood-shots') {
+    const phase = process.argv[5] || 'after';
+    if (!['before','after'].includes(phase)) throw Error('Use -Candidate before or after');
+    const frames = [0,64,127].map(cm=>{
+        const rgb=readFrame(input,'wood-'+cm);
+        savePng(path.join(output,phase+'_wood-'+cm+'.png'),rgb);
+        return rgb;
+    });
+    // Compare local contrast, not absolute brightness, as the cover moves under a light.
+    for (const frame of frames.slice(1)) {
+        let aa=0,bb=0,ab=0;
+        for (let y=340;y<740;y++) for (let x=520;x<1400;x++) {
+            const i=(y*width+x)*3+1;
+            const a=frames[0][i]-frames[0][i+width*3*5];
+            const b=frame[i]-frame[i+width*3*5];
+            aa+=a*a; bb+=b*b; ab+=a*b;
+        }
+        const correlation=ab/Math.sqrt(aa*bb);
+        console.log(phase,'grain correlation',correlation);
+        if (phase==='after' && !(correlation>.95)) throw Error('Wood slid relative to the moving cover');
+    }
+}
 else if (mode === 'v2-motion') {
     const phase = process.argv[5];
     if (!['before','after'].includes(phase)) throw Error('Use -Candidate before or after');
