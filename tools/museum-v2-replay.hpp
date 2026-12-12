@@ -52,6 +52,9 @@ PatrolSample predictPatrol(Application& app, GuardAI guard, NoiseActions noise, 
     auto lights = app.activeLights(region);
     PlayerController player;
     player.spawn(feet, app.player_.yaw());
+    CharacterMotion motion;
+    for (std::size_t i=0; i<app.guards_.size(); ++i)
+        if (app.guards_[i].id()==guard.id()) motion = app.guardMotions_[i];
     PatrolSample result;
     const auto frame = [&](Vec3 delta) {
         const auto before = player.position();
@@ -62,9 +65,9 @@ PatrolSample predictPatrol(Application& app, GuardAI guard, NoiseActions noise, 
             lights = app.activeLights(region);
         }
         const Transform pose{{pos.x, .7f, pos.z}, {.26f, .7f, .22f}, player.yaw()};
-        for (auto& light : lights) if (light.id == guard.id()) light = *guard.flashlight();
+        for (auto& light : lights) if (light.id == guard.id()) light = *guard.flashlight(motion.pose());
         const float exposure = sampleCpuExposure(lights, app.collision_, pose).total();
-        guard.step(float(step), pose, exposure, app.collision_, false,
+        guard.stepStyled(motion, float(step), pose, exposure, app.collision_, false,
             StepSounds{std::nullopt, noise.footsteps(before, pos, false, false)});
         result.peak = std::max(result.peak, guard.alert());
         result.detected = guard.detected();
@@ -741,6 +744,110 @@ void measureCourtyardLantern(Application& app, std::ostream& out, bool after) {
         out << (after ? "after" : "before") << ',' << point.name << ',' << count << ',' << lamp << ','
             << cpu.total() << ',' << gpu.total() << ',' << error << ',' << peak << '\n';
         if (error >= .06f) throw std::runtime_error("Courtyard CPU/GPU sample disagreement");
+    }
+}
+
+// Follow the same actor-relative camera at the same simulation ticks in both builds.
+void motionShots(Application& app, const std::filesystem::path& directory) {
+    for (std::string name : {"standing","stride","crouched","guard-shadow","hidden","near"}) {
+        app.session_.restart();
+        InputActions reset;
+        reset.resetScene = true;
+        app.advance(step,reset);
+        const bool guard = name=="guard-shadow";
+        const Vec3 feet = at(-26.86f,name=="near" ? 6.04f : 5.55f);
+        app.player_.spawn(guard ? at(-29,4) : feet,1.5708f);
+        if (name=="crouched") app.player_.step({},false,true,float(step),app.collision_);
+        app.world_.updateRegion(feet);
+        if (guard) app.guards_.front().position_ = feet;
+        auto scene = app.world_.snapshot();
+        scene.lights = app.activeLights();
+        auto overlay = app.sceneOverlay(scene,app.playerTransform());
+        CharacterMotion motion;
+        MotionInput input{feet,{},1.5708f,name=="crouched"};
+        if (name=="stride") input.delta.x=.05f;
+        for (int i=0;i<34;++i) motion.animate(input,float(step));
+        overlay.playerPose = motion.pose();
+        Shot shot{"shadow",{-24.34f,3.1f,-4.52f},{-26.88f,.28f,-4.94f},feet,1.5708f};
+        auto view = camera(shot);
+        view.hidePlayer = guard || name=="hidden";
+        app.renderer_.drawLitScene(width,height,view,scene,app.playerTransform(),false,app.guards_,{},
+            {},{},overlay);
+        rawFrame(directory / (name+".bgra"));
+        if (name=="hidden") {
+            // Same camera, light, capsule and hidden body. Only the shadow can change.
+            const auto standing = overlay.playerPose;
+            input.delta.x = .05f;
+            for (int i=0; i<34; ++i) motion.animate(input,float(step));
+            for (bool moving : {true,false}) {
+                overlay.playerPose = moving ? motion.pose() : standing;
+                app.renderer_.drawLitScene(width,height,view,scene,app.playerTransform(),false,
+                    app.guards_,{},{},{},overlay);
+                rawFrame(directory / (moving ? "hidden-step.bgra" : "hidden-rest.bgra"));
+            }
+        }
+    }
+    for (std::string clip : {"walk","run","crouch","push","caught","guard","sneak","throw","back","press","collect","idle","panel"}) {
+        app.session_.restart();
+        InputActions reset;
+        reset.resetScene = true;
+        app.advance(step, reset);
+        const bool push = clip == "push", caught = clip == "caught" || clip == "panel", guard = clip == "guard";
+        app.player_.spawn(push ? at(28,52.02f) : at(-28,4.4f), push ? 0 : 1.5708f);
+        const bool press = clip=="press", collect = clip=="collect";
+        if (press) app.player_.spawn(at(29.5f,41.78f),-1.5708f);
+        if (collect) {
+            app.player_.spawn(at(23.9f,41.53f),3.14159f);
+            auto cover = app.world_.transform(ObjectId::DisplayGlass);
+            cover.center.y += 2.2f;
+            app.world_.setTransform(ObjectId::DisplayGlass,cover);
+            app.caseOpen_ = true;
+        }
+        app.camera_.face(1.5708f);
+        app.holdPatrol_ = true;
+        auto& sentry = *std::find_if(app.guards_.begin(), app.guards_.end(), [](auto& g){return g.id()==101;});
+        if (caught || guard) {
+            sentry.position_ = at(-29.1f,4.5f);
+            sentry.yaw_ = 1.48f;
+            sentry.alert_ = caught ? .999f : 0;
+        }
+        const bool still = caught || guard || clip=="throw" || press || collect || clip=="idle";
+        const int start = still ? 0 : 25;
+        const int spacing = clip=="idle" ? 14 : collect ? 9 : caught || guard ? 7 : clip == "run" ? 4 : 6;
+        for (int tick=0; tick<=start+4*spacing; ++tick) {
+            InputActions a;
+            a.sprint = clip=="run";
+            a.crouch = clip=="crouch";
+            a.forward = push ? -.8f : still ? 0 : clip=="sneak" ? .35f : 1;
+            a.interact = (press || collect || push) && !tick;
+            a.throwDecoy = clip=="throw" && tick==0;
+            if (guard) sentry.alert_ = std::min(.95f,tick*.033f);
+            app.advance(step,a);
+            if ((press && !app.caseOpen_) || (collect && !app.session_.carrying()))
+                throw std::runtime_error("Interaction fixture failed");
+            if (push && !app.grab_.held()) throw std::runtime_error("Missing push target");
+            if (caught && app.session_.state()!=SessionState::Failed) throw std::runtime_error("Detection fixture failed");
+            if (tick<start || (tick-start)%spacing) continue;
+            const Vec3 f = guard ? sentry.position() : app.player_.position();
+            const Vec3 eye = press ? Vec3{f.x+.45f,1.28f,f.z+1.62f} :
+                collect ? Vec3{f.x-1.76f,1.1f,f.z+.31f} :
+                clip=="idle" ? Vec3{f.x+1.86f,1.f,f.z} :
+                push ? Vec3{f.x+1.54f,1.15f,f.z-.79f} :
+                clip=="back" ? Vec3{f.x-1.75f,1.12f,f.z+.65f} :
+                Vec3{f.x+(caught ? -.6f : guard ? 1.45f : .72f),1.12f,f.z+(guard ? 1.6f : 1.68f)};
+            Shot shot{"motion",eye,{f.x,guard ? .87f : .70f,f.z},f,0};
+            auto view = camera(shot);
+            view.hidePlayer = guard;
+            auto scene = app.world_.snapshot();
+            scene.lights = app.activeLights();
+            const auto player = app.playerTransform();
+            app.renderer_.drawLitScene(width,height,view,scene,player,false,app.guards_,app.noises_.decoyPose(),
+                app.session_.carrying() ? std::nullopt :
+                    std::optional<Transform>{app.world_.transform(app.world_.definition().objective)},
+                app.world_.definition().exit,app.sceneOverlay(scene,player));
+            if (clip=="panel") app.drawSessionPanel(width,height);
+            rawFrame(directory / (clip+std::to_string((tick-start)/spacing)+".bgra"));
+        }
     }
 }
 

@@ -82,3 +82,6 @@ add_test(NAME m29_decorated_passages COMMAND museum_v2_geometry
     "${CMAKE_SOURCE_DIR}/assets/levels/museum-v2-play.json" --playable)
 add_test(NAME m29_imported_models COMMAND obj_mesh_test
     "${CMAKE_SOURCE_DIR}/assets/models/imported" --imported)
+
+add_test(NAME m30_character_motion COMMAND umbra_gap --m30-test)
+set_tests_properties(m30_character_motion PROPERTIES TIMEOUT 30)

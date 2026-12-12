@@ -248,7 +248,8 @@ void main() {
                   mix(1.0, 0.8, metallic);
         // Art-only cloth bounce. The guard and exposure paths never read this value.
         float edge = 1.0 - abs(dot(surfaceDirection, eye));
-        ambient += uActorRim * (0.64 + 0.36 * edge * edge * edge);
+        float cloth = dot(surfaceDirection, vec3(-0.32, 0.81, 0.49));
+        ambient += uActorRim * (0.54 + 0.32 * cloth + 0.36 * edge * edge * edge);
     }
     float nv = clamp(dot(normal, eye), 0.0, 1.0);
     float grazing = pow(1.0 - nv, 5.0);

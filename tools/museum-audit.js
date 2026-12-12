@@ -157,7 +157,7 @@ function pngChunk(type, data) {
     return Buffer.concat([length, name, data, checksum]);
 }
 
-function savePng(file, rgb) {
+function savePng(file, rgb, width = 1920, height = 1080) {
     const header = Buffer.alloc(13);
     header.writeUInt32BE(width);
     header.writeUInt32BE(height, 4);
@@ -396,6 +396,34 @@ const [mode = 'inventory', input, output] = process.argv.slice(2);
 if (mode === 'inventory') process.stdout.write(JSON.stringify(inventory(), null, 2) + '\n');
 else if (mode === 'shots' && input && output) shots(input, output);
 else if (mode === 'v2-look-shots' && input && output) lookShots(input, output);
+else if (mode === 'v2-motion') {
+    const phase = process.argv[5];
+    if (!['before','after'].includes(phase)) throw Error('Use -Candidate before or after');
+    for (const name of ['standing','stride','crouched','guard-shadow','hidden','near'])
+        savePng(path.join(output,phase+'_'+name+'.png'),readFrame(input,name));
+    if (phase === 'after') {
+        const rest = readFrame(input,'hidden');
+        const step = readFrame(input,'hidden-step');
+        const restored = readFrame(input,'hidden-rest');
+        let changed = 0;
+        for (let i=0; i<rest.length; i+=3)
+            if (Math.abs(rest[i+1]-step[i+1]) > 12) ++changed;
+        console.log('Hidden actor shadow changed pixels:',changed,'restored:',rest.equals(restored));
+        if (changed < 500 || !rest.equals(restored)) throw Error('Frozen pose shadow or stale depth');
+    }
+    for (const clip of ['walk','run','crouch','push','caught','guard','sneak','throw','back','press','collect','idle','panel']) {
+        const w = clip === 'panel' ? 960 : ['push','press','collect','throw'].includes(clip) ? 500 : 340, h = clip === 'panel' ? 540 : 480, strip = Buffer.alloc(w*h*3*5);
+        for (let i=0;i<5;i++) {
+            const frame = readFrame(input, clip+i);
+            for (let y=0;y<h;y++) for (let x=0;x<w;x++) {
+                const p = ((height/2-h+y*2)*width+width/2-w+x*2)*3;
+                for (let c=0;c<3;c++) strip[((y*5+i)*w+x)*3+c] =
+                    (frame[p+c]+frame[p+c+3]+frame[p+c+width*3]+frame[p+c+width*3+3])/4;
+            }
+        }
+        savePng(path.join(output,phase+'_'+clip+'.png'),strip,w*5,h);
+    }
+}
 else if (mode === 'v2-fountain-shots' && input && output) {
     const rows = ['before_fountain-entry', 'after_fountain-entry', 'before_fountain-close', 'after_fountain-close',
         'fountain-motion-a', 'fountain-motion-b', 'fountain-paused-a', 'fountain-paused-b'];

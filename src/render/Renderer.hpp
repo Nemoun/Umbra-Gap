@@ -103,6 +103,8 @@ private:
     bool decorVisible(const SceneBox& box, const CameraView& view, float aspect) const;
     void drawDecorations(const SceneBoxes& boxes, const CameraView& view, float aspect) const;
     void drawFountainWater(const SceneBoxes& boxes, const CameraView& view, float aspect, float waterTime) const;
+    void appendActorShadows(const SceneSnapshot& scene, const ShadowMatrices& matrices, const Transform& player,
+                            const std::vector<GuardAI>& guards, const SceneOverlay& overlay);
     void renderMoonCasters(const SceneSnapshot& scene, const ShadowMatrix& matrix, const Transform& player,
                            const std::vector<GuardAI>& guards, const SceneOverlay& overlay);
     ShadowMatrices updateShadows(const SceneSnapshot& scene, const Transform* players, int count,

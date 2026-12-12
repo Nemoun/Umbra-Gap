@@ -558,7 +558,7 @@ int main(int argc, char** argv) {
         const bool playable = mode == "v2-play" || mode == "v2-search" || mode == "v2-windows" || mode == "v2-margins" ||
                               mode == "v2-play-after" || mode == "v2-play-benchmark" || mode == "v2-observation-shots" ||
                               mode == "v2-look-shots" || mode == "v2-decoration-shots" || mode == "v2-gallery-shots" ||
-                              mode == "v2-lawn-shots" || mode == "v2-lantern-shots" || mode == "v2-fountain-shots";
+                              mode == "v2-lawn-shots" || mode == "v2-lantern-shots" || mode == "v2-fountain-shots" || mode == "v2-motion";
         Application app(RunMode::Milestone19Test, preview, playable);
         auto* window = app.window_.handle();
         glfwSetWindowSize(window, width, height);
@@ -566,6 +566,7 @@ int main(int argc, char** argv) {
         glfwGetFramebufferSize(window, &w, &h);
         if (w != width || h != height) throw std::runtime_error("1080p framebuffer unavailable");
         std::cout << glGetString(GL_RENDERER) << " | " << glGetString(GL_VERSION) << '\n';
+        if (mode == "v2-motion") { v2audit::motionShots(app, output); return 0; }
         if (mode == "v2-play") { v2audit::test(app, output, route); return 0; }
         if (mode == "v2-search") { v2audit::search(app, output, route); return 0; }
         if (mode == "v2-windows") { v2audit::scanWindows(app, output); return 0; }

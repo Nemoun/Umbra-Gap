@@ -472,11 +472,22 @@ void Renderer::drawOptic(const SceneLight& light, bool handheld) const {
 }
 
 void Renderer::drawCharacter(Vec3 feet, float yaw, float height, CharacterPose pose, bool guard) const {
-    if (look_) setVector(actorRimLocation_, guard ? Vec3{.048f, .029f, .012f} : Vec3{.38f, .27f, .18f});
+    if (look_) {
+        for (const auto& part : styledParts(feet,yaw,height,pose,guard)) {
+            const auto t = part.tint;
+            // Warm the uniform in cool shadow without tinting the shared gameplay lights.
+            const Vec3 bounce = guard ? Vec3{.0928f,.0696f,.0319f} : Vec3{.099f,.099f,.099f};
+            setVector(actorRimLocation_, {bounce.x*t.x,bounce.y*t.y,bounce.z*t.z});
+            setVector(emissionLocation_, part.glow);
+            drawSurface(part.transform,part.mesh,part.material,1,part.pitch,t);
+        }
+        setVector(actorRimLocation_, {});
+        setVector(emissionLocation_, {});
+        return;
+    }
     for (const auto& part : characterParts(feet, yaw, height, pose, guard)) {
         drawSurface(part.transform, part.mesh, part.material, 1.0f, part.pitch);
     }
-    if (look_) setVector(actorRimLocation_, {});
 }
 
 void Renderer::verifyDepth(int width, int height) const {
@@ -726,7 +737,9 @@ ShadowMatrices Renderer::updateShadows(const SceneSnapshot& scene, const Transfo
                 casters.push_back(box.transform);
             }
         }
-        for (int j = 0; j < count; ++j) {
+        // V2 probes, like CPU rays, sample only the environment. Actors join
+        // these same layers once the probe draw has been submitted.
+        for (int j = 0; !scene.look && j < count; ++j) {
             if (intersectsShadowVolume(matrices[i], players[j])) casters.push_back(players[j]);
         }
         if (shadowCaching_ && cache.valid && shadowGeneration_ == scene.generation && cache.lightId == light.id &&
@@ -744,7 +757,6 @@ ShadowMatrices Renderer::updateShadows(const SceneSnapshot& scene, const Transfo
     }
     shadowGeneration_ = scene.generation;
 
-    shadowPass_.beginTiming();
     for (int i = 0; i < maxSceneLights; ++i) {
         if (!redraw[i]) continue;
         shadowPass_.begin(i);
@@ -756,8 +768,40 @@ ShadowMatrices Renderer::updateShadows(const SceneSnapshot& scene, const Transfo
         }
         shadowPass_.end();
     }
-    shadowPass_.endTiming();
     return matrices;
+}
+
+void Renderer::appendActorShadows(const SceneSnapshot& scene, const ShadowMatrices& matrices, const Transform& player,
+                                   const std::vector<GuardAI>& guards, const SceneOverlay& overlay) {
+    depthShader_.bind();
+    const auto cast = [&](Vec3 feet, float yaw, float height, CharacterPose pose, std::uint32_t owner) {
+        // Conservative envelope includes outstretched arms, boots and scarf.
+        const Transform bounds{{feet.x, feet.y+height*.5f, feet.z}, {1.55f, height*.65f, 1.55f}};
+        std::vector<CharacterPart> parts;
+        for (int i = 0; i < maxSceneLights; ++i) {
+            const auto& light = scene.lights[i];
+            if (!light.enabled || light.intensity <= 0 || (owner && light.id == owner) ||
+                !intersectsShadowVolume(matrices[i], bounds)) continue;
+            if (parts.empty()) parts = styledParts(feet, yaw, height, pose, owner != 0);
+            shadowPass_.begin(i, false);
+            glUniformMatrix4fv(depthViewProjectionLocation_, 1, GL_FALSE, matrices[i].data());
+            for (const auto& part : parts) {
+                setPose(part.transform, depthBoxUniforms_, part.pitch);
+                art_.drawMesh(part.mesh);
+            }
+            shadowPass_.end();
+            // Never reuse a pose as static geometry, even if the actor has
+            // since left the light volume or only moved an arm in place.
+            shadowCache_[i].valid = false;
+        }
+    };
+    cast({player.center.x, player.center.y-player.halfSize.y, player.center.z},
+         player.yaw, 1.4f, overlay.playerPose, 0);
+    for (std::size_t i = 0; i < guards.size(); ++i) {
+        const auto& guard = guards[i];
+        cast(guard.position(), guard.yaw(), 1.72f,
+             i < overlay.guardPoses.size() ? overlay.guardPoses[i] : CharacterPose{}, guard.id());
+    }
 }
 
 void Renderer::renderMoonCasters(const SceneSnapshot& scene, const ShadowMatrix& matrix, const Transform& player,
@@ -778,6 +822,11 @@ void Renderer::renderMoonCasters(const SceneSnapshot& scene, const ShadowMatrix&
             cast(box.transform, box.mesh, 0.0f);
     }
     const auto actor = [&](Vec3 feet, float yaw, float height, CharacterPose pose, bool guard) {
+        if (look_) {
+            for (const auto& part : styledParts(feet,yaw,height,pose,guard))
+                cast(part.transform,part.mesh,part.pitch);
+            return;
+        }
         for (const auto& part : characterParts(feet, yaw, height, pose, guard))
             cast(part.transform, part.mesh, part.pitch);
     };
@@ -800,7 +849,9 @@ bool Renderer::captureLightProbes(const SceneSnapshot& scene, const Transform* p
     if (count < 1 || count > maxProbeGroups) {
         throw std::invalid_argument("Invalid light probe group count");
     }
+    shadowPass_.beginTiming();
     const auto matrices = updateShadows(scene, players, count);
+    shadowPass_.endTiming();
     return submitLightProbes(scene, matrices, players, count);
 }
 
@@ -819,8 +870,12 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     const int moonSlot = static_cast<int>(moon - scene.lights.begin());
     const SceneLight& light = scene.lights[primarySlot];
     const SceneBoxes& surfaces = cameraBoxes ? *cameraBoxes : scene.boxes;
+    shadowPass_.beginTiming();
     const auto matrices = updateShadows(scene, &player, 1, showDepth);
+    // Sample world occlusion before adding actors, so a hood cannot hide its own probes.
     submitLightProbes(scene, matrices, &player, 1);
+    if (scene.look) appendActorShadows(scene, matrices, player, guards, overlay);
+    shadowPass_.endTiming();
     look_ = nightLookEnabled_ && postProcessing_ && !showDepth ? scene.look : std::nullopt;
     if (showDepth) {
         glDisable(GL_DEPTH_TEST);
@@ -942,6 +997,25 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         drawSurface(bell, MeshKind::Bell, MaterialKind::SatinBrass, 1.0f, decoy->pitch);
         drawSurface(bell, MeshKind::BellRibbon, MaterialKind::Scarf, 1.0f, decoy->pitch);
         glUniform1i(useLightingLocation_, GL_FALSE);
+    }
+    const auto& pose = overlay.playerPose;
+    if (look_ && !exhibit && pose.gesture == Gesture::Collect && !view.hidePlayer) {
+        // Inventory changes on E. Only the visual copy travels into the player's hands.
+        const float u = std::clamp((pose.progress-.16f)/.68f,0.f,1.f);
+        const float t = u*u*(3-2*u);
+        const float size = 1-t*t;
+        if (size>.05f) {
+            const Vec3 target{player.center.x+.36f*std::sin(pose.body),player.center.y+.13f,
+                              player.center.z+.36f*std::cos(pose.body)};
+            const auto a = pose.pickup;
+            const Vec3 center{a.x+(target.x-a.x)*t,a.y+(target.y-a.y)*t+.17f*std::sin(3.14159f*t),
+                              a.z+(target.z-a.z)*t};
+            glUniform1i(useLightingLocation_,GL_TRUE);
+            setVector(emissionLocation_,{.004f,.065f,.044f});
+            drawSurface({center,{.25f*size,.30f*size,.25f*size}},MeshKind::Vase,MaterialKind::Porcelain);
+            setVector(emissionLocation_,{});
+            glUniform1i(useLightingLocation_,GL_FALSE);
+        }
     }
     if (exhibit) {
         const auto p = exhibit->center;

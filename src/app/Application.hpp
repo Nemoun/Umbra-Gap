@@ -18,7 +18,7 @@ enum class RunMode {
     Milestone6Test, Milestone7Test, Milestone8Test, Milestone9Test, Milestone10Test, Milestone11Test,
     Milestone12Test, Milestone13Test, Milestone14Test, Milestone15Test, Milestone16Test, Milestone17Test,
     Milestone18Test, Milestone19Test, Milestone20Test, Milestone22Test, Milestone23Test, Milestone24Test, Milestone27bTest,
-    Milestone28Test
+    Milestone28Test, Milestone30Test
 };
 
 struct GrayboxOptions {
@@ -60,6 +60,7 @@ private:
     void verifyMilestone24();
     void verifyMilestone27b();
     void verifyMilestone28();
+    void verifyMilestone30();
     Transform playerTransform() const;
     void updateGuards(const StepSounds& sounds);
     void addFlashlights(SceneLights& lights) const;

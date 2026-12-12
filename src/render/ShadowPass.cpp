@@ -43,14 +43,14 @@ ShadowPass::~ShadowPass() {
     glDeleteTextures(1, &depthTexture_);
 }
 
-void ShadowPass::begin(int layer) const {
+void ShadowPass::begin(int layer, bool clearDepth) const {
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_);
     glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, depthTexture_, 0, layer);
     glViewport(0, 0, side_, side_);
     glEnable(GL_DEPTH_TEST);
-    glClear(GL_DEPTH_BUFFER_BIT);
+    if (clearDepth) glClear(GL_DEPTH_BUFFER_BIT);
 }
 
 void ShadowPass::end() const {

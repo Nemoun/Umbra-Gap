@@ -31,6 +31,7 @@ struct DecoyPose {
 class NoiseActions {
 public:
     std::optional<SoundEvent> footsteps(Vec3 before, Vec3 after, bool sprint, bool crouch);
+    bool flying() const { return flightTime_ > 0; }
     void throwDecoy(Vec3 feet, Vec3 heading, std::optional<Vec3> aim = std::nullopt);
     std::optional<DecoyImpact> stepDecoy(float seconds, const CollisionWorld& collision);
     std::optional<DecoyPose> decoyPose() const;

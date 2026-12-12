@@ -15,7 +15,7 @@ public:
     ShadowPass(const ShadowPass&) = delete;
     ShadowPass& operator=(const ShadowPass&) = delete;
 
-    void begin(int layer) const;
+    void begin(int layer, bool clearDepth = true) const;
     void end() const;
     void bindDepthTexture(int unit = 0) const;
     void beginTiming();

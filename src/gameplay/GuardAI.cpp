@@ -37,7 +37,13 @@ std::optional<SceneLight> GuardAI::flashlight(CharacterPose pose) const {
         return std::nullopt;
     }
     SceneLight light = *route_.flashlight;
-    const Vec3 facing{std::sin(yaw_), 0.0f, std::cos(yaw_)};
+    const float aim = yaw_ + pose.scan;
+    const Vec3 facing{std::sin(aim), 0.0f, std::cos(aim)};
+    const float pitch = std::atan2(light.direction.y,light.direction.z) + .14f*pose.raise;
+    if (pose.styled) {
+        light.direction.y = std::sin(pitch);
+        light.direction.z = std::cos(pitch);
+    }
     light.direction = {facing.x * light.direction.z, light.direction.y, facing.z * light.direction.z};
     Vec3 hand;
     characterParts(position_, yaw_, 1.72f, pose, true, &hand);
@@ -154,10 +160,26 @@ void GuardAI::hear(const StepSounds& sounds, const CollisionWorld& collision) {
     }
 }
 
+std::optional<Vec3> GuardAI::stepStyled(CharacterMotion& motion, float seconds, const Transform& player,
+                                        float exposure, const CollisionWorld& collision, bool hold, const StepSounds& sounds) {
+    const Vec3 before = position_;
+    const float previous = alert_;
+    step(seconds, player, exposure, collision, hold, sounds);
+    if (previous < .12f && alert_ >= .12f && activity_ == GuardActivity::Patrol) hesitation_ = .32f;
+    const bool looking = activity_ == GuardActivity::Search || hesitation_ > 0;
+    MotionInput input{position_, {position_.x-before.x,0,position_.z-before.z}, yaw_, false, false,
+                      nullptr, true, looking, alert_, route_.flashlight.has_value()};
+    return motion.animate(input,seconds);
+}
+
 void GuardAI::step(float seconds, const Transform& player, float exposure,
                    const CollisionWorld& collision, bool holdPatrol, const StepSounds& sounds) {
     if (!holdPatrol) {
-        moveForActivity(seconds, collision);
+        if (hesitation_ > 0 && activity_ == GuardActivity::Patrol) hesitation_ -= seconds;
+        else {
+            hesitation_ = 0;
+            moveForActivity(seconds, collision);
+        }
     }
     const float light = std::clamp(exposure, 0.0f, 1.0f);
     const float range = visionRange(light);

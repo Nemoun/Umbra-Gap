@@ -87,3 +87,11 @@ P1.1 无新增游戏资源或第三方库。
 | Poly Fountain 泉体 | [P4 导入清单](../tools/import-manifest.json) | CC BY 3.0，见 P4 登记 | 出生长廊右侧草坪地标 | M29c 初版放大并迁移。闭合泉体修订使用原创整圈石盆和支撑 |
 | fountain-water.obj、fountain-basin.obj 和水流着色 | [水网格生成](../tools/author-fountain-water.js) · [前向着色](../assets/shaders/forward/cube.frag) | 项目原创，未单独指定许可证 | 三层水面、沿盆缘落水和涟漪 | 新生成水面、水带、三层闭合石盆、底座和支撑 |
 | M29c 同机位及动画帧 | [项目截图回放](../tools/museum-v2-replay.hpp) | 项目原创文档图，图内资产沿用对应许可 | 位移、缩放、透明水和暂停对照 | 原版、透明水与盆底修订各八张，闭合泉体修订十六张 |
+
+### M30 角色与动作
+
+| 名称 | 来源 | 许可证 | 用途 | 修改 |
+|---|---|---|---|---|
+| v2 角色组合、配色与动作曲线 | [部件生成](../tools/author-museum-assets.js) · [角色动画](../src/scene/CharacterMotion.cpp) | 项目原创，未单独指定许可证 | 玩家、守卫和交互动画 | 复用既有网格与材质，重新组合、调色和驱动，无新增外部文件 |
+| P5 动作序列 | [截图夹具](../tools/museum-v2-replay.hpp) · [图表索引](audit/p5-motion.md) | 项目原创文档图，画面内各资产沿用原许可 | 同机位前后对比 | 从真实帧缓冲裁切、降采样并拼接 13 对序列 |
+| P5 角色投影对照 | [回放夹具](../tools/museum-v2-replay.hpp) · [图索引](audit/p5-motion.md) | 项目原创建图，场景资产沿用各自许可 | 核对投影轮廓和姿态 | 六组原始帧转 PNG，无修图 |

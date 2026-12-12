@@ -274,6 +274,10 @@ void Application::run() {
         verifyMilestone27b();
         return;
     }
+    if (mode_ == RunMode::Milestone30Test) {
+        verifyMilestone30();
+        return;
+    }
     if (mode_ == RunMode::Milestone28Test) {
         verifyMilestone28();
         return;
@@ -347,6 +351,13 @@ void Application::advance(double elapsed, const InputActions& actions) {
         switchLevelPending_ = false;
         resetScenePending_ = false;
         return;
+    }
+    if (playingV2() && state == SessionState::Failed && playerMotion_.pose().gesture == Gesture::Shock) {
+        // A short cosmetic reaction after the game clock and all AI have stopped.
+        for (double left = std::min(elapsed,.1); left > 0; left -= fixedStep) {
+            playerMotion_.animate({player_.position(),{},player_.yaw(),player_.crouching()},
+                                  float(std::min(left,fixedStep)));
+        }
     }
     if (!session_.playing() && !actions.resetScene &&
         !(actions.confirm && (state == SessionState::Failed || state == SessionState::Escaped))) {
@@ -480,16 +491,27 @@ void Application::advance(double elapsed, const InputActions& actions) {
             showShadowDepth_ = false;
             break;
         }
+        const auto gestureAt = [&](Gesture action, ObjectId id) {
+            if (!playingV2()) return;
+            const Vec3 from = player_.position();
+            const auto target = world_.transform(id);
+            const Vec3 to = target.center;
+            playerMotion_.trigger(action,{to.x-from.x,0,to.z-from.z},
+                                  {to.x,to.y+target.halfSize.y+.37f,to.z});
+        };
         if (interactPending_) {
             const auto device = grab_.held() ? std::nullopt : switchTarget();
             if (device) {
                 const auto& config = world_.definition().switches[*device];
                 monitorFor(config).suspend(config.seconds);
+                gestureAt(Gesture::Press,config.entity);
             } else if (!grab_.held() && !caseOpen_ && caseSwitchInReach()) {
+                gestureAt(Gesture::Press,*world_.definition().caseSwitch);
                 caseOpen_ = true;
                 caseLiftStartY_ = world_.transform(ObjectId::DisplayGlass).center.y;
                 caseLiftProgress_ = 0.0f;
             } else if (!grab_.held() && canCollectExhibit()) {
+                gestureAt(Gesture::Collect,world_.definition().objective);
                 session_.collect();
             } else {
                 grab_.toggle(world_, collision_, player_.position());
@@ -531,6 +553,7 @@ void Application::advance(double elapsed, const InputActions& actions) {
         };
         const Vec3 before = player_.position();
         if (decoyPending_ && !grab_.held()) {
+            if (playingV2() && !noises_.flying()) playerMotion_.trigger(Gesture::Throw,heading);
             noises_.throwDecoy(before, heading, aimedLamp());
         }
         decoyPending_ = false;
@@ -545,12 +568,26 @@ void Application::advance(double elapsed, const InputActions& actions) {
         const auto footstep = noises_.footsteps(before, player_.position(), actions.sprint && !grab_.held(),
                                                 player_.crouching());
         const StepSounds sounds{impact ? std::optional<SoundEvent>{impact->sound} : std::nullopt, footstep};
-        if (footstep && actions.sprint && !player_.crouching() && !grab_.held())
+        if (!playingV2() && footstep && actions.sprint && !player_.crouching() && !grab_.held())
             particles_.footstep(footstep->position);
         const auto after = player_.position();
         if (world_.updateRegion(after)) playerExposure_ = {};
-        playerMotion_.step(std::hypot(after.x - before.x, after.z - before.z), player_.crouching(),
-                           static_cast<float>(fixedStep));
+        if (playingV2()) {
+            const Vec3 delta{after.x-before.x,0,after.z-before.z};
+            const bool quiet = grab_.held() || std::hypot(delta.x,delta.z) < 2*fixedStep ||
+                std::any_of(guards_.begin(),guards_.end(),[&](const GuardAI& g) {
+                    return std::hypot(after.x-g.position().x,after.z-g.position().z)<4.f;
+                });
+            MotionInput input{after,delta,player_.yaw(),player_.crouching(),quiet};
+            Transform box;
+            if (grab_.held()) {
+                box = world_.transform(*grab_.held());
+                input.box = &box;
+            }
+            if (auto foot = playerMotion_.animate(input,float(fixedStep))) particles_.footstep(*foot);
+        } else {
+            playerMotion_.step(std::hypot(after.x-before.x,after.z-before.z),player_.crouching(),float(fixedStep));
+        }
         if (impact) {
             const bool broken = world_.breakLight(impact->object);
             particles_.impact(impact->sound.position);
@@ -590,9 +627,14 @@ void Application::updateGuards(const StepSounds& sounds) {
         auto& guard = guards_[i];
         const Vec3 before = guard.position();
         const float previousAlert = guard.alert();
-        guard.step(static_cast<float>(fixedStep), player, exposure, collision_, holdPatrol_, sounds);
-        const Vec3 after = guard.position();
-        guardMotions_[i].step(std::hypot(after.x - before.x, after.z - before.z), false, static_cast<float>(fixedStep));
+        if (playingV2()) {
+            auto foot = guard.stepStyled(guardMotions_[i], float(fixedStep), player, exposure, collision_, holdPatrol_, sounds);
+            if (foot) particles_.footstep(*foot);
+        } else {
+            guard.step(float(fixedStep), player, exposure, collision_, holdPatrol_, sounds);
+            const Vec3 after = guard.position();
+            guardMotions_[i].step(std::hypot(after.x-before.x,after.z-before.z),false,float(fixedStep));
+        }
         newAlerts += previousAlert < 0.60f && guard.alert() >= 0.60f;
         if (guard.detected() && !detectedBy) {
             detectedBy = DetectionSource{DetectionKind::Guard, guard.id()};
@@ -611,6 +653,12 @@ void Application::updateGuards(const StepSounds& sounds) {
     }
     if (usesSession()) {
         session_.step(fixedStep, player.center, world_.definition().exit, newAlerts, detectedBy);
+        if (playingV2() && detectedBy) {
+            Vec3 source = player.center;
+            for (const auto& g : guards_) if (g.id()==detectedBy->id) source = g.position();
+            for (const auto& m : monitors_) if (m.definition().id==detectedBy->id) source = m.definition().position;
+            playerMotion_.trigger(Gesture::Shock,{source.x-player.center.x,0,source.z-player.center.z});
+        }
     }
 }
 
@@ -906,7 +954,7 @@ void Application::drawSessionPanel(int width, int height) {
         const auto detector = *session_.detectedBy();
         const std::string source = detector.kind == DetectionKind::Monitor ? "monitor " : "guard ";
         panel_.draw(width, height, "Detected", "Spotted by " + source + std::to_string(detector.id),
-                    "Enter or R  Retry     X  Quit", PanelPosition::Center);
+                    "Enter or R  Retry     X  Quit", playingV2() ? PanelPosition::TopLeft : PanelPosition::Center);
         break;
     }
     case SessionState::Escaped:
@@ -1154,6 +1202,100 @@ void Application::drawTestCube(int width, int height) const {
                           {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, -1.0f}};
     renderer_.beginFrame(width, height, view);
     renderer_.drawBox({}, {0.65f, 0.65f, 0.65f});
+}
+
+void Application::verifyMilestone30() {
+    const auto require = [](bool pass, const char* message) {
+        if (!pass) throw std::runtime_error(std::string("M30: ") + message);
+    };
+    const auto distance = [](Vec3 a, Vec3 b) {
+        return std::hypot(a.x-b.x, a.y-b.y, a.z-b.z);
+    };
+    InputActions start;
+    start.confirm = true;
+    advance(fixedStep,start);
+    const Vec3 sideLight = {4,2,3};
+    const auto upright = playerProbePoints(playerTransform(),sideLight);
+    InputActions low;
+    low.crouch = true;
+    for (int i=0;i<40;++i) advance(fixedStep,low);
+    const auto down = playerProbePoints(playerTransform(),sideLight);
+    require(std::abs(upright[0].y-down[0].y-.51f)<.001f &&
+            std::abs(upright[1].y-down[1].y-.30f)<.001f &&
+            std::abs(upright[2].y-down[2].y-.072f)<.001f &&
+            playerMotion_.pose().crouch>.99f,"crouch probes or pose");
+    InputActions pause;
+    pause.pause = true;
+    advance(fixedStep,pause);
+    const auto frozen = playerMotion_.pose();
+    const auto patrol = guardMotions_.at(1).pose();
+    for (int i=0;i<30;++i) advance(fixedStep,{});
+    require(playerMotion_.pose().time==frozen.time && playerMotion_.pose().sway==frozen.sway &&
+            guardMotions_[1].pose().time==patrol.time && guardMotions_[1].pose().scan==patrol.scan,
+            "motion continued during pause");
+    advance(fixedStep,pause);
+    InputActions reset;
+    reset.resetScene = true;
+    advance(fixedStep,reset);
+    require(playerMotion_.pose().time==0 && guardMotions_[1].pose().time==0 &&
+            !player_.crouching() && particles_.active().empty(),"restart retained animation state");
+
+    for (float speed : {1.f,1.5f,3.f,5.f}) {
+        CharacterMotion motion;
+        MotionInput input{{},{0,0,speed/60},0,speed==1.5f,speed==1.f};
+        int contacts = 0, planted = 0;
+        for (int tick=0;tick<120;++tick) {
+            const auto before = motion.pose();
+            input.feet.z += input.delta.z;
+            if (motion.animate(input,float(fixedStep))) ++contacts;
+            const auto pose = motion.pose();
+            for (int i=0;i<2;++i) {
+                const auto a = before.feetOffset[i], b = pose.feetOffset[i];
+                if (tick>15 && a.y==0 && b.y==0) {
+                    require(std::abs(b.z+input.delta.z-a.z)<.0001f,"support foot slipped");
+                    ++planted;
+                }
+            }
+        }
+        require(contacts>=3 && planted>60,"missing contacts");
+        input.yaw = 1.57f;
+        input.delta = {};
+        motion.animate(input,float(fixedStep));
+        require(motion.pose().head>motion.pose().body && motion.pose().body>0 &&
+                motion.pose().recoil>0,"turn lead or stopping recoil");
+    }
+
+    const Transform crate = world_.transform(static_cast<ObjectId>(54));
+    CharacterMotion push;
+    MotionInput input{{28,0,-52.02f},{},0,false,true,&crate};
+    for (int i=0;i<40;++i) push.animate(input,float(fixedStep));
+    const auto pose = push.pose();
+    for (auto hand : pose.hands)
+        require(std::abs(input.feet.z+hand.z+.038f-crate.center.z+crate.halfSize.z)<.001f,
+                "palm missed box face");
+    require(pose.grip>.99f && pose.hands[1].x-pose.hands[0].x>.35f,"grip did not settle");
+
+    int lamps = 0;
+    for (const auto& guard : guards_) {
+        if (!guard.flashlight()) continue;
+        ++lamps;
+        CharacterMotion motion;
+        MotionInput move{guard.position(),{},guard.yaw(),false,false,nullptr,true,false,0,true};
+        for (int i=0;i<40;++i) motion.animate(move,float(fixedStep));
+        const auto sweep = *guard.flashlight(motion.pose());
+        require(std::abs(motion.pose().scan)>.09f,"no flashlight sweep");
+        move.alert = .8f;
+        for (int i=0;i<40;++i) motion.animate(move,float(fixedStep));
+        const auto raised = *guard.flashlight(motion.pose());
+        Vec3 hand;
+        characterParts(guard.position(),guard.yaw(),1.72f,motion.pose(),true,&hand);
+        const auto parts = styledParts(guard.position(),guard.yaw(),1.72f,motion.pose(),true);
+        require(distance(parts.back().transform.center,hand)<.001f &&
+                std::abs(distance(hand,raised.position)-.20f)<.001f &&
+                raised.direction.y>sweep.direction.y+.1f,"flashlight detached or not raised");
+    }
+    require(lamps==2,"unexpected flashlight count");
+    std::printf("M30 contacts, reaction, grip, crouch probes, flashlight, pause and restart passed.\n");
 }
 
 void Application::verifyMilestone28() {

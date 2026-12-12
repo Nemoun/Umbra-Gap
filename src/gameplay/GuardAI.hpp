@@ -19,6 +19,8 @@ public:
     Vec3 position() const { return position_; }
     float yaw() const { return yaw_; }
     std::optional<SceneLight> flashlight(CharacterPose pose = {}) const;
+    std::optional<Vec3> stepStyled(CharacterMotion& motion, float seconds, const Transform& player,
+                                   float exposure, const CollisionWorld& collision, bool hold, const StepSounds& sounds);
     float alert() const { return alert_; }
     std::uint32_t id() const { return route_.id; }
     bool seesPlayer() const { return seesPlayer_; }
@@ -44,6 +46,7 @@ private:
     Vec3 soundTarget_;
     Vec3 patrolOrigin_;
     bool investigatingDecoy_ = false;
+    float hesitation_ = 0;
     float activityTime_ = 0.0f;
 };
 }
