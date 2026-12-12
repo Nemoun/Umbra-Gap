@@ -773,6 +773,10 @@ void captureLook(Application& app, const std::filesystem::path& directory, const
         {"lantern-seam", {10.85f, 1.60f, -10.9f}, {10.85f, 1.38f, -16.8f}, at(10.85f, 10.9f), 0},
         {"lantern-window", {5.0f, 1.56f, -3.55f}, {9.8f, 1.45f, -11.45f}, at(5.0f, 3.55f), 0},
     };
+    const Shot fountainShots[] = {
+        {"fountain-entry", {-30.5f, 1.60f, -4.4f}, {-17, .94f, -3.1f}, at(-30.5f, 4.4f), 1.57f},
+        {"fountain-close", {-25.95f, 1.68f, -3.48f}, {-24.10f, .84f, -1.40f}, at(-25.95f, 3.48f), 1.57f},
+    };
     const auto draw = [&](const Shot& shot, const std::string& name, bool hidePlayer, bool hideGuards) {
         auto view = camera(shot);
         view.hidePlayer = hidePlayer;
@@ -817,10 +821,91 @@ void captureLook(Application& app, const std::filesystem::path& directory, const
         } else if (sample == "lantern") {
             for (const auto& shot : lanternShots) capture(shot, after);
             measureCourtyardLantern(app, lanternMeasurements, after);
+        } else if (sample == "fountain") {
+            for (const auto& shot : fountainShots) capture(shot, after);
         } else {
             for (const auto& shot : shots) capture(shot, after);
         }
     }
+    if (sample != "fountain") return;
+    const Capsule route{at(-29.5f, 3.35f), .28f, 1.7f};
+    const auto clear = app.collision_.moveCapsule(route, {10, 0, 0});
+    if (std::abs(clear.x - route.feet.x - 10) > .005f ||
+        !app.collision_.overlaps({at(-24.1f, 1.4f), .28f, 1.7f}))
+        throw std::runtime_error("The moved fountain must block its basin and leave the stone route clear");
+
+    app.session_.restart();
+    const auto& close = fountainShots[1];
+    for (int i = 0; i < 17; ++i) app.advance(step, {});
+    draw(close, "fountain-motion-a", true, false);
+    InputActions pause;
+    pause.pause = true;
+    app.advance(step, pause);
+    const auto pausedTime = app.session_.elapsed();
+    draw(close, "fountain-paused-a", true, false);
+    for (int i = 0; i < 23; ++i) app.advance(step, {});
+    if (app.session_.elapsed() != pausedTime || app.session_.state() != SessionState::Paused)
+        throw std::runtime_error("Fountain animation clock advanced while paused");
+    draw(close, "fountain-paused-b", true, false);
+    app.advance(step, pause);
+    for (int i = 0; i < 19; ++i) app.advance(step, {});
+    if (app.session_.elapsed() <= pausedTime || !app.session_.playing())
+        throw std::runtime_error("Fountain animation did not resume");
+    draw(close, "fountain-motion-b", true, false);
+    constexpr float fountainX = -24.1f, fountainZ = -1.4f, ringViewRadius = 1.31f;
+    for (int i = 0; i < 8; ++i) {
+        const float angle = i * .7853981634f;
+        const Shot side{"", {fountainX + ringViewRadius * std::cos(angle), 1.53f,
+            fountainZ + ringViewRadius * std::sin(angle)}, {fountainX, .82f, fountainZ}, close.feet, 0};
+        draw(side, "fountain-side-" + std::to_string(i + 1), true, false);
+    }
+
+    // Test below the translucent surface at radii clear of the column and upper tiers.
+    const struct { float radius, floorY, waterY; } basins[]{
+        {.67f, .354f, .441f}, {.365f, .794f, .884f}, {.226f, 1.189f, 1.260f},
+    };
+    std::vector<float> depth(width * height);
+    const auto centerDepth = [&](CameraView view) {
+        constexpr float nearPlane = .10f, farPlane = 100.0f;
+        view.hidePlayer = true;
+        auto scene = app.world_.snapshot();
+        scene.lights = app.activeLights();
+        const auto player = app.playerTransform();
+        app.renderer_.drawLitScene(width, height, view, scene, player, false, {}, {}, {}, {},
+            app.sceneOverlay(scene, player));
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, app.renderer_.postProcess_.sceneDepth());
+        glGetTexImage(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT, GL_FLOAT, depth.data());
+        const float z = depth[(height / 2) * width + width / 2];
+        return nearPlane * farPlane / (farPlane - z * (farPlane - nearPlane));
+    };
+    for (const auto& basin : basins) {
+        constexpr float eyeY = 3.0f;
+        float lowestHit = eyeY;
+        for (const Vec3 direction : {Vec3{1,0,0}, Vec3{-1,0,0}, Vec3{0,0,1}, Vec3{0,0,-1}}) {
+            const Vec3 target{fountainX + direction.x * basin.radius, 0, fountainZ + direction.z * basin.radius};
+            const float hitY = eyeY - centerDepth(camera({"", {target.x, eyeY, target.z}, target, close.feet, 0}));
+            lowestHit = std::min(lowestHit, hitY);
+        }
+        if (lowestHit < basin.floorY - .012f || lowestHit > basin.waterY - .004f)
+            throw std::runtime_error("Fountain depth did not stop below the water at the stone basin: y=" +
+                std::to_string(lowestHit));
+        std::cout << "Fountain stone below water: radius=" << basin.radius << " lowest y=" << lowestHit << '\n';
+    }
+    const struct { float height, radius; } walls[]{{.393f, 1.031f}, {.827f, .598f}, {1.214f, .330f}};
+    for (const auto& wall : walls) {
+        for (int i = 0; i < 16; ++i) {
+            const float angle = .3926990817f * i;
+            const Vec3 eye{fountainX + ringViewRadius * std::cos(angle), wall.height,
+                fountainZ + ringViewRadius * std::sin(angle)};
+            const float radius = ringViewRadius -
+                centerDepth(camera({"", eye, {fountainX, wall.height, fountainZ}, close.feet, 0}));
+            if (radius < wall.radius * .976f - .006f || radius > wall.radius + .012f)
+                throw std::runtime_error("Fountain wall depth at angle " + std::to_string(i) +
+                    " and height " + std::to_string(wall.height) + ": hit radius " + std::to_string(radius));
+        }
+    }
+    std::cout << "Fountain walls: 48 perimeter depth samples passed\n";
 }
 
 void benchmark(Application& app, const std::filesystem::path& directory) {

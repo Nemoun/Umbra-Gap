@@ -53,6 +53,7 @@ struct Decoration {
     int swatch;
     int batch;
     int emissiveSwatch = -1;
+    bool fountainWater = false;
 };
 
 struct SceneBox {

@@ -234,6 +234,8 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       actorRimLocation_(shader_.uniformLocation("uActorRim")),
       decoratingLocation_(shader_.uniformLocation("uDecorating")),
       decorEmissionSwatchLocation_(shader_.uniformLocation("uDecorEmissionSwatch")),
+      fountainWaterLocation_(shader_.uniformLocation("uFountainWater")),
+      waterTimeLocation_(shader_.uniformLocation("uWaterTime")),
       roughnessMaskLocation_(shader_.uniformLocation("uRoughnessMask")),
       environmentLocation_(shader_.uniformLocation("uGalleryProbe")),
       debugDepthRangeLocation_(debugShader_.uniformLocation("uDepthRange")),
@@ -556,12 +558,14 @@ void Renderer::drawDecorations(const SceneBoxes& boxes, const CameraView& view, 
         if (!box.decoration || box.opacity < 1.0f || !decorVisible(box,view,aspect)) continue;
         const auto& p=box.transform;
         const auto& d=*box.decoration;
-        groups[{d.mesh, d.emissiveSwatch}].push_back({p.center,p.halfSize,
+        const auto mesh = d.fountainWater ? "fountain-basin" : d.mesh;
+        groups[{mesh, d.emissiveSwatch}].push_back({p.center,p.halfSize,
             {std::cos(p.yaw),std::sin(p.yaw),(d.palette+.5f)/8,
              d.swatch < 0 ? -1.0f : (d.swatch+.5f)/32}});
     }
     if (groups.empty()) return;
     glUniform1i(decoratingLocation_,GL_TRUE);
+    glUniform1i(fountainWaterLocation_, GL_FALSE);
     glUniform1i(useMaterialLocation_,GL_TRUE);
     glUniform2f(boxUniforms_.pitch,1,0);
     glUniform4f(surfaceLocation_,.82f,0,1,0);
@@ -574,14 +578,45 @@ void Renderer::drawDecorations(const SceneBoxes& boxes, const CameraView& view, 
     for (const auto& [key, instances] : groups) {
         const auto& [name, emissiveSwatch] = key;
         glUniform1i(decorEmissionSwatchLocation_, emissiveSwatch);
-        if (decorationInstancing_) art_.drawDecoration(name,instances);
+        if (decorationInstancing_) art_.drawDecoration(name, instances);
         else for (const auto& instance : instances) {
-            single.front()=instance;
-            art_.drawDecoration(name,single);
+            single.front() = instance;
+            art_.drawDecoration(name, single);
         }
     }
     glDisable(GL_CULL_FACE);
     glUniform1i(decoratingLocation_,GL_FALSE);
+}
+
+void Renderer::drawFountainWater(const SceneBoxes& boxes, const CameraView& view, float aspect, float waterTime) const {
+    if (!look_ || decorationBatch_ == 0) return;
+    std::vector<ArtAssets::Instance> water;
+    for (const auto& box : boxes) {
+        if (!box.decoration || !box.decoration->fountainWater || !decorVisible(box, view, aspect)) continue;
+        const auto& pose = box.transform;
+        water.push_back({pose.center, pose.halfSize, {std::cos(pose.yaw), std::sin(pose.yaw), 0, -1}});
+    }
+    if (water.empty()) return;
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glEnable(GL_CULL_FACE);
+    glDepthMask(GL_FALSE);
+    glUniform1i(decoratingLocation_, GL_TRUE);
+    glUniform1i(fountainWaterLocation_, GL_TRUE);
+    glUniform1i(decorEmissionSwatchLocation_, -1);
+    glUniform1i(useMaterialLocation_, GL_TRUE);
+    glUniform2f(boxUniforms_.pitch, 1, 0);
+    glUniform4f(surfaceLocation_, .16f, 0, 1, 0);
+    glUniform1f(waterTimeLocation_, waterTime);
+    setVector(lookTintLocation_, {1, 1, 1});
+    if (decorationInstancing_) art_.drawDecoration("fountain-water", water);
+    else for (const auto& instance : water) art_.drawDecoration("fountain-water", {instance});
+    glUniform1i(fountainWaterLocation_, GL_FALSE);
+    glUniform1i(decoratingLocation_, GL_FALSE);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_BLEND);
 }
 
 void Renderer::drawParticles(const std::vector<EventParticle>& particles, const CameraView& view) const {
@@ -990,6 +1025,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         drawBox(point.center, point.halfSize, point.yaw, 1.0f, {0.4f, 1.4f, 0.6f});
     }
     glUniform1i(useLightingLocation_, geometryPreview_ ? GL_FALSE : GL_TRUE);
+    drawFountainWater(surfaces, view, static_cast<float>(width)/height, overlay.waterTime);
     drawGlass(surfaces, view, static_cast<float>(width)/height);
     if (overlay.particles) drawParticles(*overlay.particles, view);
     if (postProcessing_) {

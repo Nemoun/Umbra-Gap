@@ -734,6 +734,7 @@ bool Application::canCollectExhibit() const {
 SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transform& player) const {
     SceneOverlay overlay;
     overlay.frameDisplayCover = playingV2();
+    overlay.waterTime = static_cast<float>(session_.elapsed());
     overlay.particles = &particles_.active();
     overlay.playerPose = playerMotion_.pose();
     for (const auto& motion : guardMotions_) overlay.guardPoses.push_back(motion.pose());

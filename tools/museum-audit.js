@@ -396,6 +396,29 @@ const [mode = 'inventory', input, output] = process.argv.slice(2);
 if (mode === 'inventory') process.stdout.write(JSON.stringify(inventory(), null, 2) + '\n');
 else if (mode === 'shots' && input && output) shots(input, output);
 else if (mode === 'v2-look-shots' && input && output) lookShots(input, output);
+else if (mode === 'v2-fountain-shots' && input && output) {
+    const rows = ['before_fountain-entry', 'after_fountain-entry', 'before_fountain-close', 'after_fountain-close',
+        'fountain-motion-a', 'fountain-motion-b', 'fountain-paused-a', 'fountain-paused-b'];
+    for (let angle = 1; angle <= 8; angle++) rows.push(`fountain-side-${angle}`);
+    const frames = new Map(rows.map(name => [name, readFrame(input, name)]));
+    const difference = (before, after) => {
+        const a = frames.get(before), b = frames.get(after);
+        let count = 0;
+        for (let y = height/2-175; y < height/2+175; y++) {
+            for (let x = width/2-230; x < width/2+230; x++) {
+                const k = (y*width+x)*3;
+                const delta = Math.max(Math.abs(a[k]-b[k]), Math.abs(a[k+1]-b[k+1]), Math.abs(a[k+2]-b[k+2]));
+                if (delta > 5) count++;
+            }
+        }
+        return count;
+    };
+    const moving = difference('fountain-motion-a', 'fountain-motion-b');
+    const paused = difference('fountain-paused-a', 'fountain-paused-b');
+    if (moving < 150 || paused !== 0) throw Error(`Fountain animation pixels: moving=${moving} paused=${paused}`);
+    for (const [name,frame] of frames) savePng(path.join(output, name+'.png'), frame);
+    console.log(`Changed pixels in the fountain crop: moving=${moving}, paused=${paused}`);
+}
 else if (['v2-gallery-shots', 'v2-lawn-shots', 'v2-lantern-shots'].includes(mode) && input && output) {
     const views = {
         'v2-gallery-shots': ['gallery-floor', 'gallery-wall', 'gallery-raking'],

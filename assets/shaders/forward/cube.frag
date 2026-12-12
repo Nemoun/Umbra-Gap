@@ -40,8 +40,11 @@ uniform vec3 uLookBounce;
 uniform vec3 uActorRim;
 uniform bool uDecorating;
 uniform int uDecorEmissionSwatch;
+uniform bool uFountainWater;
+uniform float uWaterTime;
 uniform sampler2D uDecorPalette;
 flat in vec2 vPaletteUv;
+in vec2 vWaterUv;
 
 vec3 specularResponse(vec3 normal, vec3 light, vec3 view, vec3 reflectance, float roughness) {
     vec3 halfway = normalize(light + view);
@@ -128,9 +131,41 @@ void main() {
     vec3 baseColor = uHdr ? pow(max(vColor, vec3(0.0)), vec3(2.2)) : vColor;
     vec3 surfaceDirection = normalize(vNormal);
     vec3 normal = surfaceDirection;
+    vec3 eye = normalize(uCamera - vWorldPosition);
     float roughness = uSurface.x;
+    float waterAlpha = 1.0;
+    vec3 waterHighlight = vec3(0.0);
     if (uDecorating) {
-        baseColor = texture(uDecorPalette, vPaletteUv).rgb;
+        if (uFountainWater) {
+            float flash;
+            if (vWaterUv.y >= 2.0) {
+                float down = vWaterUv.y - 2.0;
+                float across = vWaterUv.x;
+                float phase = 26.0*down - 16.0*uWaterTime + .8*sin(13.0*across);
+                float filaments = .56*sin(23.0*across + .5*sin(phase)) + .44*cos(phase);
+                float rim = smoothstep(.28,.48,abs(across-.5));
+                flash = smoothstep(.42,.91,filaments) * (.65 + .35*sin(7.0*down-4.0*uWaterTime));
+                waterAlpha = .11 + .12*rim + .19*flash;
+                normal = normalize(surfaceDirection + vec3(.10*cos(phase), .075*sin(phase), .08*filaments));
+            } else {
+                float radius = length(vWaterUv);
+                float ripple = 29.0*radius - 8.0*uWaterTime;
+                float chop = 17.0*vWaterUv.x + 13.0*vWaterUv.y - 3.0*uWaterTime;
+                float wave = sin(ripple + .38*sin(chop));
+                float breakup = smoothstep(-.22,.66,cos(chop) + .35*sin(7.0*vWaterUv.y));
+                flash = smoothstep(.58,.96,wave) * breakup * (1.0 - smoothstep(.88,1.0,radius));
+                waterAlpha = .13 + .16*flash;
+                normal = normalize(surfaceDirection + vec3(.15*cos(ripple), 0, .12*sin(chop)));
+            }
+            float fresnel = pow(1.0 - clamp(abs(dot(normal, eye)), 0.0, 1.0), 3.0);
+            waterAlpha += .25*fresnel;
+            baseColor = vec3(.038,.105,.132);
+            roughness = .16;
+            waterHighlight = fresnel*vec3(.09,.20,.27) +
+                flash*(vWaterUv.y >= 2.0 ? vec3(.31,.60,.73) : vec3(.20,.38,.49));
+        } else {
+            baseColor = texture(uDecorPalette, vPaletteUv).rgb;
+        }
     } else if (uUseMaterial) {
         vec2 uv = uPrinted ? clamp(vPanelPosition * 0.5 + 0.5, 0.002, 0.998) : vMaterialUv * uSurface.z;
         if (uCourtyardGround) uv = vWorldPosition.xz * vec2(1.0, -1.0) * uSurface.z;
@@ -154,7 +189,6 @@ void main() {
     }
 
     vec3 direct = vec3(0.0);
-    vec3 eye = normalize(uCamera - vWorldPosition);
     float metallic = uUseMaterial ? uSurface.y : 0.0;
     vec3 diffuse = baseColor * (1.0 - metallic * 0.67);
     vec3 reflectance = mix(vec3(0.04), baseColor, metallic);
@@ -232,6 +266,7 @@ void main() {
     }
     ambientColor = uSeparateAmbient ? ambient : vec3(0.0);
     float alpha = uOpacity;
+    if (uDecorating && uFountainWater) alpha = waterAlpha;
     if (glass) {
         // On a box face the second-smallest distance is the distance to its nearest edge.
         vec3 d = (1.0 - abs(vBoxPosition)) * uHalfSize;
@@ -248,6 +283,7 @@ void main() {
     if (uDecorating) {
         if (int(vPaletteUv.x * 32.0) == uDecorEmissionSwatch)
             emission = vec3(2.5, .92, .19);
+        emission += waterHighlight;
     } else if (uUseMaterial) {
         // A broad pool of transmitted light gives panes and lenses a recessed, warm core.
         float core = 1.0 - smoothstep(0.08, 1.45, length(vPanelPosition - vec2(-0.12, -0.32)));

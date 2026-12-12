@@ -22,7 +22,7 @@ function mesh(region,name,points,batch,maxDistance=36,emissiveSwatch=-1) {
     if (!entry) throw Error(`Unknown imported prop: ${name}`);
     used.add(name);
     for (const [x,n,yaw=0,scale=1,bottom=0] of points) {
-        add(region,name,name,x,n,bottom,entry.size.map(v=>v*scale),yaw,batch,-1,maxDistance);
+        add(region,name,name,x,n,bottom,entry.size.map((v,i)=>v*(Array.isArray(scale)?scale[i]:scale)),yaw,batch,-1,maxDistance);
         if (emissiveSwatch >= 0) groups[region].at(-1).decoration.emissiveSwatch = emissiveSwatch;
     }
 }
@@ -57,16 +57,20 @@ mesh('A','pot-large',[[-25.04,6.0,18,.9],[-14.6,6.4,71,.78]],2,32);
 mesh('B','pot-large',[[.97,19,90,.85],[.98,23.1,11,.8],[4.05,24.2,37,.84]],2,32);
 mesh('A','lantern',courtyardLanterns,2,58,7); // Glass faces in the imported palette.
 mesh('B','lantern',[[.6,13.75,10,.89],[1.45,23.65,-12,.95]],2,48);
-mesh('A','path-stone',[[-29.5,2.4,56,.95,-.07],[-27.8,2.53,81,.73,-.054],[-25.1,2.16,46,.91,-.066],
-    [-23.63,2.38,100,.76,-.052],[-20.3,2.10,110,.91,-.07],[-18.5,2.18,83,.78,-.061],
+mesh('A','path-stone',[[-29.5,2.4,56,.95,-.07],[-27.8,2.53,81,.73,-.054],[-25.3,2.65,46,.91,-.066],
+    [-22.85,2.65,100,.76,-.052],[-20.3,2.10,110,.91,-.07],[-18.5,2.18,83,.78,-.061],
     [-15.05,2.44,43,.96,-.071],[-13.1,2.28,123,.75,-.055]],2,29);
 mesh('B','path-stone',[[5.5,21.26,18,.9]],2,29);
 mesh('A','stone-small-flat-a',[[-28.6,5.71,15],[-27.87,5.61,51,.8],[-25.85,6.62,0,.67],[-16.8,6.11,81,.8],
     [-8.1,6.4,72,.82],[-6.9,6.44,19,.68]],2,20);
 mesh('B','stone-small-flat-a',[[1.82,23.8,18,.92],[2.1,23.78,75,.68]],2,20);
 mesh('A','statue-head',[[-19.47,6.12,176,.92]],2,44);
-mesh('A','poly-fountain',[[-21.22,6.05,19,.76]],2,58);
-proxy('A',-21.22,6.05,0,.95,.54,.95);
+const fountain = { x:-24.1, north:1.4, width:2.22, height:1.44 };
+const fountainSize = [fountain.width, fountain.height, fountain.width];
+mesh('A','poly-fountain',[[fountain.x,fountain.north,19,
+    fountainSize.map((value,i)=>value/catalog['poly-fountain'].size[i])]],2,58);
+groups.A.at(-1).decoration.fountainWater = true;
+proxy('A',fountain.x,fountain.north,0,2.18,.45,2.18);
 mesh('A','bench',[[-24.1,6.22,177],[-10.64,6.55,-178,.91]],2,36);
 mesh('B','bench',[[.73,17.25,88],[.73,20.65,99,.93]],2,36);
 

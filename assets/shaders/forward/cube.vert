@@ -27,6 +27,7 @@ out vec2 vMaterialUv;
 out vec2 vPanelPosition;
 out vec3 vBoxPosition;
 flat out vec2 vPaletteUv;
+out vec2 vWaterUv;
 
 vec3 rotateYaw(vec3 value) {
     vec2 yaw = uDecorating ? aInstanceStyle.xy : uRotation;
@@ -56,4 +57,5 @@ void main() {
     vPanelPosition = aPosition.xy;
     vColor = aColor * uBrightness * uTint;
     vPaletteUv = vec2(aInstanceStyle.w < 0.0 ? aUv.x : aInstanceStyle.w, aInstanceStyle.z);
+    vWaterUv = aUv;
 }

@@ -1,0 +1,254 @@
+{
+  "after_01-courtyard": {
+    "meanH": 261.071,
+    "meanS": 0.407,
+    "meanV": 0.521,
+    "hue180to210Pct": 7.233,
+    "playerLowLumaContrastPct": 4.323,
+    "player": {
+      "pixels": 24795,
+      "deltaE10": 10.111,
+      "deltaE50": 15.089
+    },
+    "guards": {
+      "pixels": 1157,
+      "deltaE10": 13.411,
+      "deltaE50": 24.731
+    },
+    "volume": {
+      "meanDeltaLuma8": 0.017,
+      "pixelsDeltaAtLeast2Pct": 0.241
+    }
+  },
+  "after_02-reception": {
+    "meanH": 151.863,
+    "meanS": 0.506,
+    "meanV": 0.303,
+    "hue180to210Pct": 45.713,
+    "playerLowLumaContrastPct": 0.8,
+    "player": {
+      "pixels": 54518,
+      "deltaE10": 28.24,
+      "deltaE50": 34.53
+    },
+    "guards": {
+      "pixels": 178,
+      "deltaE10": 7.6,
+      "deltaE50": 16.746
+    },
+    "volume": {
+      "meanDeltaLuma8": 0.008,
+      "pixelsDeltaAtLeast2Pct": 0.102
+    }
+  },
+  "after_03-workshop": {
+    "meanH": 54.822,
+    "meanS": 0.545,
+    "meanV": 0.562,
+    "hue180to210Pct": 1.846,
+    "playerLowLumaContrastPct": 61.908,
+    "player": {
+      "pixels": 62026,
+      "deltaE10": 22.17,
+      "deltaE50": 32.203
+    },
+    "guards": {
+      "pixels": 22655,
+      "deltaE10": 21.955,
+      "deltaE50": 47.801
+    },
+    "volume": {
+      "meanDeltaLuma8": 3.552,
+      "pixelsDeltaAtLeast2Pct": 45.519
+    }
+  },
+  "after_04-exhibit": {
+    "meanH": 168.961,
+    "meanS": 0.434,
+    "meanV": 0.368,
+    "hue180to210Pct": 40.922,
+    "playerLowLumaContrastPct": 0.309,
+    "player": {
+      "pixels": 71536,
+      "deltaE10": 35.786,
+      "deltaE50": 51.868
+    },
+    "guards": {
+      "pixels": 0,
+      "deltaE10": null,
+      "deltaE50": null
+    },
+    "volume": {
+      "meanDeltaLuma8": 0.006,
+      "pixelsDeltaAtLeast2Pct": 0
+    }
+  },
+  "after_05-gallery-overhead": {
+    "meanH": 112.263,
+    "meanS": 0.356,
+    "meanV": 0.53,
+    "hue180to210Pct": 9.305,
+    "playerLowLumaContrastPct": 9.696,
+    "player": {
+      "pixels": 1186,
+      "deltaE10": 18.713,
+      "deltaE50": 27.65
+    },
+    "guards": {
+      "pixels": 0,
+      "deltaE10": null,
+      "deltaE50": null
+    },
+    "volume": {
+      "meanDeltaLuma8": 3.772,
+      "pixelsDeltaAtLeast2Pct": 45.306
+    }
+  },
+  "after_06-loading": {
+    "meanH": 231.955,
+    "meanS": 0.42,
+    "meanV": 0.501,
+    "hue180to210Pct": 5.479,
+    "playerLowLumaContrastPct": 39.364,
+    "player": {
+      "pixels": 41995,
+      "deltaE10": 18.842,
+      "deltaE50": 25.928
+    },
+    "guards": {
+      "pixels": 0,
+      "deltaE10": null,
+      "deltaE50": null
+    },
+    "volume": {
+      "meanDeltaLuma8": 0.696,
+      "pixelsDeltaAtLeast2Pct": 9.568
+    }
+  },
+  "before_01-courtyard": {
+    "meanH": 251.468,
+    "meanS": 0.537,
+    "meanV": 0.464,
+    "hue180to210Pct": 7.246,
+    "playerLowLumaContrastPct": 0.261,
+    "player": {
+      "pixels": 24909,
+      "deltaE10": 51.929,
+      "deltaE50": 56.467
+    },
+    "guards": {
+      "pixels": 1159,
+      "deltaE10": 12.736,
+      "deltaE50": 24.16
+    },
+    "volume": {
+      "meanDeltaLuma8": 0.022,
+      "pixelsDeltaAtLeast2Pct": 0.289
+    }
+  },
+  "before_02-reception": {
+    "meanH": 139.784,
+    "meanS": 0.535,
+    "meanV": 0.284,
+    "hue180to210Pct": 27.624,
+    "playerLowLumaContrastPct": 0.908,
+    "player": {
+      "pixels": 54518,
+      "deltaE10": 31.092,
+      "deltaE50": 34.494
+    },
+    "guards": {
+      "pixels": 178,
+      "deltaE10": 16.266,
+      "deltaE50": 19.008
+    },
+    "volume": {
+      "meanDeltaLuma8": 0.008,
+      "pixelsDeltaAtLeast2Pct": 0.091
+    }
+  },
+  "before_03-workshop": {
+    "meanH": 44.535,
+    "meanS": 0.556,
+    "meanV": 0.558,
+    "hue180to210Pct": 1.84,
+    "playerLowLumaContrastPct": 2.605,
+    "player": {
+      "pixels": 62026,
+      "deltaE10": 15.41,
+      "deltaE50": 18.674
+    },
+    "guards": {
+      "pixels": 22655,
+      "deltaE10": 20.371,
+      "deltaE50": 43.321
+    },
+    "volume": {
+      "meanDeltaLuma8": 3.281,
+      "pixelsDeltaAtLeast2Pct": 35.247
+    }
+  },
+  "before_04-exhibit": {
+    "meanH": 160.699,
+    "meanS": 0.482,
+    "meanV": 0.345,
+    "hue180to210Pct": 16.485,
+    "playerLowLumaContrastPct": 0.309,
+    "player": {
+      "pixels": 71536,
+      "deltaE10": 35.786,
+      "deltaE50": 51.868
+    },
+    "guards": {
+      "pixels": 0,
+      "deltaE10": null,
+      "deltaE50": null
+    },
+    "volume": {
+      "meanDeltaLuma8": 0.006,
+      "pixelsDeltaAtLeast2Pct": 0
+    }
+  },
+  "before_05-gallery-overhead": {
+    "meanH": 125.554,
+    "meanS": 0.335,
+    "meanV": 0.525,
+    "hue180to210Pct": 7.309,
+    "playerLowLumaContrastPct": 9.696,
+    "player": {
+      "pixels": 1186,
+      "deltaE10": 18.713,
+      "deltaE50": 27.65
+    },
+    "guards": {
+      "pixels": 0,
+      "deltaE10": null,
+      "deltaE50": null
+    },
+    "volume": {
+      "meanDeltaLuma8": 3.755,
+      "pixelsDeltaAtLeast2Pct": 44.834
+    }
+  },
+  "before_06-loading": {
+    "meanH": 239.486,
+    "meanS": 0.456,
+    "meanV": 0.475,
+    "hue180to210Pct": 3.285,
+    "playerLowLumaContrastPct": 7.703,
+    "player": {
+      "pixels": 41995,
+      "deltaE10": 26.28,
+      "deltaE50": 32.955
+    },
+    "guards": {
+      "pixels": 0,
+      "deltaE10": null,
+      "deltaE50": null
+    },
+    "volume": {
+      "meanDeltaLuma8": 0.76,
+      "pixelsDeltaAtLeast2Pct": 10.613
+    }
+  }
+}

@@ -1,0 +1,13 @@
+revision,point,exposure_slots,lamp_312,cpu,gpu,max_point_error,g101_peak
+before,in-pool,3,0,0.037,0.0328889,0.00411111,0
+before,outside-pool,3,0,0.037,0.0328889,0.00411111,0
+before,patrol,3,0,0.037,0.02775,0.0123333,0
+before,gate-window,3,0,0.037,0.0328889,0.00411111,0
+before,seam,4,0,1,1,0,0
+before,garden,4,0,0.990208,0.987125,0.0123327,0
+after,in-pool,4,1,1,1,0,0
+after,outside-pool,4,1,0.0370182,0.0329071,0.00411111,0
+after,patrol,4,1,0.037,0.02775,0.0123333,0
+after,gate-window,4,1,0.037,0.0328889,0.00411111,0
+after,seam,4,0,1,1,0,0
+after,garden,4,0,0.990208,0.987125,0.0123327,0

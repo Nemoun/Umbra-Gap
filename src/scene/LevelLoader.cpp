@@ -208,6 +208,12 @@ LevelDefinition decodeLevel(const Field& level) {
                 d.fail("Invalid P4 decoration");
             appearance.decoration = {mesh, distance, static_cast<int>(palette),
                                      static_cast<int>(swatch), static_cast<int>(batch)};
+            if (d.has("fountainWater")) {
+                const auto field = d.at("fountainWater");
+                if (mesh != "poly-fountain" || d.has("opacity"))
+                    field.fail("Expected water on an opaque Poly Fountain");
+                appearance.decoration->fountainWater = field.boolean();
+            }
             if (d.has("emissiveSwatch")) {
                 const auto field = d.at("emissiveSwatch");
                 const float index = field.number();

@@ -185,8 +185,9 @@ unsigned int ArtAssets::decorationPalette() const {
 void ArtAssets::drawDecoration(const std::string& name, const std::vector<Instance>& instances) const {
     auto& mesh = decorations_[name];
     if (!mesh.array) {
-        const auto folder=root_ / "models" / (name=="bevel" || name=="grass-tuft" ? "" : "imported");
-        loadMesh(mesh,folder / (name+".obj"),true);
+        const bool fountainPart = name == "fountain-water" || name == "fountain-basin";
+        const auto folder=root_ / "models" / (name=="bevel" || name=="grass-tuft" || fountainPart ? "" : "imported");
+        loadMesh(mesh,folder / (name+".obj"),!fountainPart);
     }
     if (!instances_) glGenBuffers(1,&instances_);
     glBindVertexArray(mesh.array);

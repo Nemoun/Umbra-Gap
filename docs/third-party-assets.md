@@ -79,3 +79,11 @@ P1.1 无新增游戏资源或第三方库。
 |---|---|---|---|---|
 | 长廊四盏路灯 | [P4 导入的 Kenney lantern](../tools/import-manifest.json) | CC0 1.0，见 P4 登记 | 长廊灯罩发光和第一盏灯的照地对照 | 保留原 OBJ，仅为四个场景实例标记玻璃自发光 |
 | M29b 同机位对照 | [项目截图回放](../tools/museum-v2-replay.hpp) | 项目原创文档图，图内资产沿用对应许可 | 检查灯罩、光斑、接缝和岗亭观察窗 | 单灯四组，逐盏照地修订六组 |
+
+### M29c 庭院喷泉
+
+| 名称 | 来源 | 许可证 | 用途 | 修改 |
+|---|---|---|---|---|
+| Poly Fountain 泉体 | [P4 导入清单](../tools/import-manifest.json) | CC BY 3.0，见 P4 登记 | 出生长廊右侧草坪地标 | M29c 初版放大并迁移。闭合泉体修订使用原创整圈石盆和支撑 |
+| fountain-water.obj、fountain-basin.obj 和水流着色 | [水网格生成](../tools/author-fountain-water.js) · [前向着色](../assets/shaders/forward/cube.frag) | 项目原创，未单独指定许可证 | 三层水面、沿盆缘落水和涟漪 | 新生成水面、水带、三层闭合石盆、底座和支撑 |
+| M29c 同机位及动画帧 | [项目截图回放](../tools/museum-v2-replay.hpp) | 项目原创文档图，图内资产沿用对应许可 | 位移、缩放、透明水和暂停对照 | 原版、透明水与盆底修订各八张，闭合泉体修订十六张 |

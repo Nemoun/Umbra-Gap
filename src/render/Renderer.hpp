@@ -27,6 +27,7 @@ struct SceneOverlay {
     CharacterPose playerPose;
     std::vector<CharacterPose> guardPoses;
     bool frameDisplayCover = false;
+    float waterTime = 0;
 };
 
 struct ShadowStats {
@@ -101,6 +102,7 @@ private:
     void drawGlass(const SceneBoxes& boxes, const CameraView& view, float aspect) const;
     bool decorVisible(const SceneBox& box, const CameraView& view, float aspect) const;
     void drawDecorations(const SceneBoxes& boxes, const CameraView& view, float aspect) const;
+    void drawFountainWater(const SceneBoxes& boxes, const CameraView& view, float aspect, float waterTime) const;
     void renderMoonCasters(const SceneSnapshot& scene, const ShadowMatrix& matrix, const Transform& player,
                            const std::vector<GuardAI>& guards, const SceneOverlay& overlay);
     ShadowMatrices updateShadows(const SceneSnapshot& scene, const Transform* players, int count,
@@ -171,6 +173,8 @@ private:
     int actorRimLocation_;
     int decoratingLocation_;
     int decorEmissionSwatchLocation_;
+    int fountainWaterLocation_;
+    int waterTimeLocation_;
     int roughnessMaskLocation_;
     int environmentLocation_;
     int debugDepthRangeLocation_;
