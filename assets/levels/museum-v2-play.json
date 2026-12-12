@@ -11474,6 +11474,31 @@
           }
         },
         {
+          "id": 7290,
+          "position": [
+            11.1125,
+            2.75,
+            -17
+          ],
+          "halfSize": [
+            1.3625,
+            2.79,
+            4.37
+          ],
+          "yaw": 0,
+          "brightness": 1,
+          "collision": "none",
+          "visualOnly": true,
+          "decoration": {
+            "mesh": "moon-portal",
+            "maxDistance": 60,
+            "palette": 2,
+            "swatch": -1,
+            "batch": 4,
+            "emissiveSwatch": 31
+          }
+        },
+        {
           "id": 8600,
           "position": [
             12.164,

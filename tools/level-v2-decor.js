@@ -208,6 +208,9 @@ for (const [region, sites] of Object.entries(grassSites)) {
         add(region,'grass','grass-tuft',x,n,0,[width,.075+(index%3)*.018,width*.85],index*137,1,12+index%2,22);
     });
 }
+const portal = require('./author-portal');
+add('C','D2','moon-portal',...portal.center,portal.bottom,portal.size,0,4,-1,60);
+groups.C.at(-1).decoration.emissiveSwatch=portal.glow;
 for (const [region,entities] of Object.entries(groups)) {
     if (entities.filter(entity=>entity.decoration).length>caps[region]) throw Error(`Over P4 instance budget in ${region}`);
 }

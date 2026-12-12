@@ -867,6 +867,12 @@ void captureLook(Application& app, const std::filesystem::path& directory, const
         {"gallery-wall", {25.52f, 1.60f, -31.8f}, {26.78f, 1.43f, -33.2f}, at(25.52f, 31.8f), 0},
         {"gallery-raking", {23.25f, 1.60f, -24.45f}, {15.0f, 1.1f, -23.50f}, at(23.25f, 24.45f), 0},
     };
+    const Shot portalShots[] = {
+        {"approach", {9.8f,1.55f,-11.9f}, {11.95f,1.98f,-17}, at(9.8f,11.9f), .4f},
+        {"portal", {5.75f,1.58f,-17}, {12,2.27f,-17}, at(5.75f,17), 1.57f},
+        {"inside", {16.2f,1.55f,-16.5f}, {12,1.46f,-17}, at(16.2f,16.5f), -1.57f},
+        {"threshold", {9.1f,1.5f,-18.1f}, {12,1.52f,-17}, at(9.1f,18.1f), 1.9f},
+    };
     const Shot lawnShots[] = {
         {"lawn-entry", {-30.5f, 1.60f, -4.4f}, {-10, 1.05f, -4.4f}, at(-30.5f, 4.4f), 1.57f},
         {"lawn-edge", {-27.7f, 1.60f, -4.85f}, {-25.5f, .24f, -6.0f}, at(-27.7f, 4.85f), 1.57f},
@@ -923,6 +929,8 @@ void captureLook(Application& app, const std::filesystem::path& directory, const
         }
         if (sample == "gallery") {
             for (const auto& shot : galleryShots) capture(shot, after);
+        } else if (sample == "portal") {
+            for (const auto& shot : portalShots) capture(shot, after);
         } else if (sample == "lawn") {
             for (const auto& shot : lawnShots) capture(shot, after);
         } else if (sample == "lantern") {

@@ -186,7 +186,7 @@ void ArtAssets::drawDecoration(const std::string& name, const std::vector<Instan
     auto& mesh = decorations_[name];
     if (!mesh.array) {
         const bool fountainPart = name == "fountain-water" || name == "fountain-basin";
-        const auto folder=root_ / "models" / (name=="bevel" || name=="grass-tuft" || fountainPart ? "" : "imported");
+        const auto folder=root_ / "models" / (name=="bevel" || name=="grass-tuft" || name=="moon-portal" || fountainPart ? "" : "imported");
         loadMesh(mesh,folder / (name+".obj"),!fountainPart);
     }
     if (!instances_) glGenBuffers(1,&instances_);

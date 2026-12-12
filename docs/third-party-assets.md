@@ -95,3 +95,10 @@ P1.1 无新增游戏资源或第三方库。
 | v2 角色组合、配色与动作曲线 | [部件生成](../tools/author-museum-assets.js) · [角色动画](../src/scene/CharacterMotion.cpp) | 项目原创，未单独指定许可证 | 玩家、守卫和交互动画 | 复用既有网格与材质，重新组合、调色和驱动，无新增外部文件 |
 | P5 动作序列 | [截图夹具](../tools/museum-v2-replay.hpp) · [图表索引](audit/p5-motion.md) | 项目原创文档图，画面内各资产沿用原许可 | 同机位前后对比 | 从真实帧缓冲裁切、降采样并拼接 13 对序列 |
 | P5 角色投影对照 | [回放夹具](../tools/museum-v2-replay.hpp) · [图索引](audit/p5-motion.md) | 项目原创建图，场景资产沿用各自许可 | 核对投影轮廓和姿态 | 六组原始帧转 PNG，无修图 |
+
+### M30a · 博物馆入口
+
+| 名称 | 来源 | 许可 | 用途 | 修改 |
+|---|---|---|---|---|
+| [月相门楼](../assets/models/moon-portal.obj) | [项目生成脚本](../tools/author-portal.js) | 项目原创，未单独授权 | D2 立面、门扇、铺装 | 程序生成，复用 P4 色板，无新增第三方贴图 |
+| [四组对照图](explain/M30a.md) | [回放机位](../tools/museum-v2-replay.hpp) | 项目截图，画面中各资源沿用原许可 | 入口验收 | 帧缓冲转 PNG，未修图 |

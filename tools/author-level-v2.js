@@ -5,6 +5,8 @@ const play = require('./level-v2-play');
 const looks = require('./level-v2-look');
 const decorations = require('./level-v2-decor');
 
+const portalFile = path.join(__dirname, '../assets/models/moon-portal.obj');
+const portal = require('./author-portal');
 const output = path.join(__dirname, '../assets/levels/museum-v2.json');
 const playOutput = path.join(__dirname, '../assets/levels/museum-v2-play.json');
 const round = n => Number(n.toFixed(5));
@@ -258,9 +260,11 @@ const playable = {
 };
 const playJson = `${JSON.stringify({ levels: { 'museum-v2-play': playable } }, null, 2)}\n`;
 if (process.argv[2] === '--check' && process.argv.length === 3) {
+    if (fs.readFileSync(portalFile,'utf8').replace(/\r\n/g,'\n') !== portal.obj) throw Error('Regenerate moon-portal.obj');
     if (fs.readFileSync(output, 'utf8').replace(/\r\n/g, '\n') !== json) throw Error('Regenerate museum-v2.json');
     if (fs.readFileSync(playOutput, 'utf8').replace(/\r\n/g, '\n') !== playJson) throw Error('Regenerate museum-v2-play.json');
 } else if (process.argv.length === 2) {
+    fs.writeFileSync(portalFile, portal.obj);
     fs.writeFileSync(output, json);
     fs.writeFileSync(playOutput, playJson);
 } else {

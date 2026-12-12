@@ -447,9 +447,10 @@ else if (mode === 'v2-fountain-shots' && input && output) {
     for (const [name,frame] of frames) savePng(path.join(output, name+'.png'), frame);
     console.log(`Changed pixels in the fountain crop: moving=${moving}, paused=${paused}`);
 }
-else if (['v2-gallery-shots', 'v2-lawn-shots', 'v2-lantern-shots'].includes(mode) && input && output) {
+else if (['v2-gallery-shots', 'v2-portal-shots', 'v2-lawn-shots', 'v2-lantern-shots'].includes(mode) && input && output) {
     const views = {
         'v2-gallery-shots': ['gallery-floor', 'gallery-wall', 'gallery-raking'],
+        'v2-portal-shots': ['approach','portal','inside','threshold'],
         'v2-lawn-shots': ['lawn-entry', 'lawn-edge', 'lawn-garden'],
         'v2-lantern-shots': ['lantern-pool-1', 'lantern-pool-2', 'lantern-pool-3', 'lantern-pool-4',
             'lantern-seam', 'lantern-window'],
