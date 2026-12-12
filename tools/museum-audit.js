@@ -396,6 +396,33 @@ const [mode = 'inventory', input, output] = process.argv.slice(2);
 if (mode === 'inventory') process.stdout.write(JSON.stringify(inventory(), null, 2) + '\n');
 else if (mode === 'shots' && input && output) shots(input, output);
 else if (mode === 'v2-look-shots' && input && output) lookShots(input, output);
+else if (mode === 'v2-ao-shots') {
+    const rows=fs.readFileSync(path.join(input,'ao.csv'),'utf8').trim().split(/\r?\n/).slice(1).map(l=>l.split(','));
+    const results=[];
+    for (const view of ['walk','foyer-side','studio','case','control','freight','corner','bench']) {
+        const times=rows.filter(r=>r[0]===view).map(r=>Number(r[2]));
+        if(times.length!==30 || times.some(t=>!(t>0))) throw Error('Incomplete GPU timing for '+view);
+        const [a,b]=['before','after'].map(phase=>{
+            const name=phase+'_'+view;
+            const rgb=readFrame(input,name);
+            savePng(path.join(output,name+'.png'),rgb);
+            return rgb;
+        });
+        let darkened=0, lifted=0, peak=0, sum=0;
+        for(let i=0;i<a.length;i+=3) {
+            const delta=(a[i]-b[i]+2*(a[i+1]-b[i+1])+a[i+2]-b[i+2])/4;
+            if(delta>=4) darkened++;
+            if(delta<=-4) lifted++;
+            peak=Math.max(peak,delta);
+            sum+=delta;
+        }
+        if(!darkened || lifted) throw Error('Unexpected AO response at '+view+': '+darkened+' dark, '+lifted+' bright');
+        const gpu=sampleStats(times);
+        console.log(view,gpu.median,gpu.p95,darkened,peak);
+        results.push({view,gpuMs:gpu,darkened,lifted,peak,meanDrop:sum/(width*height)});
+    }
+    fs.writeFileSync(path.join(output,'ao.json'),JSON.stringify(results,null,2)+'\n');
+}
 else if (mode === 'v2-wood-shots') {
     const phase = process.argv[5] || 'after';
     if (!['before','after'].includes(phase)) throw Error('Use -Candidate before or after');

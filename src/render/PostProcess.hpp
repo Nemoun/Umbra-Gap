@@ -26,7 +26,8 @@ public:
     void composite(const CameraView& view, float focal, float nearPlane, float farPlane, bool occlusion,
                    bool nightSky, Vec3 moonDirection, const std::optional<RegionLook>& look);
     void outline(float nearPlane, float farPlane);
-    std::optional<double> outlineGpuMilliseconds();
+    std::optional<double> outlineGpuMilliseconds() { return outlineTimer_.poll(); }
+    std::optional<double> occlusionGpuMilliseconds() { return occlusionTimer_.poll(); }
     void beginTransparency() const;
     void present(const PostEffects& effects, const std::optional<RegionLook>& look) const;
     unsigned int sceneDepth() const { return depth_; }
@@ -48,6 +49,7 @@ private:
     int occlusionProjection_;
     int occlusionBasis_;
     int occlusionRange_;
+    int contactProfile_;
     int blurOcclusionRange_;
     int blurOcclusionStep_;
     int combineRange_;
@@ -71,10 +73,19 @@ private:
     unsigned int compositeColor_ = 0;
     std::array<Target, 2> occlusionTargets_{};
     std::array<Target, 2> bloomTargets_{};
-    std::array<unsigned int, 3> outlineTimers_{};
-    std::size_t oldestOutlineTimer_ = 0;
-    std::size_t pendingOutlineTimers_ = 0;
-    std::optional<double> outlineMs_;
+    struct PassTimer {
+        PassTimer();
+        ~PassTimer();
+        std::optional<double> poll();
+        void begin();
+        void end();
+        std::array<unsigned int, 3> queries{};
+        std::size_t oldest = 0;
+        std::size_t pending = 0;
+        std::optional<double> milliseconds;
+    };
+    PassTimer outlineTimer_;
+    PassTimer occlusionTimer_;
     int width_ = 0;
     int height_ = 0;
 };

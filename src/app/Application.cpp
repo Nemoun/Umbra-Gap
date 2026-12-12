@@ -87,10 +87,7 @@ Application::Application(RunMode mode, std::optional<GrayboxOptions> graybox, bo
     volumetricLighting_ = usePost || playingV2() || mode == RunMode::Milestone16Test;
     renderer_.setVolumetricLighting(volumetricLighting_);
     renderer_.setPostProcessing(usePost || playingV2());
-    if (playingV2()) {
-        postEffects_.ambientOcclusion = false;
-        renderer_.setPostEffects(postEffects_);
-    }
+    renderer_.setPostEffects(postEffects_);
     renderer_.setMuseumArt(useArt);
     renderer_.setGeometryPreview(graybox_.has_value());
     updateExposureTitle(0.0);
@@ -1164,6 +1161,13 @@ void Application::updateExposureTitle(double now) {
                       renderer_.shadowGpuMilliseconds().value_or(0.0));
         baseTitle += shadows;
         if (playingV2()) {
+            if (postEffects_.ambientOcclusion) {
+                char ao[64];
+                if (const auto ms = renderer_.occlusionGpuMilliseconds())
+                    std::snprintf(ao, sizeof(ao), " | SSAO GPU %.3f ms (F8)", *ms);
+                else std::snprintf(ao, sizeof(ao), " | SSAO GPU pending (F8)");
+                baseTitle += ao;
+            }
             char outline[62];
             if (!outline_) std::snprintf(outline, sizeof(outline), " | Outline off (O)");
             else if (const auto ms = renderer_.outlineGpuMilliseconds())
@@ -1333,10 +1337,13 @@ void Application::verifyMilestone28() {
     const auto plain = compare(true, {false, true, true}, true);
     renderer_.setSurfaceDetail(true);
     const auto styled = compare(true, {false, true, true}, true);
+    const auto contact = compare(true, {true, true, true}, true);
     const auto effectsOff = compare(true, {false, false, false}, false);
     if (baseline.first.total() < .2f) throw std::runtime_error("M28: expected a meaningful lit baseline");
     for (std::size_t i = 0; i < baseline.first.points.size(); ++i) {
         if (std::abs(baseline.first.points[i] - baseline.second.points[i]) > .06f ||
+            std::abs(contact.first.points[i] - styled.first.points[i]) > .00001f ||
+            std::abs(contact.second.points[i] - styled.second.points[i]) > .00001f ||
             std::abs(plain.first.points[i] - styled.first.points[i]) > .00001f ||
             std::abs(plain.second.points[i] - styled.second.points[i]) > .00001f ||
             std::abs(baseline.first.points[i] - styled.first.points[i]) > .00001f ||

@@ -931,8 +931,41 @@ void captureLook(Application& app, const std::filesystem::path& directory, const
         const std::vector<GuardAI> empty;
         app.renderer_.drawLitScene(width, height, view, scene, player, false, hideGuards ? empty : app.guards_, {},
             app.world_.transform(app.world_.definition().objective), app.world_.definition().exit, overlay);
-        rawFrame(directory / (name + ".bgra"));
+        if (!name.empty()) rawFrame(directory / (name + ".bgra"));
     };
+    if (sample == "ao") {
+        std::ofstream timings(directory / "ao.csv");
+        if (!timings) throw std::runtime_error("Cannot write AO timings");
+        timings << "view,sample,ms\n";
+        const auto measure = [&](const Shot& shot) {
+            app.player_.spawn(shot.feet,shot.yaw);
+            app.world_.updateRegion(shot.feet);
+            auto effects = app.postEffects_;
+            if (!effects.ambientOcclusion) throw std::runtime_error("v2 SSAO must start enabled");
+            effects.ambientOcclusion = false;
+            app.renderer_.setPostEffects(effects);
+            draw(shot, std::string("before_")+shot.name,true,false);
+            effects.ambientOcclusion = true;
+            app.renderer_.setPostEffects(effects);
+            draw(shot, std::string("after_")+shot.name,true,false);
+            // Only the offline audit waits for each timestamp. Normal play polls asynchronously.
+            for (int i=-5; i<30; ++i) {
+                draw(shot, {},true,false);
+                glFinish();
+                const auto ms = app.renderer_.occlusionGpuMilliseconds();
+                if (!ms || *ms<=0) throw std::runtime_error("Missing SSAO timer");
+                if (i>=0) timings << shot.name << ',' << i << ',' << *ms << '\n';
+            }
+        };
+        for (const auto& shot : rolloutShots) {
+            const std::string_view n = shot.name;
+            if (n=="walk" || n=="foyer-side" || n=="studio" || n=="case" || n=="freight" || n=="control")
+                measure(shot);
+        }
+        measure({"corner", {13.82f,1.24f,-23.35f},{12.12f,.47f,-21.24f},at(13.82f,23.35f),0});
+        measure({"bench", {18.1f,.84f,-13.44f},{19.5f,.43f,-11.53f},at(18.1f,13.44f),0});
+        return;
+    }
     if (sample == "wood") {
         // Track the broad face from the north. Non-periodic offsets reveal world-locked grain.
         const auto id = static_cast<ObjectId>(54);

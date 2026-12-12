@@ -65,6 +65,7 @@ public:
     void setDecorationBatch(int batch) { decorationBatch_ = batch; }
     void setDecorationInstancing(bool enabled) { decorationInstancing_ = enabled; }
     void setOutline(bool enabled) { outline_ = enabled; }
+    std::optional<double> occlusionGpuMilliseconds() { return postProcess_.occlusionGpuMilliseconds(); }
     std::optional<double> outlineGpuMilliseconds() { return postProcess_.outlineGpuMilliseconds(); }
     void setGeometryPreview(bool enabled) { geometryPreview_ = enabled; }
     void setMaterialComparison(bool normalMaps, bool roughnessOverride) {

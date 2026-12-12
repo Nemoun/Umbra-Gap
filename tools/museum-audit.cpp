@@ -558,7 +558,7 @@ int main(int argc, char** argv) {
         const bool playable = mode == "v2-play" || mode == "v2-search" || mode == "v2-windows" || mode == "v2-margins" ||
                               mode == "v2-play-after" || mode == "v2-play-benchmark" || mode == "v2-observation-shots" ||
                               mode == "v2-look-shots" || mode == "v2-decoration-shots" || mode == "v2-gallery-shots" ||
-                              mode == "v2-wood-shots" || mode == "v2-rollout-shots" || mode == "v2-portal-shots" || mode == "v2-lawn-shots" || mode == "v2-lantern-shots" || mode == "v2-fountain-shots" || mode == "v2-motion";
+                              mode == "v2-ao-shots" || mode == "v2-wood-shots" || mode == "v2-rollout-shots" || mode == "v2-portal-shots" || mode == "v2-lawn-shots" || mode == "v2-lantern-shots" || mode == "v2-fountain-shots" || mode == "v2-motion";
         Application app(RunMode::Milestone19Test, preview, playable);
         auto* window = app.window_.handle();
         glfwSetWindowSize(window, width, height);
@@ -584,6 +584,7 @@ int main(int argc, char** argv) {
         if (mode == "v2-look-shots") { v2audit::captureLook(app, output); return 0; }
         if (mode == "v2-decoration-shots") { v2audit::captureLook(app,output,route); return 0; }
         if (mode == "v2-gallery-shots") { v2audit::captureLook(app, output, route, "gallery"); return 0; }
+        if (mode == "v2-ao-shots") { v2audit::captureLook(app, output, {}, "ao"); return 0; }
         if (mode == "v2-wood-shots") { v2audit::captureLook(app, output, {}, "wood"); return 0; }
         if (mode == "v2-rollout-shots") { v2audit::captureLook(app, output, route, "rollout"); return 0; }
         if (mode == "v2-portal-shots") { v2audit::captureLook(app, output, route, "portal"); return 0; }

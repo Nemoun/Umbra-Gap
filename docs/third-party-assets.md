@@ -137,3 +137,5 @@ P1.1 无新增游戏资源或第三方库。
 | [37 组画面对照与实测表](shots/M30c/index.md) | [项目回放工具](../tools/museum-v2-replay.hpp) | 项目自制，画面中原资产许可不变 | 复核材质、草地和光照 | 帧缓冲转 PNG，无修图 |
 
 M30c 木纹修订的[三组跟拍](explain/M30c-wood.md)来自[项目回放工具](../tools/museum-v2-replay.hpp)，用于检查木板纹理滑动。项目自制截图，画面中素材沿用原许可，帧缓冲转 PNG，未修图。
+
+M30d [八组 SSAO 对照与计时表](explain/M30d.md)由[项目回放工具](../tools/museum-v2-replay.hpp)生成，供墙角和家具接触效果验收。项目自制，原素材许可不变，帧缓冲转 PNG，未修图。

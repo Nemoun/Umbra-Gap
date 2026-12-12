@@ -62,6 +62,7 @@ PostProcess::PostProcess(const std::filesystem::path& assets)
       occlusionProjection_(occlusion_.uniformLocation("uProjectionScale")),
       occlusionBasis_(occlusion_.uniformLocation("uWorldToView")),
       occlusionRange_(occlusion_.uniformLocation("uDepthRange")),
+      contactProfile_(occlusion_.uniformLocation("uContactProfile")),
       blurOcclusionRange_(occlusionBlur_.uniformLocation("uDepthRange")),
       blurOcclusionStep_(occlusionBlur_.uniformLocation("uStep")),
       combineRange_(combine_.uniformLocation("uDepthRange")),
@@ -89,7 +90,6 @@ PostProcess::PostProcess(const std::filesystem::path& assets)
     glGenTextures(static_cast<GLsizei>(sceneColors_.size()), sceneColors_.data());
     glGenTextures(1, &depth_);
     glGenTextures(1, &compositeColor_);
-    glGenQueries(static_cast<GLsizei>(outlineTimers_.size()), outlineTimers_.data());
     for (auto* pair : {&occlusionTargets_, &bloomTargets_}) {
         for (auto& target : *pair) {
             glGenFramebuffers(1, &target.framebuffer);
@@ -99,7 +99,6 @@ PostProcess::PostProcess(const std::filesystem::path& assets)
 }
 
 PostProcess::~PostProcess() {
-    glDeleteQueries(static_cast<GLsizei>(outlineTimers_.size()), outlineTimers_.data());
     for (auto* pair : {&occlusionTargets_, &bloomTargets_}) {
         for (auto& target : *pair) {
             glDeleteFramebuffers(1, &target.framebuffer);
@@ -163,6 +162,7 @@ void PostProcess::composite(const CameraView& view, float focal, float nearPlane
                             bool nightSky, Vec3 moonDirection, const std::optional<RegionLook>& look) {
     glDisable(GL_DEPTH_TEST);
     if (occlusion) {
+        occlusionTimer_.begin();
         const int halfWidth = reducedSize(width_, 2);
         const int halfHeight = reducedSize(height_, 2);
         glViewport(0, 0, halfWidth, halfHeight);
@@ -176,6 +176,7 @@ void PostProcess::composite(const CameraView& view, float focal, float nearPlane
                                view.right.z, view.up.z, view.forward.z};
         glUniformMatrix3fv(occlusionBasis_, 1, GL_FALSE, basis);
         glUniform2f(occlusionRange_, nearPlane, farPlane);
+        glUniform1i(contactProfile_, look.has_value());
         fullscreen();
 
         occlusionBlur_.bind();
@@ -190,6 +191,7 @@ void PostProcess::composite(const CameraView& view, float focal, float nearPlane
         bindTexture(GL_TEXTURE0, occlusionTargets_[1].texture);
         glUniform2f(blurOcclusionStep_, 0.0f, 1.0f / halfHeight);
         fullscreen();
+        occlusionTimer_.end();
     }
 
     glBindFramebuffer(GL_FRAMEBUFFER, compositeFramebuffer_);
@@ -222,25 +224,43 @@ void PostProcess::composite(const CameraView& view, float focal, float nearPlane
     glActiveTexture(GL_TEXTURE0);
 }
 
-std::optional<double> PostProcess::outlineGpuMilliseconds() {
-    while (pendingOutlineTimers_ > 0) {
-        const auto timer = outlineTimers_[oldestOutlineTimer_];
+PostProcess::PassTimer::PassTimer() {
+    glGenQueries(static_cast<GLsizei>(queries.size()), queries.data());
+}
+
+PostProcess::PassTimer::~PassTimer() {
+    glDeleteQueries(static_cast<GLsizei>(queries.size()), queries.data());
+}
+
+std::optional<double> PostProcess::PassTimer::poll() {
+    while (pending > 0) {
+        const auto timer = queries[oldest];
         GLint ready = GL_FALSE;
         glGetQueryObjectiv(timer, GL_QUERY_RESULT_AVAILABLE, &ready);
         if (!ready) break;
         GLuint64 nanos = 0;
         glGetQueryObjectui64v(timer, GL_QUERY_RESULT, &nanos);
-        outlineMs_ = static_cast<double>(nanos) / 1000000.0;
-        oldestOutlineTimer_ = (oldestOutlineTimer_ + 1) % outlineTimers_.size();
-        --pendingOutlineTimers_;
+        milliseconds = static_cast<double>(nanos) / 1000000.0;
+        oldest = (oldest + 1) % queries.size();
+        --pending;
     }
-    return outlineMs_;
+    return milliseconds;
+}
+
+// If all three queries are still in flight, skip timing rather than stall the GPU.
+void PostProcess::PassTimer::begin() {
+    poll();
+    if (pending < queries.size()) glBeginQuery(GL_TIME_ELAPSED, queries[(oldest + pending) % queries.size()]);
+}
+
+void PostProcess::PassTimer::end() {
+    if (pending == queries.size()) return;
+    glEndQuery(GL_TIME_ELAPSED);
+    ++pending;
 }
 
 void PostProcess::outline(float nearPlane, float farPlane) {
-    outlineGpuMilliseconds();
-    const bool timing = pendingOutlineTimers_ < outlineTimers_.size();
-    if (timing) glBeginQuery(GL_TIME_ELAPSED, outlineTimers_[(oldestOutlineTimer_ + pendingOutlineTimers_) % outlineTimers_.size()]);
+    outlineTimer_.begin();
     outline_.bind();
     bindTexture(GL_TEXTURE0, depth_);
     bindTexture(GL_TEXTURE1, sceneColors_[2]);
@@ -249,10 +269,7 @@ void PostProcess::outline(float nearPlane, float farPlane) {
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     fullscreen();
     glDisable(GL_BLEND);
-    if (timing) {
-        glEndQuery(GL_TIME_ELAPSED);
-        ++pendingOutlineTimers_;
-    }
+    outlineTimer_.end();
     glActiveTexture(GL_TEXTURE0);
 }
 
