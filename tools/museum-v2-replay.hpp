@@ -49,7 +49,7 @@ struct PatrolSample {
 PatrolSample predictPatrol(Application& app, GuardAI guard, NoiseActions noise, Vec3 feet,
                            const std::vector<Vec3>& path, int waitTicks) {
     const auto* region = app.world_.region();
-    auto lights = app.activeLights(region);
+    auto lights = app.activeLights(region, feet);
     PlayerController player;
     player.spawn(feet, app.player_.yaw());
     CharacterMotion motion;
@@ -60,10 +60,8 @@ PatrolSample predictPatrol(Application& app, GuardAI guard, NoiseActions noise, 
         const auto before = player.position();
         player.step(delta, false, false, float(step), app.collision_);
         const auto pos = player.position();
-        if (const auto* next = app.world_.regionAt(pos); next && next != region) {
-            region = next;
-            lights = app.activeLights(region);
-        }
+        if (const auto* next = app.world_.regionAt(pos)) region = next;
+        lights = app.activeLights(region, pos);
         const Transform pose{{pos.x, .7f, pos.z}, {.26f, .7f, .22f}, player.yaw()};
         for (auto& light : lights) if (light.id == guard.id()) light = *guard.flashlight(motion.pose());
         const float exposure = sampleCpuExposure(lights, app.collision_, pose).total();
@@ -933,6 +931,41 @@ void captureLook(Application& app, const std::filesystem::path& directory, const
             app.world_.transform(app.world_.definition().objective), app.world_.definition().exit, overlay);
         if (!name.empty()) rawFrame(directory / (name + ".bgra"));
     };
+    if (sample == "interior") {
+        app.session_.restart();
+        const Shot views[] = {
+            {"sconce",{14.45f,1.47f,-16.1f},{12.35f,1.41f,-13.75f},at(14.45f,16.1f),0},
+            {"aisle",{16.45f,1.5f,-27.6f},{12.1f,1.27f,-27.7f},at(16.45f,27.6f),0},
+            {"north",{16.9f,1.59f,-33.7f},{13.35f,1.18f,-35.2f},at(16.9f,33.7f),0},
+            {"brass",{16.25f,1.5f,-43.2f},{12.06f,1.07f,-43.2f},at(16.25f,43.2f),0},
+            {"south",{15.7f,1.57f,-17.4f},{16.5f,1.26f,-11},at(15.7f,17.4f),0},
+            {"column",{19.1f,1.55f,-14.72f},{15.2f,.82f,-13.2f},at(19.1f,14.72f),0},
+            {"west",{17.8f,1.55f,-34.6f},{12,1.46f,-32.3f},at(17.8f,34.6f),0},
+            {"desk",{15.3f,1.56f,-16.3f},{20,1.42f,-20.8f},at(15.3f,16.3f),0},
+            {"east",{24.9f,1.58f,-17.4f},{23.4f,1.35f,-11.4f},at(24.9f,17.4f),0},
+        };
+        const auto captureInterior = [&](const Shot& shot) {
+            app.player_.spawn(shot.feet,shot.yaw);
+            app.world_.updateRegion(shot.feet);
+            draw(shot,shot.name,true,false);
+            if (std::string_view(shot.name) == "sconce") {
+                InputActions compare;
+                compare.toggleWallLamp = true;
+                app.advance(step, compare);
+                if (!app.comparingWallLamps_) throw std::runtime_error("K did not freeze");
+                draw(shot, "sconce-off", true, false);
+                app.advance(step, compare);
+                draw(shot, "sconce-restored", true, false);
+            }
+        };
+        for (const auto& shot : views) captureInterior(shot);
+        for (const auto& shot : rolloutShots) {
+            const std::string_view n = shot.name;
+            if (n=="walk" || n=="foyer" || n=="porch" || n=="studio" || n=="case" || n=="freight")
+                captureInterior(shot);
+        }
+        return;
+    }
     if (sample == "reflection") {
         std::ofstream timings(directory / "reflection.csv");
         if (!timings) throw std::runtime_error("Cannot write reflection timings");

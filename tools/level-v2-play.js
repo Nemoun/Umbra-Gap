@@ -30,7 +30,18 @@ const observationRoom = { name: 'F-Observation', id: 6000,
     height: 3.6, ceiling: true, annexOf: 'F' };
 const observationDoor = ['F-Observation-Door', 'N', 34, 29.375, 2.75];
 const observationWindow = ['W9', 'X', 27, 39.9, 44.05, .55, 3.37];
+// Exterior clerestory and gallery transom. Bars are solid casters, not decals.
+const moonWindows = [
+    ['C-South', 'N', 11, 13.05, 18.95, 1.62, 3.07],
+    ['W3', 'X', 12, 30, 34, .95, 3.64],
+];
 const geometry = [
+    ...[14.12, 15.95, 17.45].map((x, i) =>
+        [2150+i, 'C-Mullion', x-.085, x+.085, 10.78, 11.04, 1.62, 3.07, 'door']),
+    [2153, 'C-Transom', 13.05, 18.95, 10.94, 11.05, 2.20, 2.32, 'door'],
+    ...[31.3, 32.7].map((n, i) =>
+        [3680+i, 'G-Mullion', 11.78, 12.04, n-.09, n+.09, 2.4, 3.64, 'door']),
+    [3682, 'G-Transom', 11.76, 12.06, 30, 34, 2.4, 2.56, 'door'],
     [1246, 'A-Bell-Target', 3.04, 3.66, 7.07, 7.73, 0, .018, 'stripe'],
     [1247, 'A-Lamp-Fixture', 9.56, 10.04, 5.64, 6.16, 2.66, 2.8, 'door'],
     [3144, 'F-Lamp-Fixture', 34.8, 35.2, 26.97, 27.33, 3.32, 3.58, 'door'],
@@ -62,7 +73,7 @@ const configuration = {
         { ...spot(311, at(35, 3.23, 27.15), [0, -1, 0], 51, 63, 12, 7, [.81, .91, 1]), breakableFixture: 3146 },
         ...Object.values(localLights).flat(),
     ],
-    moon: { id: 9001, direction: [.28, -.9, -.2], intensity: .037, color: [.48, .66, 1], enabled: true },
+    moon: { id: 9001, direction: [.58, -1, -1.35], intensity: .18, visualIntensityScale: 5, color: [.48, .66, 1], enabled: true },
     guards: [
         guard(100, [[21, 38.6]], 0, { hearingDistance: 0 }),
         guard(101, [[-4.5, 6], [-13, 6]], -90, { flashlight: torch(8.5, 5), hearingOccluded: true }),
@@ -77,5 +88,5 @@ const configuration = {
     switches: [{ entity: 55, monitor: 200, seconds: 6 }],
 };
 
-module.exports = { activation, localLights, courtyardLanterns, geometry, overrides, configuration,
+module.exports = { activation, localLights, courtyardLanterns, geometry, overrides, configuration, moonWindows,
     observationRoom, observationDoor, observationWindow };

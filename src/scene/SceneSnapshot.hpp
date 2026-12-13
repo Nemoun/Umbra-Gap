@@ -90,6 +90,7 @@ struct SceneLight {
     std::optional<ObjectId> breakableFixture;
     bool broken = false;
     bool handheld = false;
+    bool wallLamp = false;
 };
 
 inline constexpr int maxExposureLights = 4;

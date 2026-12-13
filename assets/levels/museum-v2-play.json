@@ -582,11 +582,19 @@
             2041,
             2042,
             2060,
+            2061,
+            2062,
+            2063,
+            2064,
             2080,
             2140,
             2141,
             2142,
-            2143
+            2143,
+            2150,
+            2151,
+            2152,
+            2153
           ],
           "monitors": [
             200
@@ -674,7 +682,9 @@
           ],
           "lights": [
             9001,
-            104
+            104,
+            17142,
+            17143
           ]
         },
         {
@@ -985,7 +995,10 @@
             3648,
             3649,
             3650,
-            3651
+            3651,
+            3680,
+            3681,
+            3682
           ],
           "monitors": [],
           "look": {
@@ -1055,24 +1068,220 @@
               12.5
             ]
           },
-          "bounds": [
-            {
-              "position": [
-                19.5,
-                2.125,
-                -29.5
-              ],
-              "halfSize": [
-                7.5,
-                2.125,
-                8.5
-              ]
-            }
-          ],
           "lights": [
             9001,
             311,
             4
+          ],
+          "bounds": [
+            {
+              "position": [
+                22.5,
+                2.125,
+                -29.5
+              ],
+              "halfSize": [
+                4.5,
+                2.125,
+                8.5
+              ]
+            }
+          ]
+        },
+        {
+          "name": "G-West-21",
+          "position": [
+            15,
+            0,
+            -26.5
+          ],
+          "yaw": 180,
+          "geometry": [],
+          "monitors": [],
+          "look": {
+            "environment": "gallery",
+            "ambient": [
+              0.412543,
+              0.665387,
+              0.590619
+            ],
+            "ambientStrength": 0.6,
+            "zenith": [
+              0.029557,
+              0.019382,
+              0.107023
+            ],
+            "horizon": [
+              0.165132,
+              0.122139,
+              0.287441
+            ],
+            "ground": [
+              0.020289,
+              0.017642,
+              0.076185
+            ],
+            "fog": [
+              0.048172,
+              0.111932,
+              0.127438
+            ],
+            "fogDensity": 0.004,
+            "exposure": 1.07,
+            "saturation": 1,
+            "bloom": 0.064,
+            "palette": [
+              [
+                0.05448,
+                0.181164,
+                0.141263
+              ],
+              [
+                0.219526,
+                0.270498,
+                0.215861
+              ],
+              [
+                0.445201,
+                0.215861,
+                0.074214
+              ],
+              [
+                0.033105,
+                0.078187,
+                0.097587
+              ]
+            ]
+          },
+          "moonBounds": {
+            "position": [
+              25.5,
+              2.125,
+              -33.5
+            ],
+            "halfSize": [
+              13.5,
+              2.125,
+              12.5
+            ]
+          },
+          "lights": [
+            9001,
+            4,
+            17144,
+            17145
+          ],
+          "bounds": [
+            {
+              "position": [
+                15,
+                2.125,
+                -26.5
+              ],
+              "halfSize": [
+                3,
+                2.125,
+                5.5
+              ]
+            }
+          ]
+        },
+        {
+          "name": "G-West-32",
+          "position": [
+            15,
+            0,
+            -35
+          ],
+          "yaw": 180,
+          "geometry": [],
+          "monitors": [],
+          "look": {
+            "environment": "gallery",
+            "ambient": [
+              0.412543,
+              0.665387,
+              0.590619
+            ],
+            "ambientStrength": 0.6,
+            "zenith": [
+              0.029557,
+              0.019382,
+              0.107023
+            ],
+            "horizon": [
+              0.165132,
+              0.122139,
+              0.287441
+            ],
+            "ground": [
+              0.020289,
+              0.017642,
+              0.076185
+            ],
+            "fog": [
+              0.048172,
+              0.111932,
+              0.127438
+            ],
+            "fogDensity": 0.004,
+            "exposure": 1.07,
+            "saturation": 1,
+            "bloom": 0.064,
+            "palette": [
+              [
+                0.05448,
+                0.181164,
+                0.141263
+              ],
+              [
+                0.219526,
+                0.270498,
+                0.215861
+              ],
+              [
+                0.445201,
+                0.215861,
+                0.074214
+              ],
+              [
+                0.033105,
+                0.078187,
+                0.097587
+              ]
+            ]
+          },
+          "moonBounds": {
+            "position": [
+              25.5,
+              2.125,
+              -33.5
+            ],
+            "halfSize": [
+              13.5,
+              2.125,
+              12.5
+            ]
+          },
+          "lights": [
+            9001,
+            4,
+            17146,
+            17147
+          ],
+          "bounds": [
+            {
+              "position": [
+                15,
+                2.125,
+                -35
+              ],
+              "halfSize": [
+                3,
+                2.125,
+                3
+              ]
+            }
           ]
         },
         {
@@ -1192,7 +1401,9 @@
           ],
           "lights": [
             9001,
-            4
+            4,
+            17148,
+            17149
           ]
         },
         {
@@ -2596,12 +2807,75 @@
         {
           "id": 2060,
           "position": [
-            19.5,
+            12.525,
             1.74,
             -10.85
           ],
           "halfSize": [
-            7.5,
+            0.525,
+            1.74,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque",
+          "lookSurface": "wall"
+        },
+        {
+          "id": 2061,
+          "position": [
+            16,
+            0.81,
+            -10.85
+          ],
+          "halfSize": [
+            2.95,
+            0.81,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque",
+          "lookSurface": "wall"
+        },
+        {
+          "id": 2062,
+          "position": [
+            16,
+            2.345,
+            -10.85
+          ],
+          "halfSize": [
+            2.95,
+            0.725,
+            0.075
+          ],
+          "brightness": 0.82,
+          "collision": "glass"
+        },
+        {
+          "id": 2063,
+          "position": [
+            16,
+            3.275,
+            -10.85
+          ],
+          "halfSize": [
+            2.95,
+            0.205,
+            0.15
+          ],
+          "brightness": 0.68,
+          "collision": "opaque",
+          "lookSurface": "wall"
+        },
+        {
+          "id": 2064,
+          "position": [
+            22.975,
+            1.74,
+            -10.85
+          ],
+          "halfSize": [
+            4.025,
             1.74,
             0.15
           ],
@@ -2684,6 +2958,70 @@
             1.3,
             1.2,
             0.02
+          ],
+          "brightness": 0.36,
+          "collision": "opaque",
+          "lookSurface": "trim"
+        },
+        {
+          "id": 2150,
+          "position": [
+            14.12,
+            2.345,
+            -10.91
+          ],
+          "halfSize": [
+            0.085,
+            0.725,
+            0.13
+          ],
+          "brightness": 0.36,
+          "collision": "opaque",
+          "lookSurface": "trim"
+        },
+        {
+          "id": 2151,
+          "position": [
+            15.95,
+            2.345,
+            -10.91
+          ],
+          "halfSize": [
+            0.085,
+            0.725,
+            0.13
+          ],
+          "brightness": 0.36,
+          "collision": "opaque",
+          "lookSurface": "trim"
+        },
+        {
+          "id": 2152,
+          "position": [
+            17.45,
+            2.345,
+            -10.91
+          ],
+          "halfSize": [
+            0.085,
+            0.725,
+            0.13
+          ],
+          "brightness": 0.36,
+          "collision": "opaque",
+          "lookSurface": "trim"
+        },
+        {
+          "id": 2153,
+          "position": [
+            16,
+            2.26,
+            -10.995
+          ],
+          "halfSize": [
+            2.95,
+            0.06,
+            0.055
           ],
           "brightness": 0.36,
           "collision": "opaque",
@@ -3320,12 +3658,12 @@
           "id": 3522,
           "position": [
             11.85,
-            1.675,
+            2.295,
             -32
           ],
           "halfSize": [
             0.075,
-            0.725,
+            1.345,
             2
           ],
           "brightness": 0.82,
@@ -3335,12 +3673,12 @@
           "id": 3523,
           "position": [
             11.85,
-            3.325,
+            3.945,
             -32
           ],
           "halfSize": [
             0.15,
-            0.925,
+            0.305,
             2
           ],
           "brightness": 0.68,
@@ -3741,6 +4079,54 @@
           "brightness": 0.94,
           "collision": "none",
           "lookSurface": "stripe"
+        },
+        {
+          "id": 3680,
+          "position": [
+            11.91,
+            3.02,
+            -31.3
+          ],
+          "halfSize": [
+            0.13,
+            0.62,
+            0.09
+          ],
+          "brightness": 0.36,
+          "collision": "opaque",
+          "lookSurface": "trim"
+        },
+        {
+          "id": 3681,
+          "position": [
+            11.91,
+            3.02,
+            -32.7
+          ],
+          "halfSize": [
+            0.13,
+            0.62,
+            0.09
+          ],
+          "brightness": 0.36,
+          "collision": "opaque",
+          "lookSurface": "trim"
+        },
+        {
+          "id": 3682,
+          "position": [
+            11.91,
+            2.48,
+            -32
+          ],
+          "halfSize": [
+            0.15,
+            0.08,
+            2
+          ],
+          "brightness": 0.36,
+          "collision": "opaque",
+          "lookSurface": "trim"
         },
         {
           "id": 4000,
@@ -11297,12 +11683,12 @@
           "id": 8608,
           "position": [
             12.034,
-            1.745,
+            2.365,
             -29.94
           ],
           "halfSize": [
             0.034,
-            0.795,
+            1.415,
             0.06
           ],
           "brightness": 0.9,
@@ -11369,12 +11755,12 @@
           "id": 8612,
           "position": [
             12.0065,
-            3.325,
+            3.945,
             -32
           ],
           "halfSize": [
             0.0065,
-            0.925,
+            0.305,
             2
           ],
           "brightness": 0.9,
@@ -11387,7 +11773,7 @@
           "id": 8613,
           "position": [
             12.04,
-            2.47,
+            3.71,
             -32
           ],
           "halfSize": [
@@ -11477,12 +11863,12 @@
           "id": 8618,
           "position": [
             12.034,
-            1.745,
+            2.365,
             -34.06
           ],
           "halfSize": [
             0.034,
-            0.795,
+            1.415,
             0.06
           ],
           "brightness": 0.9,
@@ -14936,12 +15322,12 @@
         {
           "id": 12023,
           "position": [
-            19.5,
+            12.525,
             0.565,
             -11.014
           ],
           "halfSize": [
-            7.5,
+            0.525,
             0.565,
             0.014
           ],
@@ -14954,12 +15340,12 @@
         {
           "id": 12024,
           "position": [
-            19.5,
+            12.525,
             2.305,
             -11.0065
           ],
           "halfSize": [
-            7.5,
+            0.525,
             1.175,
             0.0065
           ],
@@ -14972,12 +15358,12 @@
         {
           "id": 12025,
           "position": [
-            19.5,
+            12.525,
             0.085,
             -11.0235
           ],
           "halfSize": [
-            7.5,
+            0.525,
             0.06,
             0.0235
           ],
@@ -14990,12 +15376,12 @@
         {
           "id": 12026,
           "position": [
-            19.5,
+            12.525,
             1.13,
             -11.026
           ],
           "halfSize": [
-            7.5,
+            0.525,
             0.04,
             0.026
           ],
@@ -15007,6 +15393,240 @@
         },
         {
           "id": 12027,
+          "position": [
+            12.99,
+            2.415,
+            -11.034
+          ],
+          "halfSize": [
+            0.06,
+            0.795,
+            0.034
+          ],
+          "brightness": 0.9,
+          "collision": "none",
+          "lookSurface": "regional-material",
+          "material": "limestone",
+          "visualOnly": true
+        },
+        {
+          "id": 12028,
+          "position": [
+            16,
+            0.565,
+            -11.014
+          ],
+          "halfSize": [
+            2.95,
+            0.565,
+            0.014
+          ],
+          "brightness": 0.9,
+          "collision": "none",
+          "lookSurface": "regional-material",
+          "material": "teal-panel",
+          "visualOnly": true
+        },
+        {
+          "id": 12029,
+          "position": [
+            16,
+            1.375,
+            -11.0065
+          ],
+          "halfSize": [
+            2.95,
+            0.245,
+            0.0065
+          ],
+          "brightness": 0.9,
+          "collision": "none",
+          "lookSurface": "regional-material",
+          "material": "plaster",
+          "visualOnly": true
+        },
+        {
+          "id": 12030,
+          "position": [
+            16,
+            0.085,
+            -11.0235
+          ],
+          "halfSize": [
+            2.95,
+            0.06,
+            0.0235
+          ],
+          "brightness": 0.9,
+          "collision": "none",
+          "lookSurface": "regional-material",
+          "material": "slate",
+          "visualOnly": true
+        },
+        {
+          "id": 12031,
+          "position": [
+            16,
+            1.13,
+            -11.026
+          ],
+          "halfSize": [
+            2.95,
+            0.04,
+            0.026
+          ],
+          "brightness": 0.9,
+          "collision": "none",
+          "lookSurface": "regional-material",
+          "material": "teal-panel",
+          "visualOnly": true
+        },
+        {
+          "id": 12032,
+          "position": [
+            16,
+            1.575,
+            -11.04
+          ],
+          "halfSize": [
+            2.95,
+            0.045,
+            0.04
+          ],
+          "brightness": 0.9,
+          "collision": "none",
+          "lookSurface": "regional-material",
+          "material": "limestone",
+          "visualOnly": true
+        },
+        {
+          "id": 12033,
+          "position": [
+            16,
+            3.275,
+            -11.0065
+          ],
+          "halfSize": [
+            2.95,
+            0.205,
+            0.0065
+          ],
+          "brightness": 0.9,
+          "collision": "none",
+          "lookSurface": "regional-material",
+          "material": "plaster",
+          "visualOnly": true
+        },
+        {
+          "id": 12034,
+          "position": [
+            16,
+            3.14,
+            -11.04
+          ],
+          "halfSize": [
+            2.95,
+            0.07,
+            0.04
+          ],
+          "brightness": 0.9,
+          "collision": "none",
+          "lookSurface": "regional-material",
+          "material": "limestone",
+          "visualOnly": true
+        },
+        {
+          "id": 12035,
+          "position": [
+            22.975,
+            0.565,
+            -11.014
+          ],
+          "halfSize": [
+            4.025,
+            0.565,
+            0.014
+          ],
+          "brightness": 0.9,
+          "collision": "none",
+          "lookSurface": "regional-material",
+          "material": "teal-panel",
+          "visualOnly": true
+        },
+        {
+          "id": 12036,
+          "position": [
+            22.975,
+            2.305,
+            -11.0065
+          ],
+          "halfSize": [
+            4.025,
+            1.175,
+            0.0065
+          ],
+          "brightness": 0.9,
+          "collision": "none",
+          "lookSurface": "regional-material",
+          "material": "plaster",
+          "visualOnly": true
+        },
+        {
+          "id": 12037,
+          "position": [
+            22.975,
+            0.085,
+            -11.0235
+          ],
+          "halfSize": [
+            4.025,
+            0.06,
+            0.0235
+          ],
+          "brightness": 0.9,
+          "collision": "none",
+          "lookSurface": "regional-material",
+          "material": "slate",
+          "visualOnly": true
+        },
+        {
+          "id": 12038,
+          "position": [
+            22.975,
+            1.13,
+            -11.026
+          ],
+          "halfSize": [
+            4.025,
+            0.04,
+            0.026
+          ],
+          "brightness": 0.9,
+          "collision": "none",
+          "lookSurface": "regional-material",
+          "material": "teal-panel",
+          "visualOnly": true
+        },
+        {
+          "id": 12039,
+          "position": [
+            19.01,
+            2.415,
+            -11.034
+          ],
+          "halfSize": [
+            0.06,
+            0.795,
+            0.034
+          ],
+          "brightness": 0.9,
+          "collision": "none",
+          "lookSurface": "regional-material",
+          "material": "limestone",
+          "visualOnly": true
+        },
+        {
+          "id": 12040,
           "position": [
             26.836,
             0.565,
@@ -15024,7 +15644,7 @@
           "visualOnly": true
         },
         {
-          "id": 12028,
+          "id": 12041,
           "position": [
             26.8435,
             2.305,
@@ -15042,7 +15662,7 @@
           "visualOnly": true
         },
         {
-          "id": 12029,
+          "id": 12042,
           "position": [
             26.8265,
             0.085,
@@ -15060,7 +15680,7 @@
           "visualOnly": true
         },
         {
-          "id": 12030,
+          "id": 12043,
           "position": [
             26.824,
             1.13,
@@ -15078,7 +15698,7 @@
           "visualOnly": true
         },
         {
-          "id": 12031,
+          "id": 12044,
           "position": [
             26.816,
             1.295,
@@ -15096,7 +15716,7 @@
           "visualOnly": true
         },
         {
-          "id": 12032,
+          "id": 12045,
           "position": [
             26.8435,
             2.965,
@@ -15114,7 +15734,7 @@
           "visualOnly": true
         },
         {
-          "id": 12033,
+          "id": 12046,
           "position": [
             26.81,
             2.52,
@@ -15132,7 +15752,7 @@
           "visualOnly": true
         },
         {
-          "id": 12034,
+          "id": 12047,
           "position": [
             26.836,
             0.565,
@@ -15150,7 +15770,7 @@
           "visualOnly": true
         },
         {
-          "id": 12035,
+          "id": 12048,
           "position": [
             26.8435,
             2.305,
@@ -15168,7 +15788,7 @@
           "visualOnly": true
         },
         {
-          "id": 12036,
+          "id": 12049,
           "position": [
             26.8265,
             0.085,
@@ -15186,7 +15806,7 @@
           "visualOnly": true
         },
         {
-          "id": 12037,
+          "id": 12050,
           "position": [
             26.824,
             1.13,
@@ -15204,7 +15824,7 @@
           "visualOnly": true
         },
         {
-          "id": 12038,
+          "id": 12051,
           "position": [
             26.816,
             1.295,
@@ -15222,7 +15842,7 @@
           "visualOnly": true
         },
         {
-          "id": 12039,
+          "id": 12052,
           "position": [
             19.5,
             0.565,
@@ -15240,7 +15860,7 @@
           "visualOnly": true
         },
         {
-          "id": 12040,
+          "id": 12053,
           "position": [
             19.5,
             2.305,
@@ -15258,7 +15878,7 @@
           "visualOnly": true
         },
         {
-          "id": 12041,
+          "id": 12054,
           "position": [
             19.5,
             0.085,
@@ -15276,7 +15896,7 @@
           "visualOnly": true
         },
         {
-          "id": 12042,
+          "id": 12055,
           "position": [
             19.5,
             1.13,
@@ -21259,16 +21879,209 @@
             0.31
           ],
           "enabled": true
+        },
+        {
+          "id": 17142,
+          "position": [
+            12.57,
+            2.105,
+            -13.9
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "innerAngle": 22,
+          "outerAngle": 33,
+          "range": 4.25,
+          "intensity": 4.2,
+          "color": [
+            1,
+            0.68,
+            0.33
+          ],
+          "enabled": true,
+          "wallLamp": true
+        },
+        {
+          "id": 17143,
+          "position": [
+            22.3,
+            2.08475,
+            -11.6
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "innerAngle": 22,
+          "outerAngle": 33,
+          "range": 4.25,
+          "intensity": 4.2,
+          "color": [
+            1,
+            0.68,
+            0.33
+          ],
+          "enabled": true,
+          "wallLamp": true
+        },
+        {
+          "id": 17144,
+          "position": [
+            12.46,
+            2.4255,
+            -25.8
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "innerAngle": 22,
+          "outerAngle": 33,
+          "range": 4.25,
+          "intensity": 4.2,
+          "color": [
+            1,
+            0.68,
+            0.33
+          ],
+          "enabled": true,
+          "wallLamp": true
+        },
+        {
+          "id": 17145,
+          "position": [
+            12.46,
+            2.4255,
+            -29.8
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "innerAngle": 22,
+          "outerAngle": 33,
+          "range": 4.25,
+          "intensity": 4.2,
+          "color": [
+            1,
+            0.68,
+            0.33
+          ],
+          "enabled": true,
+          "wallLamp": true
+        },
+        {
+          "id": 17146,
+          "position": [
+            12.46,
+            2.4255,
+            -34.2
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "innerAngle": 22,
+          "outerAngle": 33,
+          "range": 4.25,
+          "intensity": 4.2,
+          "color": [
+            1,
+            0.68,
+            0.33
+          ],
+          "enabled": true,
+          "wallLamp": true
+        },
+        {
+          "id": 17147,
+          "position": [
+            14,
+            2.4255,
+            -35.41
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "innerAngle": 22,
+          "outerAngle": 33,
+          "range": 4.25,
+          "intensity": 4.2,
+          "color": [
+            1,
+            0.68,
+            0.33
+          ],
+          "enabled": true,
+          "wallLamp": true
+        },
+        {
+          "id": 17148,
+          "position": [
+            12.45,
+            2.40255,
+            -41.4
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "innerAngle": 22,
+          "outerAngle": 33,
+          "range": 4.25,
+          "intensity": 4.2,
+          "color": [
+            1,
+            0.68,
+            0.33
+          ],
+          "enabled": true,
+          "wallLamp": true
+        },
+        {
+          "id": 17149,
+          "position": [
+            12.46,
+            2.4155,
+            -44.65
+          ],
+          "direction": [
+            0,
+            -1,
+            0
+          ],
+          "innerAngle": 22,
+          "outerAngle": 33,
+          "range": 4.25,
+          "intensity": 4.2,
+          "color": [
+            1,
+            0.68,
+            0.33
+          ],
+          "enabled": true,
+          "wallLamp": true
         }
       ],
       "moon": {
         "id": 9001,
         "direction": [
-          0.28,
-          -0.9,
-          -0.2
+          0.58,
+          -1,
+          -1.35
         ],
-        "intensity": 0.037,
+        "intensity": 0.18,
+        "visualIntensityScale": 5,
         "color": [
           0.48,
           0.66,

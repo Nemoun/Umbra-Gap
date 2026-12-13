@@ -660,11 +660,13 @@ void Renderer::drawDecorations(const SceneBoxes& boxes, const CameraView& view, 
         }
         glUniform1i(finishLocation_, layer);
         glUniform1i(decorEmissionSwatchLocation_, emissiveSwatch);
+        if (name == "lamp-wall" && wallLamp_) setVector(emissionLocation_, {1.65f,.54f,.09f});
         if (decorationInstancing_) art_.drawDecoration(name, instances);
         else for (const auto& instance : instances) {
             single.front() = instance;
             art_.drawDecoration(name, single);
         }
+        if (name == "lamp-wall") setVector(emissionLocation_, {});
     }
     glUniform1i(finishLocation_, -1);
     glDisable(GL_CULL_FACE);
@@ -972,6 +974,8 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         postProcess_.beginScene(width, height, {0.009f, 0.018f, 0.035f});
         prepareGeometry(width, height, view, true);
         for (auto& visual : visualLights) {
+            // K masks only the frozen comparison. Probes always retain live light data.
+            if (visual.wallLamp && !wallLamp_) visual.enabled = false;
             visual.intensity *= visual.visualIntensityScale;
         }
     } else {

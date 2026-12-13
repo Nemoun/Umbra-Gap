@@ -339,6 +339,17 @@ void Application::advance(double elapsed, const InputActions& actions) {
         }
         return;
     }
+    if (playingV2() && state == SessionState::Playing && (comparingWallLamps_ || actions.toggleWallLamp)) {
+        // Stop before queueing any movement, camera, interaction or timer changes.
+        accumulator_ = 0;
+        interactPending_ = decoyPending_ = false;
+        if (actions.toggleWallLamp || actions.pause || actions.resetScene) {
+            comparingWallLamps_ = !comparingWallLamps_ && !actions.pause && !actions.resetScene;
+            renderer_.setWallLamp(!comparingWallLamps_);
+            nextExposureTitleUpdate_ = 0;
+        }
+        if (!actions.pause && !actions.resetScene) return;
+    }
     if (actions.pause && (state == SessionState::Playing || state == SessionState::Paused)) {
         session_.togglePause();
         accumulator_ = 0.0;
@@ -416,7 +427,7 @@ void Application::advance(double elapsed, const InputActions& actions) {
             updateExposureTitle(0.0);
         }
     }
-    if (actions.toggleWallLamp) {
+    if (!playingV2() && actions.toggleWallLamp) {
         wallLamp_ = !wallLamp_;
         renderer_.setWallLamp(wallLamp_);
     }
@@ -457,6 +468,7 @@ void Application::advance(double elapsed, const InputActions& actions) {
                 if (graybox_ || playingV2()) buildGrayboxRegions();
                 if (museumV2_) {
                     renderer_.setMuseumArt(!playingV2());
+                    renderer_.setWallLamp(playingV2() || wallLamp_);
                     if (wasV2 != playingV2()) {
                         postEffects_.bloom = playingV2();
                         renderer_.setPostEffects(postEffects_);
@@ -676,10 +688,10 @@ void Application::addMonitorLights(SceneLights& lights) const {
 }
 
 SceneLights Application::activeLights() const {
-    return activeLights(world_.region());
+    return activeLights(world_.region(), player_.position());
 }
 
-SceneLights Application::activeLights(const LevelRegion* region) const {
+SceneLights Application::activeLights(const LevelRegion* region, Vec3 feet) const {
     if (!region) {
         auto lights = world_.lights();
         addFlashlights(lights);
@@ -699,7 +711,29 @@ SceneLights Application::activeLights(const LevelRegion* region) const {
             moon.range = std::max(30.0f, 2 * std::hypot(bounds.halfSize.x, bounds.halfSize.z) + 12.0f);
             lights[slot] = moon;
         } else {
-            for (const auto& fixed : world_.regionalLights()) if (fixed.id == id) lights[slot] = fixed;
+            for (const auto& fixed : world_.regionalLights()) {
+                if (fixed.id != id) continue;
+                lights[slot] = fixed;
+                if (fixed.wallLamp) {
+                    // Fade the shared output before returning the slot at a doorway
+                    // or west-gallery boundary. Never fade against a solid wall.
+                    float distance = .55f;
+                    for (const auto& other : level.regions) {
+                        if (&other == region || (!other.transition && region->name.rfind("G-West-",0) != 0))
+                            continue;
+                        if (!other.transition && other.name != "G" && other.name.rfind("G-West-",0) != 0)
+                            continue;
+                        for (const auto& b : other.bounds) {
+                            const float dx = std::max(0.f, std::abs(feet.x-b.center.x)-b.halfSize.x);
+                            const float dz = std::max(0.f, std::abs(feet.z-b.center.z)-b.halfSize.z);
+                            distance = std::min(distance, std::max(dx,dz));
+                        }
+                    }
+                    const float t = distance / .55f;
+                    lights[slot].intensity *= t*t*(3-2*t);
+                }
+                break;
+            }
             for (std::size_t i = 0; i < guards_.size(); ++i) {
                 if (guards_[i].id() == id) lights[slot] = *guards_[i].flashlight(guardMotions_[i].pose());
             }
@@ -932,6 +966,10 @@ void Application::drawFrame(int width, int height, bool useLighting) {
 }
 
 void Application::drawSessionPanel(int width, int height) {
+    if (comparingWallLamps_) {
+        panel_.draw(width, height, "Wall lamps off", "Comparison paused", "K  Restore and resume", PanelPosition::TopLeft);
+        return;
+    }
     if (graybox_ && session_.playing()) {
         panel_.draw(width, height, "Museum v2 graybox", "Follow the rooms to the west exit.",
                     graybox_->unlock ? "E  Grab  |  C  Overhead  |  R  Reset" : "C  Overhead  |  R  Reset  |  Esc  Pause",
@@ -1009,7 +1047,7 @@ void Application::drawSessionPanel(int width, int height) {
                     nearWorkLight ? "North console  |  V to aim at the work light" :
                     "Find the console in the north observation room.";
             }
-            else if (area == "G") detail = "Move the lamp or the crate to shade the lane.";
+            else if (area == "G" || area.rfind("G-West-", 0) == 0) detail = "Move the lamp or the crate to shade the lane.";
             else if (area == "I") detail = "Keep the crate between you and the red light.";
             else detail = "Follow the next doorway.";
         } else if (workshop) {
@@ -1051,7 +1089,7 @@ void Application::drawSessionPanel(int width, int height) {
 }
 
 void Application::drawDebugPanel(int width, int height) {
-    if (!showDebug_ || !session_.playing()) {
+    if (comparingWallLamps_ || !showDebug_ || !session_.playing()) {
         return;
     }
     const auto light = world_.light();
@@ -1439,6 +1477,72 @@ void Application::verifyMilestone27b() {
             require(std::abs(cpu.points[i] - ready->exposures[0].points[i]) < .06f, "gallery CPU/GPU mismatch");
     }
 
+    const auto checkExposure = [&](Vec3 feet) {
+        place(feet);
+        const auto player = playerTransform();
+        const auto scene = snap();
+        require(renderer_.captureLightProbes(scene, &player, 1), "cannot submit interior probe");
+        glFinish();
+        const auto ready = renderer_.pollLightProbes(snap());
+        require(ready && ready->frame == scene.frame, "stale interior probe");
+        const auto cpu = sampleCpuExposure(scene.lights, collision_, player);
+        const auto gpu = ready->exposures[0];
+        std::printf("Interior %.2f %.2f: CPU %.3f %.3f %.3f GPU %.3f %.3f %.3f\n",
+                    feet.x, -feet.z, cpu.points[0], cpu.points[1], cpu.points[2],
+                    gpu.points[0], gpu.points[1], gpu.points[2]);
+        for (std::size_t i = 0; i < cpu.points.size(); ++i)
+            require(std::abs(cpu.points[i] - gpu.points[i]) < .06f, "interior CPU/GPU mismatch");
+        return cpu.total();
+    };
+    // An isolated observer faces south at the same distance in both samples.
+    const auto moonAlert = [&](float x) {
+        const float exposure = checkExposure({x,0,-13.70f});
+        GuardRoute route{104, {{x,0,-16.4f}}, std::nullopt, 0.f};
+        GuardAI observer(route);
+        for (int i = 0; i < 30; ++i)
+            observer.step(1.f/60, playerTransform(), exposure, collision_, true);
+        std::printf("Moon at %.2f: light %.3f alert %.3f\n", x, exposure, observer.alert());
+        return observer.alert();
+    };
+    const float litAlert = moonAlert(15.98f);
+    const float shadowAlert = moonAlert(15.47f);
+    require(litAlert > .1f && shadowAlert == 0, "column shadow did not protect the player");
+    unsigned wallCount = 0;
+    for (const auto& lamp : world_.regionalLights()) {
+        if (!lamp.wallLamp) continue;
+        ++wallCount;
+        const Vec3 feet{lamp.position.x, 0, lamp.position.z};
+        require(checkExposure(feet) > .35f, "wall fixture did not illuminate the lane");
+        const auto lights = activeLights();
+        const auto lit = std::find_if(lights.begin(), lights.begin()+maxExposureLights,
+            [&](const auto& l) { return l.enabled && l.id == lamp.id; });
+        require(lit != lights.begin()+maxExposureLights && lit->intensity > 0,
+                "wall fixture missing from exposure slots");
+        // Directly overhead the cap can saturate. Also compare the gradient inside the cone.
+        Vec3 edge = feet;
+        if (feet.x < 13) edge.x += .95f;
+        else edge.z += feet.z < -30 ? .95f : -.95f;
+        const float shoulder = checkExposure(edge);
+        require(shoulder > 0 && shoulder < 1, "expected unsaturated wall lamp sample");
+    }
+    require(wallCount == 8, "wall lamp inventory changed");
+    place({12.57f, 0, -13.9f});
+    const auto clockBefore = session_.elapsed();
+    const auto beforeCompare = guards_[1].position();
+    const auto frozenPlayer = player_.position();
+    InputActions compare;
+    compare.toggleWallLamp = true;
+    advance(fixedStep, compare);
+    InputActions move;
+    move.forward = 1;
+    move.throwDecoy = move.interact = true;
+    advance(.2, move);
+    require(comparingWallLamps_ && session_.elapsed() == clockBefore && !noises_.flying() &&
+            guards_[1].position().x == beforeCompare.x && player_.position().z == frozenPlayer.z &&
+            activeLights()[2].enabled, "wall comparison allowed simulation or disabled a live light");
+    advance(fixedStep, compare);
+    require(!comparingWallLamps_ && activeLights()[2].enabled && !decoyPending_ && !interactPending_,
+            "wall lamp comparison did not resume cleanly");
     place({35.5f, 0, -15.10f});
     InputActions use;
     use.interact = true;
@@ -1448,6 +1552,11 @@ void Application::verifyMilestone27b() {
     const float remaining = monitors_[0].remaining();
     const auto generation = world_.generation();
     const auto guard = guards_[1].position();
+    advance(fixedStep, compare);
+    advance(.25, move);
+    advance(fixedStep, compare);
+    require(monitors_[0].remaining() == remaining && world_.generation() == generation,
+            "K comparison changed the shutdown window or lighting generation");
     InputActions pause;
     pause.pause = true;
     advance(fixedStep, pause);

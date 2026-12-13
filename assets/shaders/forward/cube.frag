@@ -401,6 +401,8 @@ void main() {
     }
     vec3 emission = uEmission;
     if (uDecorating) {
+        // The wall shade gets a warm ceramic gradient, leaving the bracket dark.
+        emission *= smoothstep(-.84, .45, vBoxPosition.y);
         if (int(vPaletteUv.x * 32.0) == uDecorEmissionSwatch)
             emission = vec3(2.5, .92, .19);
         emission += waterHighlight;

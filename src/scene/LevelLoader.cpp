@@ -363,7 +363,8 @@ LevelDefinition decodeLevel(const Field& level) {
             if (!ids.insert(lamp.id).second) entry.at("id").fail("duplicate ID");
             lamp.position = entry.at("position").vector();
             lamp.direction = lightDirection(entry.at("direction"));
-            lamp.volumetric = true;
+            lamp.wallLamp = entry.has("wallLamp") && entry.at("wallLamp").boolean();
+            lamp.volumetric = !lamp.wallLamp;
             if (entry.has("breakableFixture")) {
                 const auto fixture = entry.at("breakableFixture");
                 const auto id = fixture.id();

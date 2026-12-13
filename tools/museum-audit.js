@@ -396,6 +396,21 @@ const [mode = 'inventory', input, output] = process.argv.slice(2);
 if (mode === 'inventory') process.stdout.write(JSON.stringify(inventory(), null, 2) + '\n');
 else if (mode === 'shots' && input && output) shots(input, output);
 else if (mode === 'v2-look-shots' && input && output) lookShots(input, output);
+else if (mode === 'v2-interior-shots') {
+    const phase = process.argv[5];
+    if (!['before','after'].includes(phase)) throw Error('Use -Candidate before or after');
+    const on = readFrame(input,'sconce'), off = readFrame(input,'sconce-off');
+    let changed = 0;
+    for (let i = 0; i < on.length; i += 3)
+        if (on[i] - off[i] >= 4) ++changed;
+    if (changed < 1000 || !on.equals(readFrame(input,'sconce-restored')))
+        throw Error('K comparison failed: ' + changed + ' warmer pixels or non-identical restore');
+    console.log('K comparison: ' + changed + ' brighter red pixels, identical restore');
+    savePng(path.join(output,'before_k.png'),off);
+    savePng(path.join(output,'after_k.png'),on);
+    for (const view of ['sconce','aisle','north','brass','south','column','west','desk','east','walk','foyer','porch','studio','case','freight'])
+        savePng(path.join(output,phase+'_'+view+'.png'),readFrame(input,view));
+}
 else if (mode === 'v2-reflection-shots') {
     const rows = fs.readFileSync(path.join(input,'reflection.csv'),'utf8').trim().split(/\r?\n/).slice(1).map(l=>l.split(','));
     const results = [];

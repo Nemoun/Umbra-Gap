@@ -225,7 +225,7 @@ const { level } = buildGeometry(regions, doors, windows, fixtures);
 const json = `${JSON.stringify({ levels: { 'museum-v2': level } }, null, 2)}\n`;
 const playRegions = [...regions, play.observationRoom];
 const { level: playLevel, geometryFor, gallerySpans, regionalSpans } = buildGeometry(playRegions, [...doors, play.observationDoor],
-    [...windows, play.observationWindow], fixtures, play.overrides, play.geometry, true);
+    [...windows.filter(([name]) => name !== 'W3'), ...play.moonWindows, play.observationWindow], fixtures, play.overrides, play.geometry, true);
 const trimFile = path.join(__dirname, '../assets/models/gallery-trim.obj');
 const trim = require('./author-gallery-trim')(gallerySpans);
 if (playLevel.entities.concat(Object.values(decorations).flat()).some(e=>e.id===8900))
@@ -279,8 +279,22 @@ const transitions = doors.slice(1, -1).map(([name, axis, coordinate, center, wid
         lookTransition: { from: first, to: second, axis: direction },
         bounds: [bounds], moonBounds: moonBounds(index, index + 1), lights, monitors };
 });
+// Bind the pools to the existing wall meshes. Room-only slots are never
+// part of the adjacent seam unions, where all four exposure slots may be in use.
+const sconces = {};
+for (const room of ['C','G','H']) {
+    sconces[room] = decorations[room].filter(e => e.decoration?.mesh === 'lamp-wall').map(e => {
+        const [x,y,z] = e.position;
+        // West, south and north walls respectively. The lens sits just below the shade.
+        const [dx,dz] = e.yaw === 90 ? [1,0] : e.yaw === 180 ? [0,1] : [0,-1];
+        return {id: 10000 + e.id, position: [x+.18*dx,y-.11,z+.18*dz].map(round),
+            direction: [0,-1,0], innerAngle: 22, outerAngle: 33,
+            range: 4.25, intensity: 4.2, color: [1,.68,.33], enabled: true, wallLamp: true};
+    });
+}
 const playable = {
     ...playLevel, ...play.configuration,
+    regionalLights: [...play.configuration.regionalLights, ...Object.values(sconces).flat()],
     entities:playLevel.entities.concat(Object.values(decorations).flat()).sort((a,b)=>a.id-b.id),
     regions: playLevel.regions.flatMap(region => {
         const parts = regionsAt(region.name);
@@ -291,8 +305,24 @@ const playable = {
         if (!looks[region.name]) throw Error(`Missing look for ${region.name}`);
         const base = { ...region, monitors, look: looks[region.name], moonBounds: moonBounds(index, index),
             geometry: parts.flatMap(entry => geometryFor(entry.id)) };
+        const lamps = sconces[region.name] ?? [];
+        if (region.name === 'G') {
+            // 311 is centred at X=35 with a 12 m range. West of X=18 it
+            // cannot contribute. Keep the puzzle lamp and moon in both halves.
+            const work = play.configuration.regionalLights.find(light => light.id === 311);
+            if (work.position[0]-work.range <= 18) throw Error('Workbench light reaches west gallery');
+            const west = (south,north) => {
+                const fixtures = lamps.filter(l => -l.position[2] > south && -l.position[2] < north);
+                const lights = [...sharedLights.filter(id => id !== work.id), ...fixtures.map(l => l.id)];
+                if (lights.length > 4) throw Error('West gallery light budget exceeded');
+                return { ...base, name: 'G-West-'+south, geometry: [], lights,
+                    position: [15,0,-(south+north)/2], bounds:[boundsFor([12,18,south,north],parts[0].height)] };
+            };
+            return [{ ...base, lights: sharedLights, bounds: [boundsFor([18,27,21,38],parts[0].height)] },
+                west(21,32), west(32,38)];
+        }
         return (locals.length ? locals : [null]).map((light, slot) => {
-            const lights = light ? [...sharedLights, light.id] : sharedLights;
+            const lights = light ? [...sharedLights, light.id] : [...sharedLights, ...lamps.map(l => l.id)];
             if (lights.length > 4 || monitors.length > 2) throw Error(`Slot budget exceeded in ${region.name}`);
             const midpoint = (a, b) => (a.position[0] + b.position[0]) / 2;
             const left = slot > 0 ? midpoint(locals[slot - 1], light) : -Infinity;

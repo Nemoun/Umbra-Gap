@@ -66,7 +66,7 @@ private:
     void addFlashlights(SceneLights& lights) const;
     void addMonitorLights(SceneLights& lights) const;
     SceneLights activeLights() const;
-    SceneLights activeLights(const LevelRegion* region) const;
+    SceneLights activeLights(const LevelRegion* region, Vec3 feet) const;
     bool playingV2() const { return levelName_ == "museum-v2-play"; }
     std::optional<Vec3> aimedLamp() const;
     CameraView currentView(const Transform& player) const;
@@ -136,6 +136,7 @@ private:
     bool outline_ = true;
     PostEffects postEffects_;
     bool wallLamp_ = true;
+    bool comparingWallLamps_ = false;
     bool normalMaps_ = true;
     bool masks_ = true;
     bool reflections_ = true;
