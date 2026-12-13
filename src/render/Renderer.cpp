@@ -242,6 +242,7 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       fountainWaterLocation_(shader_.uniformLocation("uFountainWater")),
       waterTimeLocation_(shader_.uniformLocation("uWaterTime")),
       roughnessMaskLocation_(shader_.uniformLocation("uRoughnessMask")),
+      displayFinishLocation_(shader_.uniformLocation("uDisplayFinish")),
       environmentLocation_(shader_.uniformLocation("uGalleryProbe")),
       reflectionMixLocation_(shader_.uniformLocation("uReflectionMix")),
       debugDepthRangeLocation_(debugShader_.uniformLocation("uDepthRange")),
@@ -380,6 +381,8 @@ void Renderer::drawSurface(const Transform& transform, MeshKind mesh, MaterialKi
         glUniform4f(surfaceLocation_, roughnessOverride_ ? 0.72f : surface.roughness, surface.metalness,
                     surface.tileScale, normalMaps_ ? surface.relief : 0.0f);
     }
+    const bool glaze = look_ && mesh == MeshKind::Vase && material == MaterialKind::Porcelain;
+    if (glaze) glUniform1i(displayFinishLocation_, 3);
     setPose(transform, boxUniforms_, pitch);
     if (mesh == MeshKind::Box) {
         glBindVertexArray(vertexArray_);
@@ -388,11 +391,37 @@ void Renderer::drawSurface(const Transform& transform, MeshKind mesh, MaterialKi
         glVertexAttrib3f(1, 1.0f, 1.0f, 1.0f);
         art_.drawMesh(mesh);
     }
+    if (glaze) glUniform1i(displayFinishLocation_, 0);
 }
 
 void Renderer::drawSceneBox(const SceneBox& box) const {
     const auto& pose = box.transform;
     if (look_) {
+        if (box.id == ObjectId::DisplayBase) {
+            // Stack the stone and brass inside the existing collision footprint.
+            const auto layer = [&](float bottom, float top, float scale, MaterialKind material) {
+                auto part = pose;
+                part.center.y += (bottom + top - 1.f) * pose.halfSize.y;
+                part.halfSize = {pose.halfSize.x * scale, (top - bottom) * pose.halfSize.y,
+                                 pose.halfSize.z * scale};
+                const bool stone = material == MaterialKind::Marble;
+                glUniform1i(displayFinishLocation_, stone ? 1 : 2);
+                // The rectangular glass corners must sit on the full top slab.
+                drawSurface(part, top == 1.f ? MeshKind::Box : MeshKind::Bevel, material, 1.f, 0.f,
+                            stone ? Vec3{.83f,.94f,.98f} : Vec3{1,.92f,.72f});
+            };
+            layer(0, .14f, 1, MaterialKind::Marble);
+            layer(.14f, .20f, .96f, MaterialKind::Brass);
+            layer(.20f, .80f, .92f, MaterialKind::Marble);
+            layer(.80f, .86f, .98f, MaterialKind::Brass);
+            layer(.86f, 1, 1, MaterialKind::Marble);
+            // The brass cradle belongs to the pedestal, even after pickup.
+            glUniform1i(displayFinishLocation_, 2);
+            drawSurface({{pose.center.x, pose.center.y + pose.halfSize.y + .035f, pose.center.z},
+                         {.31f,.035f,.29f}, pose.yaw}, MeshKind::Plinth, MaterialKind::Brass);
+            glUniform1i(displayFinishLocation_, 0);
+            return;
+        }
         const auto& colors = look_->palette;
         const auto draw = [&](MaterialKind material, Vec3 tint, MeshKind mesh = MeshKind::Box) {
             drawSurface(pose, mesh, material, box.brightness, 0, tint);
@@ -566,7 +595,11 @@ void Renderer::drawOpaqueBoxes(const SceneBoxes& boxes, float eyeHeight, bool fr
         } else if ((museumArt_ && box.material == MaterialKind::Glass && box.transform.halfSize.y > 0.30f) ||
                    (frameDisplayCover && box.id == ObjectId::DisplayGlass)) {
             const auto& pane = box.transform;
-            if (frameDisplayCover && box.id == ObjectId::DisplayGlass) setVector(emissionLocation_, {.12f, .08f, .04f});
+            const bool display = frameDisplayCover && box.id == ObjectId::DisplayGlass;
+            if (display) {
+                glUniform1i(displayFinishLocation_, 2);
+                setVector(emissionLocation_, {.044f, .023f, .008f});
+            }
             const float c = std::cos(pane.yaw);
             const float s = std::sin(pane.yaw);
             const auto frame = [&](Vec3 offset, Vec3 size) {
@@ -582,7 +615,10 @@ void Renderer::drawOpaqueBoxes(const SceneBoxes& boxes, float eyeHeight, bool fr
                     frame({edge * size.x, side * size.y, 0}, {0.017f, 0.017f, size.z});
                 }
             }
-            if (frameDisplayCover && box.id == ObjectId::DisplayGlass) setVector(emissionLocation_, {});
+            if (display) {
+                glUniform1i(displayFinishLocation_, 0);
+                setVector(emissionLocation_, {});
+            }
         }
     }
 }
@@ -1117,7 +1153,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         if (museumArt_ || look_) {
             glUniform1i(useLightingLocation_, GL_TRUE);
             const float surface = p.y + exhibit->halfSize.y;
-            drawSurface({{p.x, surface + 0.035f, p.z}, {0.31f, 0.035f, 0.29f}}, MeshKind::Plinth, MaterialKind::Brass);
+            if (!look_) drawSurface({{p.x, surface + 0.035f, p.z}, {0.31f, 0.035f, 0.29f}}, MeshKind::Plinth, MaterialKind::Brass);
             setVector(emissionLocation_, {0.004f, 0.065f, 0.044f});
             drawSurface({{p.x, surface + 0.37f, p.z}, {0.25f, 0.30f, 0.25f}}, MeshKind::Vase, MaterialKind::Porcelain);
             setVector(emissionLocation_, {});

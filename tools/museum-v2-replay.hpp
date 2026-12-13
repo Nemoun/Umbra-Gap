@@ -1214,7 +1214,8 @@ void captureObservation(Application& app, const std::filesystem::path& directory
         scene.lights = app.activeLights();
         const auto player = app.playerTransform();
         app.renderer_.drawLitScene(width, height, view, scene, player, false, app.guards_,
-            app.noises_.decoyPose(), app.world_.transform(app.world_.definition().objective),
+            app.noises_.decoyPose(), app.session_.carrying() ? std::optional<Transform>{} :
+                std::optional<Transform>{app.world_.transform(app.world_.definition().objective)},
             app.world_.definition().exit, app.sceneOverlay(scene, player));
         rawFrame(directory / (std::string(name) + ".bgra"));
     };
@@ -1263,5 +1264,27 @@ void captureObservation(Application& app, const std::filesystem::path& directory
     for (int i = 0; i < 38; ++i) app.advance(step, {});
     if (app.caseLiftProgress_ != 1) throw std::runtime_error("Console capture ended before the lift");
     render(consoleView, "detail_console_raised");
+
+    // Orbit the open case at eye height, then exercise pickup and restart.
+    const auto display = [&](Vec3 eye, const char* name) {
+        const Vec3 feet{eye.x, 0, eye.z};
+        place(feet);
+        auto view = camera({name, eye, {23.9f, .86f, -42.5f}, feet, 0});
+        view.hidePlayer = true;
+        render(view, name);
+    };
+    display({21.45f,1.36f,-42.5f}, "case_west");
+    display({25.55f,1.52f,-42.5f}, "case_east");
+    display({22.7f,1.52f,-41.3f}, "case_corner");
+    const Vec3 front{23.9f,1.52f,-41.2f};
+    display(front, "case_open");
+    app.advance(step, use);
+    if (!app.session_.carrying()) throw std::runtime_error("Open case pickup failed");
+    display(front, "case_empty");
+    InputActions restart;
+    restart.resetScene = true;
+    app.advance(step, restart);
+    if (app.caseOpen_ || app.session_.carrying()) throw std::runtime_error("Case did not reset");
+    display(front, "case_closed");
 }
 }

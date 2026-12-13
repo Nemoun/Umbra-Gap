@@ -564,7 +564,15 @@ int main(int argc, char** argv) {
         glfwSetWindowSize(window, width, height);
         int w = 0, h = 0;
         glfwGetFramebufferSize(window, &w, &h);
-        if (w != width || h != height) throw std::runtime_error("1080p framebuffer unavailable");
+        if (w != width || h != height) {
+            // A small desktop may cap a decorated window's client area.
+            glfwSetWindowAttrib(window, GLFW_DECORATED, GLFW_FALSE);
+            glfwSetWindowSize(window, width, height);
+            glfwPollEvents();
+            glfwGetFramebufferSize(window, &w, &h);
+        }
+        if (w != width || h != height) throw std::runtime_error("1080p framebuffer unavailable: " +
+            std::to_string(w) + "x" + std::to_string(h));
         std::cout << glGetString(GL_RENDERER) << " | " << glGetString(GL_VERSION) << '\n';
         if (mode == "v2-motion") { v2audit::motionShots(app, output); return 0; }
         if (mode == "v2-play") { v2audit::test(app, output, route); return 0; }

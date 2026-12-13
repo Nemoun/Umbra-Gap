@@ -190,6 +190,7 @@ private:
     int fountainWaterLocation_;
     int waterTimeLocation_;
     int roughnessMaskLocation_;
+    int displayFinishLocation_;
     int environmentLocation_;
     int reflectionMixLocation_;
     int debugDepthRangeLocation_;

@@ -615,7 +615,8 @@ else if (mode === 'v2-shots' && input && output) {
 else if (mode === 'v2-benchmark' && input && output) grayboxStats(input, output);
 else if (mode === 'v2-observation-shots' && input && output) {
     for (const name of ['before_bell_window', 'after_bell_window', 'detail_bell_turn',
-        'before_console_window', 'after_console_window', 'detail_console_lifting', 'detail_console_raised']) {
+        'before_console_window', 'after_console_window', 'detail_console_lifting', 'detail_console_raised',
+        'case_west','case_east','case_corner','case_open','case_empty','case_closed']) {
         savePng(path.join(output, name + '.png'), readFrame(input, name));
     }
 }

@@ -34,6 +34,7 @@ uniform int uFinish;
 uniform bool uObjectWood;
 uniform vec3 uFinishOptions;
 uniform bool uRoughnessMask;
+uniform int uDisplayFinish; // 0 ordinary, 1 marble, 2 brass, 3 celadon
 uniform samplerCube uGallery;
 uniform samplerCube uNextEnvironment;
 uniform float uReflectionMix; // negative disables regional reflections
@@ -257,6 +258,9 @@ void main() {
         }
     } else if (uUseMaterial) {
         vec2 uv = uPrinted ? clamp(vPanelPosition * 0.5 + 0.5, 0.002, 0.998) : vMaterialUv * uSurface.z;
+        // Sample one slab interior, excluding the joints baked into the tile edges.
+        if (uDisplayFinish == 1) uv = .5 + .78 * vMaterialUv;
+        if (uDisplayFinish == 2) uv = vMaterialUv;
         if (uCourtyardGround || uWorldPaving) {
             vec2 metres = vWorldPosition.xz * vec2(1.0, -1.0);
             uv = metres * uSurface.z;
@@ -283,6 +287,19 @@ void main() {
     if (uUseMaterial && uFinish >= 0 && uFinish != 14) {
         if (uFinish != 8) surfaceFinish(uFinish,surfaceDirection,baseColor,normal,roughness,metallic);
         if (uFinishOptions.z > .5) roughness = .72;
+    }
+    if (uDisplayFinish == 3) {
+        // The lip and shoulder carry a thinner, lighter glaze than the foot.
+        float height = vBoxPosition.y;
+        float shoulder = smoothstep(-.55, .64, height);
+        float lip = smoothstep(.88, .96, height);
+        baseColor *= mix(vec3(.52,.63,.75), vec3(1.55,1.13,1.09), shoulder);
+        baseColor = mix(baseColor, vec3(.43,.81,.68), .58 * lip);
+        if (uRoughnessMask) roughness = clamp(roughness * (.86 - .21 * shoulder), .115, .30);
+    } else if (uDisplayFinish == 2) {
+        if (uRoughnessMask) roughness = clamp(roughness * .82, .18, .39);
+    } else if (uDisplayFinish == 1) {
+        if (uRoughnessMask) roughness = clamp(roughness * .84, .29, .53);
     }
     ambientColor = vec3(0.0);
     surfaceNormal = surfaceDirection;
@@ -369,12 +386,24 @@ void main() {
             radiance = mix(radiance, textureLod(uNextEnvironment, reflected, lod).rgb, uReflectionMix);
         vec3 fresnel = mix(reflectance, max(vec3(1.0 - roughness), reflectance), grazing);
         // Keep the see-through area readable and avoid mirror-like floors.
-        if (glass) windowReflection = radiance * min(fresnel * .33, vec3(.072));
-        else {
+        if (glass) {
+            // Keep transmission intact. Bring out the reflected windows at
+            // intermediate angles, then limit grazing highlights on the pane.
+            float tilt = 1.0 - nv;
+            vec3 weight = fresnel * .65 + vec3(.12 * tilt * tilt);
+            windowReflection = radiance * min(weight, vec3(.15));
+        } else {
             float weight = (1.0 - smoothstep(.38, .84, roughness)) * mix(.46, .22, metallic);
             if (metallic <= .1 && surfaceDirection.y <= .8)
                 weight *= 1.0 - smoothstep(.34, .50, roughness);
-            ambient += radiance * min(fresnel, vec3(.30)) * weight;
+            if (uDisplayFinish == 3) {
+                // A clear dielectric layer over the coloured ceramic.
+                ambient += radiance * min(fresnel, vec3(.42)) * (1.13 - roughness);
+            } else if (uDisplayFinish == 2) {
+                ambient += radiance * min(fresnel, vec3(.66)) * (.68 - .65 * roughness);
+            } else {
+                ambient += radiance * min(fresnel, vec3(.30)) * weight;
+            }
         }
     } else if (uUseMaterial && influence > 0.0) {
         vec3 reflected = reflect(-eye, normal);
