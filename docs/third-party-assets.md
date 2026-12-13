@@ -139,3 +139,5 @@ P1.1 无新增游戏资源或第三方库。
 M30c 木纹修订的[三组跟拍](explain/M30c-wood.md)来自[项目回放工具](../tools/museum-v2-replay.hpp)，用于检查木板纹理滑动。项目自制截图，画面中素材沿用原许可，帧缓冲转 PNG，未修图。
 
 M30d [八组 SSAO 对照与计时表](explain/M30d.md)由[项目回放工具](../tools/museum-v2-replay.hpp)生成，供墙角和家具接触效果验收。项目自制，原素材许可不变，帧缓冲转 PNG，未修图。
+
+M30e [四套区域环境立方体贴图](../src/render/ArtAssets.cpp)为项目原创，由 regionalEnvironment 在运行时生成，用于室外、展馆、修复间与装卸廊的静态反射，未修改第三方资源。[十组对照与计时](explain/M30e.md)来自[项目回放工具](../tools/museum-v2-replay.hpp)，项目自制，原素材许可不变，帧缓冲转 PNG，未修图。

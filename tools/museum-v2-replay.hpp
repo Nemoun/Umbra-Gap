@@ -933,6 +933,46 @@ void captureLook(Application& app, const std::filesystem::path& directory, const
             app.world_.transform(app.world_.definition().objective), app.world_.definition().exit, overlay);
         if (!name.empty()) rawFrame(directory / (name + ".bgra"));
     };
+    if (sample == "reflection") {
+        std::ofstream timings(directory / "reflection.csv");
+        if (!timings) throw std::runtime_error("Cannot write reflection timings");
+        timings << "view,off,on\n";
+        GLuint stamps[2];
+        glGenQueries(2, stamps);
+        const auto measure = [&](const Shot& shot) {
+            app.player_.spawn(shot.feet, shot.yaw);
+            app.world_.updateRegion(shot.feet);
+            for (bool enabled : {false, true}) {
+                app.renderer_.setGalleryComparison(true, enabled);
+                draw(shot, std::string(enabled ? "after_" : "before_") + shot.name, true, false);
+            }
+            // Timestamp pairs can enclose the renderer's individual TIME_ELAPSED passes.
+            for (int i = -6; i < 30; ++i) {
+                double ms[2]{};
+                for (int pass = 0; pass < 2; ++pass) {
+                    const int enabled = pass ^ (i & 1);
+                    app.renderer_.setGalleryComparison(true, enabled != 0);
+                    glQueryCounter(stamps[0], GL_TIMESTAMP);
+                    draw(shot, {}, true, false);
+                    glQueryCounter(stamps[1], GL_TIMESTAMP);
+                    GLuint64 start, end;
+                    glGetQueryObjectui64v(stamps[1], GL_QUERY_RESULT, &end);
+                    glGetQueryObjectui64v(stamps[0], GL_QUERY_RESULT, &start);
+                    ms[enabled] = double(end - start) / 1e6;
+                }
+                if (i >= 0) timings << shot.name << ',' << ms[0] << ',' << ms[1] << '\n';
+            }
+        };
+        for (const auto& shot : rolloutShots) {
+            const std::string_view n = shot.name;
+            if (n == "walk" || n == "foyer" || n == "studio" || n == "case" || n == "control" ||
+                n == "freight" || n == "porch" || n == "w8") measure(shot);
+        }
+        measure({"floor", {25.1f,.49f,-45.4f}, {23.86f,.36f,-42.5f}, at(25.1f,45.4f),0});
+        measure({"door", {12,1.25f,-17}, {18,.46f,-17}, at(12,17),0});
+        glDeleteQueries(2, stamps);
+        return;
+    }
     if (sample == "ao") {
         std::ofstream timings(directory / "ao.csv");
         if (!timings) throw std::runtime_error("Cannot write AO timings");

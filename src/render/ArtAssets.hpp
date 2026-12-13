@@ -24,6 +24,7 @@ public:
     ArtAssets(const ArtAssets&) = delete;
     ArtAssets& operator=(const ArtAssets&) = delete;
 
+    unsigned int regionalEnvironment(Environment kind) const;
     unsigned int galleryEnvironment() const;
     void drawMesh(MeshKind kind) const;
     struct Instance {
@@ -44,6 +45,7 @@ private:
     };
     void loadMesh(Mesh& mesh, const std::filesystem::path& file, bool normalizeBounds) const;
     std::filesystem::path root_;
+    mutable std::array<unsigned int, environmentNames.size()> regionalEnvironments_{};
     mutable unsigned int environment_ = 0;
     mutable std::array<Mesh, meshNames.size()> meshes_{};
     mutable std::array<Material, materialNames.size()> materials_{};

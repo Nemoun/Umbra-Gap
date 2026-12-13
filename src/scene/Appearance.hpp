@@ -14,6 +14,9 @@ enum class LookSurface { Default, Floor, Wall, Roof, Wood, Hedge, Trim, Stripe, 
 inline constexpr std::array lookSurfaceNames{"default", "floor", "wall", "roof", "wood", "hedge", "trim",
                                               "stripe", "lantern", "control", "regional-material"};
 
+enum class Environment { Garden, Gallery, Studio, Freight };
+inline constexpr std::array environmentNames{"garden", "gallery", "studio", "freight"};
+
 struct RegionLook {
     Vec3 ambient;
     float ambientStrength;
@@ -26,6 +29,9 @@ struct RegionLook {
     float saturation;
     float bloom;
     std::array<Vec3, 4> palette; // architecture, walkway, fittings, secondary
+    Environment environment = Environment::Gallery;
+    Environment nextEnvironment = Environment::Gallery;
+    float environmentMix = 0.0f;
 };
 
 inline constexpr std::array meshNames{"box", "bevel", "crate", "column", "plinth", "vase", "arch", "lamppost", "shade", "lantern", "jacket", "cap", "hood", "gable", "cypress", "sleeve", "rosette", "opal", "escutcheon", "workbench", "optic-housing", "optic-lens", "bell", "bell-ribbon", "glass-shard", "impact-ring", "broken-bulb"};

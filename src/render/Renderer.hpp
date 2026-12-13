@@ -60,6 +60,10 @@ public:
     void setPostEffects(PostEffects effects) { postEffects_ = effects; }
     void setWallLamp(bool enabled) { wallLamp_ = enabled; }
     void setMuseumArt(bool enabled) { museumArt_ = enabled; }
+    void prepareRegionalReflections() {
+        for (std::size_t i = 0; i < environmentNames.size(); ++i)
+            art_.regionalEnvironment(static_cast<Environment>(i));
+    }
     void setNightLook(bool enabled) { nightLookEnabled_ = enabled; }
     void setSurfaceDetail(bool enabled) { pbrEnabled_ = enabled; }
     void setDecorationBatch(int batch) { decorationBatch_ = batch; }
@@ -187,6 +191,7 @@ private:
     int waterTimeLocation_;
     int roughnessMaskLocation_;
     int environmentLocation_;
+    int reflectionMixLocation_;
     int debugDepthRangeLocation_;
     int debugDepthLayerLocation_;
     unsigned int vertexArray_ = 0;

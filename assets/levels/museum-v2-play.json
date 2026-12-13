@@ -50,6 +50,7 @@
           ],
           "monitors": [],
           "look": {
+            "environment": "garden",
             "ambient": [
               0.520996,
               0.533276,
@@ -159,6 +160,7 @@
           "geometry": [],
           "monitors": [],
           "look": {
+            "environment": "garden",
             "ambient": [
               0.520996,
               0.533276,
@@ -256,6 +258,7 @@
           "geometry": [],
           "monitors": [],
           "look": {
+            "environment": "garden",
             "ambient": [
               0.520996,
               0.533276,
@@ -353,6 +356,7 @@
           "geometry": [],
           "monitors": [],
           "look": {
+            "environment": "garden",
             "ambient": [
               0.520996,
               0.533276,
@@ -476,6 +480,7 @@
           ],
           "monitors": [],
           "look": {
+            "environment": "garden",
             "ambient": [
               0.42869,
               0.871367,
@@ -587,6 +592,7 @@
             200
           ],
           "look": {
+            "environment": "gallery",
             "ambient": [
               0.439657,
               0.679542,
@@ -694,6 +700,7 @@
             200
           ],
           "look": {
+            "environment": "gallery",
             "ambient": [
               0.48515,
               0.693872,
@@ -829,6 +836,7 @@
             200
           ],
           "look": {
+            "environment": "studio",
             "ambient": [
               1,
               0.854993,
@@ -981,6 +989,7 @@
           ],
           "monitors": [],
           "look": {
+            "environment": "gallery",
             "ambient": [
               0.412543,
               0.665387,
@@ -1101,6 +1110,7 @@
             201
           ],
           "look": {
+            "environment": "gallery",
             "ambient": [
               0.533276,
               0.730461,
@@ -1219,6 +1229,7 @@
             201
           ],
           "look": {
+            "environment": "freight",
             "ambient": [
               0.571125,
               0.686685,

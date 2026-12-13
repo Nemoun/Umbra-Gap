@@ -89,6 +89,7 @@ Application::Application(RunMode mode, std::optional<GrayboxOptions> graybox, bo
     renderer_.setPostProcessing(usePost || playingV2());
     renderer_.setPostEffects(postEffects_);
     renderer_.setMuseumArt(useArt);
+    if (playingV2()) renderer_.prepareRegionalReflections();
     renderer_.setGeometryPreview(graybox_.has_value());
     updateExposureTitle(0.0);
 }
@@ -1151,7 +1152,7 @@ void Application::updateExposureTitle(double now) {
     if (!postEffects_.toneMapping) baseTitle += " | Tone map off (F10)";
     if (!normalMaps_) baseTitle += " | Normal maps off (F11)";
     if (!masks_) baseTitle += " | Roughness mask off (M)";
-    if (!reflections_) baseTitle += " | Gallery reflection off (I)";
+    if (!reflections_) baseTitle += " | Reflection off (I)";
     if (roughnessOverride_) baseTitle += " | Roughness 0.72 (F12)";
     if (showShadowStats_ || showDebug_) {
         const auto stats = renderer_.shadowStats();
@@ -1308,10 +1309,33 @@ void Application::verifyMilestone28() {
         world_.updateRegion(feet);
         return world_.currentLook();
     };
+    // Walk each doorway in its authored direction, including the westbound F/G seam.
+    for (const auto& region : world_.definition().regions) {
+        if (!region.lookTransition) continue;
+        const auto axis = region.lookTransition->axis;
+        const auto& bounds = region.bounds.front();
+        const float radius = std::abs(axis.x)*bounds.halfSize.x + std::abs(axis.z)*bounds.halfSize.z;
+        const auto sample = [&](float d) {
+            return at({bounds.center.x + axis.x*d, 0, bounds.center.z + axis.z*d});
+        };
+        const auto from = sample(-radius - .01f);
+        const auto to = sample(radius + .01f);
+        for (int i = 0; i < 17; ++i) {
+            const float t = (i + .5f) / 17;
+            const auto look = sample((2*t - 1)*radius);
+            if (!from || !to || !look || look->environment != from->environment ||
+                look->nextEnvironment != to->environment ||
+                std::abs(look->environmentMix - t*t*(3 - 2*t)) > .0001f)
+                throw std::runtime_error("M30e: reflection discontinuity at " + region.name);
+        }
+    }
     const auto garden = at({11.67f, 0, -17});
     const auto seam = at({12, 0, -17});
     const auto hall = at({12.33f, 0, -17});
     if (!garden || !seam || !hall ||
+        garden->environment != Environment::Garden || hall->environment != Environment::Gallery ||
+        seam->environment != garden->environment || seam->nextEnvironment != hall->environment ||
+        std::abs(seam->environmentMix - .5f) > .0001f ||
         std::abs(seam->ambientStrength - .5f * (garden->ambientStrength + hall->ambientStrength)) > .0001f ||
         !at({26.67f, 0, -29.2f}) || world_.region()->name != "G") {
         throw std::runtime_error("M28: missing or discontinuous doorway look");
@@ -1338,10 +1362,15 @@ void Application::verifyMilestone28() {
     renderer_.setSurfaceDetail(true);
     const auto styled = compare(true, {false, true, true}, true);
     const auto contact = compare(true, {true, true, true}, true);
+    renderer_.setGalleryComparison(true, false);
+    const auto matte = compare(true, {true, true, true}, true);
+    renderer_.setGalleryComparison(true, true);
     const auto effectsOff = compare(true, {false, false, false}, false);
     if (baseline.first.total() < .2f) throw std::runtime_error("M28: expected a meaningful lit baseline");
     for (std::size_t i = 0; i < baseline.first.points.size(); ++i) {
         if (std::abs(baseline.first.points[i] - baseline.second.points[i]) > .06f ||
+            std::abs(contact.first.points[i] - matte.first.points[i]) > .00001f ||
+            std::abs(contact.second.points[i] - matte.second.points[i]) > .00001f ||
             std::abs(contact.first.points[i] - styled.first.points[i]) > .00001f ||
             std::abs(contact.second.points[i] - styled.second.points[i]) > .00001f ||
             std::abs(plain.first.points[i] - styled.first.points[i]) > .00001f ||

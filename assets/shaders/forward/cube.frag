@@ -35,6 +35,8 @@ uniform bool uObjectWood;
 uniform vec3 uFinishOptions;
 uniform bool uRoughnessMask;
 uniform samplerCube uGallery;
+uniform samplerCube uNextEnvironment;
+uniform float uReflectionMix; // negative disables regional reflections
 uniform vec4 uGalleryProbe;
 uniform vec4 uSurface; // roughness, metalness, repeats per meter, normal strength
 uniform float uBrightness;
@@ -358,7 +360,23 @@ void main() {
                             distance(vWorldPosition, uGalleryProbe.xyz)));
     bool glass = uUseMaterial && uOpacity < 1.0;
     vec3 windowReflection = vec3(0.0);
-    if (uUseMaterial && influence > 0.0) {
+    if (uRegionalLook && uReflectionMix >= 0.0 && uUseMaterial && !uDecorating &&
+        (glass || metallic > .1 || roughness < .50 || (surfaceDirection.y > .8 && roughness < .84))) {
+        vec3 reflected = reflect(-eye, normal);
+        float lod = clamp(roughness * 7.0, .7, 6.0);
+        vec3 radiance = textureLod(uGallery, reflected, lod).rgb;
+        if (uReflectionMix > 0.0)
+            radiance = mix(radiance, textureLod(uNextEnvironment, reflected, lod).rgb, uReflectionMix);
+        vec3 fresnel = mix(reflectance, max(vec3(1.0 - roughness), reflectance), grazing);
+        // Keep the see-through area readable and avoid mirror-like floors.
+        if (glass) windowReflection = radiance * min(fresnel * .33, vec3(.072));
+        else {
+            float weight = (1.0 - smoothstep(.38, .84, roughness)) * mix(.46, .22, metallic);
+            if (metallic <= .1 && surfaceDirection.y <= .8)
+                weight *= 1.0 - smoothstep(.34, .50, roughness);
+            ambient += radiance * min(fresnel, vec3(.30)) * weight;
+        }
+    } else if (uUseMaterial && influence > 0.0) {
         vec3 reflected = reflect(-eye, normal);
         vec3 radiance = 8.0 * textureLod(uGallery, reflected, roughness * 7.0).rgb;
         vec3 fresnel = mix(reflectance, max(vec3(1.0 - roughness), reflectance), grazing);

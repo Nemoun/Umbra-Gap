@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cmath>
 #include <fstream>
 #include <stdexcept>
 #include <vector>
@@ -115,7 +116,71 @@ unsigned int ArtAssets::galleryEnvironment() const {
     return environment_;
 }
 
+// Static linear HDR light cards. The cubemap axes are world-aligned and
+// independent of the camera. Never bake moving actors or security beams.
+unsigned int ArtAssets::regionalEnvironment(Environment kind) const {
+    auto& texture = regionalEnvironments_.at(static_cast<std::size_t>(kind));
+    if (texture) return texture;
+    constexpr int size = 128;
+    const auto sample = [kind](float x, float y, float z) -> Vec3 {
+        const float angle = std::atan2(z, x);
+        const float height = y / std::sqrt(x*x + z*z);
+        const auto stripe = [&](int count, float phase) {
+            const float cycle = count * angle / 6.2831853f + phase;
+            return std::abs(cycle - std::round(cycle));
+        };
+        if (height < -.32f) return {.019f, .021f, .027f};
+        if (kind == Environment::Garden) {
+            if (height > .18f + .08f*std::cos(13*angle) + .04f*std::sin(31*angle)) {
+                const float horizon = 1.f / (1.f + height*height);
+                return {.052f + .15f*horizon, .06f + .13f*horizon, .21f + .21f*horizon};
+            }
+            if (stripe(6,.15f) < .035f && height > .01f && height < .14f) return {1.7f,.78f,.24f};
+            return {.015f,.045f,.049f};
+        }
+        if (kind == Environment::Freight) {
+            if (std::abs(x) < .14f*y && height > .58f && stripe(4,0) > .013f)
+                return {.82f,1.08f,1.42f};
+            if (stripe(8,0) < .095f && height > .14f && height < .31f) return {.38f,.53f,.81f};
+            return {.033f,.05f,.09f};
+        }
+        const bool studio = kind == Environment::Studio;
+        const float panel = stripe(studio ? 6 : 8, studio ? .31f : .08f);
+        const float top = studio ? .48f : .77f;
+        if (panel < .21f && panel > .018f && height > .035f && height < top &&
+            std::abs(height - top*.61f) > .021f) {
+            if (studio) return {1.35f,.86f,.41f};
+            return z > 0 ? Vec3{.63f,1.01f,1.21f} : Vec3{1.26f,.79f,.33f};
+        }
+        if (height > .96f && height < 1.03f) return {.6f,.39f,.17f};
+        return studio ? Vec3{.092f,.048f,.019f} : Vec3{.017f,.056f,.06f};
+    };
+    glGenTextures(1, &texture);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, texture);
+    std::vector<Vec3> pixels(size * size);
+    for (int face = 0; face < 6; ++face) {
+        for (int row = 0; row < size; ++row) {
+            for (int col = 0; col < size; ++col) {
+                const float u = (col + .5f) * (2.f / size) - 1.f;
+                const float v = (row + .5f) * (2.f / size) - 1.f;
+                const Vec3 directions[] = {{1,-v,-u}, {-1,-v,u}, {u,1,v}, {u,-1,-v}, {u,-v,1}, {-u,-v,-1}};
+                const auto d = directions[face];
+                pixels[row*size + col] = sample(d.x, d.y, d.z);
+            }
+        }
+        glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, GL_RGB16F, size, size, 0,
+                     GL_RGB, GL_FLOAT, pixels.data());
+    }
+    glGenerateMipmap(GL_TEXTURE_CUBE_MAP);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    for (auto axis : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T, GL_TEXTURE_WRAP_R})
+        glTexParameteri(GL_TEXTURE_CUBE_MAP, axis, GL_CLAMP_TO_EDGE);
+    return texture;
+}
+
 ArtAssets::~ArtAssets() {
+    glDeleteTextures(static_cast<GLsizei>(regionalEnvironments_.size()), regionalEnvironments_.data());
     glDeleteTextures(1, &environment_);
     for (const auto& mesh : meshes_) {
         glDeleteVertexArrays(1, &mesh.array);

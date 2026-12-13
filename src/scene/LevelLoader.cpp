@@ -148,11 +148,19 @@ RegionLook readLook(const Field& field) {
     };
     const auto palette = field.at("palette");
     if (palette.size() != 4) palette.fail("expected four palette colors");
+    Environment environment = Environment::Gallery;
+    if (field.has("environment")) {
+        const auto name = field.at("environment").text();
+        const auto it = std::find(environmentNames.begin(), environmentNames.end(), name);
+        if (it == environmentNames.end()) field.at("environment").fail("unknown reflection environment");
+        environment = static_cast<Environment>(it - environmentNames.begin());
+    }
     return {color(field.at("ambient")), scalar("ambientStrength", 2),
             color(field.at("zenith")), color(field.at("horizon")), color(field.at("ground")),
             color(field.at("fog")), scalar("fogDensity", 0.05f), scalar("exposure", 2),
             scalar("saturation", 2), scalar("bloom", 0.5f),
-            {color(palette.at(0u)), color(palette.at(1u)), color(palette.at(2u)), color(palette.at(3u))}};
+            {color(palette.at(0u)), color(palette.at(1u)), color(palette.at(2u)), color(palette.at(3u))},
+            environment, environment};
 }
 
 LevelDefinition decodeLevel(const Field& level) {

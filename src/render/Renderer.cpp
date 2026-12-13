@@ -243,6 +243,7 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       waterTimeLocation_(shader_.uniformLocation("uWaterTime")),
       roughnessMaskLocation_(shader_.uniformLocation("uRoughnessMask")),
       environmentLocation_(shader_.uniformLocation("uGalleryProbe")),
+      reflectionMixLocation_(shader_.uniformLocation("uReflectionMix")),
       debugDepthRangeLocation_(debugShader_.uniformLocation("uDepthRange")),
       debugDepthLayerLocation_(debugShader_.uniformLocation("uDepthLayer")) {
     const int debugDepthLocation = debugShader_.uniformLocation("uShadowDepth");
@@ -255,6 +256,7 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
     glUniform1i(shader_.uniformLocation("uNormalMap"), 6);
 
     glUniform1i(shader_.uniformLocation("uGallery"), 7);
+    glUniform1i(shader_.uniformLocation("uNextEnvironment"), 11);
     glUniform1i(shader_.uniformLocation("uMoonDepth"), 8);
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
     glGenVertexArrays(1, &vertexArray_);
@@ -301,6 +303,7 @@ void Renderer::prepareGeometry(int width, int height, const CameraView& view, bo
     glUniform1i(lookLocation_, GL_FALSE);
     setVector(cameraLocation_, view.eye);
     glUniform4f(environmentLocation_, 0, 0, 0, 0);
+    glUniform1f(reflectionMixLocation_, -1.0f);
     glUniform4f(accentPosition_, 0, 0, 0, 0);
     glUniform1i(hdrLocation_, hdr);
     glUniform1i(separateAmbientLocation_, hdr);
@@ -987,7 +990,17 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     glUniform1i(artMoonLocation_, artMoon ? moonSlot : -1);
     if (artMoon) artMoonShadow_.bindDepthTexture(8);
     glActiveTexture(GL_TEXTURE0);
-    if (museumArt_ && reflections_) {
+    if (look_ && reflections_) {
+        glActiveTexture(GL_TEXTURE7);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, art_.regionalEnvironment(look_->environment));
+        const bool blend = look_->environment != look_->nextEnvironment && look_->environmentMix > 0;
+        if (blend) {
+            glActiveTexture(GL_TEXTURE11);
+            glBindTexture(GL_TEXTURE_CUBE_MAP, art_.regionalEnvironment(look_->nextEnvironment));
+        }
+        glUniform1f(reflectionMixLocation_, blend ? look_->environmentMix : 0.f);
+        glActiveTexture(GL_TEXTURE0);
+    } else if (museumArt_ && reflections_) {
         const auto base = std::find_if(scene.boxes.begin(), scene.boxes.end(),
             [](const SceneBox& box) { return box.id == ObjectId::DisplayBase; });
         if (base != scene.boxes.end()) {

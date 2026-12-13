@@ -396,6 +396,33 @@ const [mode = 'inventory', input, output] = process.argv.slice(2);
 if (mode === 'inventory') process.stdout.write(JSON.stringify(inventory(), null, 2) + '\n');
 else if (mode === 'shots' && input && output) shots(input, output);
 else if (mode === 'v2-look-shots' && input && output) lookShots(input, output);
+else if (mode === 'v2-reflection-shots') {
+    const rows = fs.readFileSync(path.join(input,'reflection.csv'),'utf8').trim().split(/\r?\n/).slice(1).map(l=>l.split(','));
+    const results = [];
+    fs.mkdirSync(output,{recursive:true});
+    for (const view of ['walk','w8','foyer','porch','studio','case','control','freight','floor','door']) {
+        const times = rows.filter(r=>r[0]===view);
+        if (times.length !== 30 || times.some(r=>!(+r[1]>0 && +r[2]>0))) throw Error('Missing timings: '+view);
+        const [before,after] = ['before','after'].map(phase=>{
+            const name = phase+'_'+view;
+            const rgb = readFrame(input,name);
+            savePng(path.join(output,name+'.png'),rgb);
+            return rgb;
+        });
+        let changed=0, peak=0;
+        for (let i=0; i<before.length; i+=3) {
+            const delta=(after[i]-before[i]+2*(after[i+1]-before[i+1])+after[i+2]-before[i+2])/4;
+            if (delta>=4) ++changed;
+            peak=Math.max(peak,delta);
+        }
+        const off=sampleStats(times.map(r=>+r[1])), on=sampleStats(times.map(r=>+r[2]));
+        const deltaMs=sampleStats(times.map(r=>r[2]-r[1])).median;
+        console.log(view,changed,peak,deltaMs.toFixed(3));
+        results.push({view,changed,peak,off,on,deltaMs});
+    }
+    fs.writeFileSync(path.join(output,'reflection.json'),JSON.stringify(results,null,2)+'\n');
+    if (results.some(r=>!r.changed)) throw Error('Missing visible reflection response');
+}
 else if (mode === 'v2-ao-shots') {
     const rows=fs.readFileSync(path.join(input,'ao.csv'),'utf8').trim().split(/\r?\n/).slice(1).map(l=>l.split(','));
     const results=[];

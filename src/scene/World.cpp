@@ -142,6 +142,9 @@ std::optional<RegionLook> World::currentLook() const {
         color(from.zenith, to.zenith), color(from.horizon, to.horizon), color(from.ground, to.ground),
         color(from.fog, to.fog), blend(from.fogDensity, to.fogDensity), blend(from.exposure, to.exposure),
         blend(from.saturation, to.saturation), blend(from.bloom, to.bloom), {}};
+    result.environment = from.environment;
+    result.nextEnvironment = to.environment;
+    result.environmentMix = t;
     for (std::size_t i = 0; i < result.palette.size(); ++i) result.palette[i] = color(from.palette[i], to.palette[i]);
     return result;
 }
