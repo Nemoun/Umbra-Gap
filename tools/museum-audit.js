@@ -7,7 +7,7 @@ const zlib = require('node:zlib');
 const root = path.resolve(__dirname, '..');
 const resolve = (...parts) => path.join(root, ...parts);
 const read = (...parts) => fs.readFileSync(resolve(...parts), 'utf8');
-const museum = JSON.parse(read('assets', 'levels', 'museum.json')).levels;
+const museum = JSON.parse(read('tests', 'fixtures', 'legacy.json')).levels;
 const entities = museum.museum.entities;
 const byId = new Map(entities.map(entity => [entity.id, entity]));
 const round = value => Number(value.toFixed(3));

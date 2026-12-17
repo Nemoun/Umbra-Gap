@@ -20,23 +20,8 @@ if ($Route -eq 'search' -and $Mode -ne 'route') {
 $repo = Split-Path $PSScriptRoot -Parent
 $buildPath = (Resolve-Path (Join-Path $repo $Build)).Path
 $outputPath = (New-Item -ItemType Directory -Force (Join-Path $repo $Output)).FullName
-$cache = Get-Content (Join-Path $buildPath 'CMakeCache.txt')
-function Get-CacheValue([string]$Name) {
-    $line = $cache | Where-Object { $_ -match "^${Name}:[^=]+=" } | Select-Object -First 1
-    if (!$line) { throw "Configure the game build first. Missing $Name." }
-    return ($line -split '=', 2)[1]
-}
-
-$compiler = Get-CacheValue 'CMAKE_CXX_COMPILER'
-$gl = Get-CacheValue 'GL_LIBS_ROOT'
-$objRoot = Join-Path $buildPath 'CMakeFiles/umbra_gap.dir/src'
-$objects = Get-ChildItem $objRoot -Recurse -Filter '*.cpp.obj' | Where-Object Name -ne 'main.cpp.obj'
-$executable = Join-Path $buildPath 'museum-audit.exe'
-& $compiler -std=c++17 -O2 -fno-access-control -DGLEW_STATIC "-I$gl/include" `
-    (Join-Path $PSScriptRoot 'museum-audit.cpp') @($objects.FullName) `
-    '-Wl,--wrap=glDrawArrays,--wrap=glDrawElements' `
-    (Join-Path $buildPath 'libumbra_glew.a') "$gl/lib/libglfw3dll.a" `
-    -lopengl32 -lgdi32 -lwinmm -static -o $executable
+$executable = Join-Path $buildPath 'checks/museum-audit.exe'
+& cmake --build $buildPath --target museum-audit
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 if ($Mode -eq 'features') {
@@ -62,7 +47,7 @@ if ($Mode -eq 'v2-motion') {
     exit $LASTEXITCODE
 }
 if ($Mode -in 'v2-observation-shots', 'v2-decoration-shots', 'v2-gallery-shots', 'v2-rollout-shots', 'v2-portal-shots', 'v2-lawn-shots', 'v2-lantern-shots', 'v2-fountain-shots') {
-    if (!$BeforeLevel) { throw 'Pass the pre-change museum-v2-play.json with -BeforeLevel.' }
+    if (!$BeforeLevel) { throw 'Pass the pre-change museum.json with -BeforeLevel.' }
     $baseline = if ($BeforeLevel -ceq 'M30b') { 'M30b' } else { (Resolve-Path -LiteralPath $BeforeLevel).Path }
     & $executable $Mode $rawPath $baseline
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -106,7 +91,7 @@ if ($Mode -eq 'route' -and $Route -eq 'search' -and $Level -eq 'v2') {
 }
 if ($Mode -eq 'v2-benchmark') {
     $replay = Join-Path $rawPath 'museum-v2-route.txt'
-    & (Join-Path $buildPath 'tests/museum_v2_geometry.exe') (Join-Path $repo 'assets/levels/museum-v2.json') $replay
+    & (Join-Path $buildPath 'tests/museum_v2_geometry.exe') (Join-Path $repo 'tests/fixtures/graybox.json') $replay
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & $executable $Mode $rawPath $replay
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

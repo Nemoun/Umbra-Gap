@@ -915,6 +915,7 @@ void Renderer::appendActorShadows(const SceneSnapshot& scene, const ShadowMatric
     }
 }
 
+#ifdef UMBRA_TEST_BUILD
 void Renderer::renderMoonCasters(const SceneSnapshot& scene, const ShadowMatrix& matrix, const Transform& player,
                                  const std::vector<GuardAI>& guards, const SceneOverlay& overlay) {
     artMoonShadow_.begin(0);
@@ -948,7 +949,7 @@ void Renderer::renderMoonCasters(const SceneSnapshot& scene, const ShadowMatrix&
               i < overlay.guardPoses.size() ? overlay.guardPoses[i] : CharacterPose{}, true);
     artMoonShadow_.end();
 }
-
+#endif
 bool Renderer::submitLightProbes(const SceneSnapshot& scene, const ShadowMatrices& matrices,
                                  const Transform* players, int count) {
     shadowPass_.bindDepthTexture();
@@ -1003,8 +1004,12 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         return;
     }
 
+#ifdef UMBRA_TEST_BUILD
     const bool artMoon = museumArt_ && moon != scene.lights.end() && moon->enabled;
     if (artMoon) renderMoonCasters(scene, matrices[moonSlot], player, guards, overlay);
+#else
+    constexpr bool artMoon = false;
+#endif
     auto visualLights = scene.lights;
     if (postProcessing_) {
         postProcess_.beginScene(width, height, {0.009f, 0.018f, 0.035f});
@@ -1028,7 +1033,9 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         setVector(actorRimLocation_, {});
     }
     glUniform1i(artMoonLocation_, artMoon ? moonSlot : -1);
+#ifdef UMBRA_TEST_BUILD
     if (artMoon) artMoonShadow_.bindDepthTexture(8);
+#endif
     glActiveTexture(GL_TEXTURE0);
     if (look_ && reflections_) {
         glActiveTexture(GL_TEXTURE7);
@@ -1040,7 +1047,9 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         }
         glUniform1f(reflectionMixLocation_, blend ? look_->environmentMix : 0.f);
         glActiveTexture(GL_TEXTURE0);
-    } else if (museumArt_ && reflections_) {
+    }
+#ifdef UMBRA_TEST_BUILD
+    else if (museumArt_ && reflections_) {
         const auto base = std::find_if(scene.boxes.begin(), scene.boxes.end(),
             [](const SceneBox& box) { return box.id == ObjectId::DisplayBase; });
         if (base != scene.boxes.end()) {
@@ -1051,6 +1060,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
             glActiveTexture(GL_TEXTURE0);
         }
     }
+#endif
     lightUniforms_.upload(visualLights, matrices);
     shadowPass_.bindDepthTexture();
     if (museumArt_ && wallLamp_ && scene.accent) {

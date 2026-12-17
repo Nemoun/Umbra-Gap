@@ -14,21 +14,30 @@
 
 namespace umbra {
 enum class RunMode {
-    Interactive, SmokeTest, Milestone2Test, Milestone3Test, Milestone4Test, Milestone5Test,
+    Interactive, SmokeTest,
+#ifdef UMBRA_TEST_BUILD
+    Milestone2Test, Milestone3Test, Milestone4Test, Milestone5Test,
     Milestone6Test, Milestone7Test, Milestone8Test, Milestone9Test, Milestone10Test, Milestone11Test,
     Milestone12Test, Milestone13Test, Milestone14Test, Milestone15Test, Milestone16Test, Milestone17Test,
     Milestone18Test, Milestone19Test, Milestone20Test, Milestone22Test, Milestone23Test, Milestone24Test, Milestone27bTest,
     Milestone28Test, Milestone30Test
+#endif
 };
 
+#ifdef UMBRA_TEST_BUILD
 struct GrayboxOptions {
     std::string region;
     bool unlock = false;
 };
+#endif
 
 class Application {
 public:
+#ifdef UMBRA_TEST_BUILD
     explicit Application(RunMode mode, std::optional<GrayboxOptions> graybox = std::nullopt, bool museumV2 = false);
+#else
+    explicit Application(RunMode mode);
+#endif
     void run();
 
 private:
@@ -36,6 +45,10 @@ private:
     bool shouldQuit(const InputActions& actions) const;
     void drawFrame(int width, int height, bool useLighting = true);
     void drawTestCube(int width, int height) const;
+#ifdef UMBRA_TEST_BUILD
+    void visitCaseSwitchForTest();
+    void distractLookoutForTest();
+    void runChecks();
     void verifyMilestone2();
     void verifyMilestone3();
     void verifyMilestone4();
@@ -61,18 +74,21 @@ private:
     void verifyMilestone27b();
     void verifyMilestone28();
     void verifyMilestone30();
+#endif
     Transform playerTransform() const;
     void updateGuards(const StepSounds& sounds);
     void addFlashlights(SceneLights& lights) const;
     void addMonitorLights(SceneLights& lights) const;
     SceneLights activeLights() const;
     SceneLights activeLights(const LevelRegion* region, Vec3 feet) const;
+#ifdef UMBRA_TEST_BUILD
     bool playingV2() const { return levelName_ == "museum-v2-play"; }
+#else
+    static constexpr bool playingV2() { return true; }
+#endif
     std::optional<Vec3> aimedLamp() const;
     CameraView currentView(const Transform& player) const;
     bool caseSwitchInReach() const;
-    void visitCaseSwitchForTest();
-    void distractLookoutForTest();
     bool caseOpen_ = false;
     float caseLiftProgress_ = 1.0f;
     float caseLiftStartY_ = 0.0f;
@@ -97,8 +113,12 @@ private:
 
     RunMode mode_;
     std::filesystem::path assetRoot_;
+#ifdef UMBRA_TEST_BUILD
     std::optional<GrayboxOptions> graybox_;
     bool museumV2_;
+#else
+    static constexpr bool graybox_ = false;
+#endif
     std::vector<GrayboxRegion> grayboxRegions_;
     bool cullGraybox_ = true;
     std::string levelName_ = "exhibition";

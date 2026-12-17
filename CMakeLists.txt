@@ -3,10 +3,8 @@ project(UmbraGap LANGUAGES C CXX)
 
 include(cmake/GraphicsDependencies.cmake)
 
-add_executable(umbra_gap
-    src/main.cpp
-    src/app/Application.cpp
-    src/app/Input.cpp
+add_library(umbra_common STATIC
+    src/scene/LevelLoader.cpp
     src/app/ThirdPersonCamera.cpp
     src/app/Window.cpp
     src/gameplay/PlayerController.cpp
@@ -19,10 +17,8 @@ add_executable(umbra_gap
     src/physics/CollisionWorld.cpp
     src/render/LightProbePass.cpp
     src/render/ObjMesh.cpp
-    src/render/ArtAssets.cpp
     src/render/PostProcess.cpp
     src/render/ShaderProgram.cpp
-    src/render/Renderer.cpp
     src/render/ShadowPass.cpp
     src/render/LightUniforms.cpp
     src/render/VolumetricLightPass.cpp
@@ -30,12 +26,16 @@ add_executable(umbra_gap
     src/scene/CharacterMotion.cpp
     src/scene/World.cpp
     src/ui/SessionPanel.cpp)
-target_sources(umbra_gap PRIVATE src/scene/LevelLoader.cpp)
-target_include_directories(umbra_gap SYSTEM PRIVATE third_party)
-target_compile_features(umbra_gap PRIVATE cxx_std_17)
+target_include_directories(umbra_common SYSTEM PUBLIC third_party)
+target_include_directories(umbra_common PUBLIC src)
+target_compile_features(umbra_common PUBLIC cxx_std_17)
+set_target_properties(umbra_common PROPERTIES CXX_EXTENSIONS OFF)
+target_link_libraries(umbra_common PUBLIC umbra_glew glfw_local opengl32 gdi32 winmm)
+
+set(app_sources src/app/Application.cpp src/app/Input.cpp src/render/ArtAssets.cpp src/render/Renderer.cpp)
+add_executable(umbra_gap src/main.cpp ${app_sources})
 set_target_properties(umbra_gap PROPERTIES CXX_EXTENSIONS OFF)
-target_link_libraries(umbra_gap PRIVATE umbra_glew glfw_local opengl32 gdi32 winmm)
-# Keep the MinGW runtime inside the executable. GLFW uses its explicit import library.
+target_link_libraries(umbra_gap PRIVATE umbra_common)
 target_link_options(umbra_gap PRIVATE -static)
 
 set(umbra_asset_dirs audio levels models shaders textures)
@@ -61,5 +61,32 @@ install(FILES third_party/nlohmann/LICENSE.MIT DESTINATION licenses RENAME nlohm
 
 include(CTest)
 if(BUILD_TESTING)
+    set(check_dir "${CMAKE_CURRENT_BINARY_DIR}/checks")
+    add_library(umbra_test_app STATIC ${app_sources} tests/ApplicationChecks.cpp)
+    target_compile_definitions(umbra_test_app PUBLIC UMBRA_TEST_BUILD)
+    target_link_libraries(umbra_test_app PUBLIC umbra_common)
+    add_executable(umbra_checks tests/main.cpp)
+    add_executable(museum-audit EXCLUDE_FROM_ALL tools/museum-audit.cpp)
+    target_compile_options(museum-audit PRIVATE -fno-access-control)
+    target_link_options(museum-audit PRIVATE -Wl,--wrap=glDrawArrays,--wrap=glDrawElements)
+    set_target_properties(umbra_test_app umbra_checks museum-audit PROPERTIES CXX_EXTENSIONS OFF)
+
+    set(copy_check_assets)
+    foreach(asset_dir IN LISTS umbra_asset_dirs)
+        list(APPEND copy_check_assets COMMAND ${CMAKE_COMMAND} -E copy_directory
+             "${CMAKE_CURRENT_SOURCE_DIR}/assets/${asset_dir}" "${check_dir}/assets/${asset_dir}")
+    endforeach()
+    add_custom_target(umbra_fixtures
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${check_dir}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:glfw_local>" "${check_dir}/glfw3.dll"
+        ${copy_check_assets}
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures" "${check_dir}"
+        VERBATIM)
+    foreach(target IN ITEMS umbra_checks museum-audit)
+        add_dependencies(${target} umbra_fixtures)
+        set_target_properties(${target} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${check_dir}")
+        target_link_libraries(${target} PRIVATE umbra_test_app)
+        target_link_options(${target} PRIVATE -static)
+    endforeach()
     add_subdirectory(tests)
 endif()

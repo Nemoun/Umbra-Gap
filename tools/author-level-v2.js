@@ -7,8 +7,8 @@ const decorations = require('./level-v2-decor');
 
 const portalFile = path.join(__dirname, '../assets/models/moon-portal.obj');
 const portal = require('./author-portal');
-const output = path.join(__dirname, '../assets/levels/museum-v2.json');
-const playOutput = path.join(__dirname, '../assets/levels/museum-v2-play.json');
+const output = path.join(__dirname, '../tests/fixtures/graybox.json');
+const playOutput = path.join(__dirname, '../assets/levels/museum.json');
 const round = n => Number(n.toFixed(5));
 const styles = {
     floor: [.52, 'opaque'], wall: [.68, 'opaque'], roof: [.63, 'opaque'],
@@ -349,8 +349,8 @@ if (process.argv[2] === '--check' && process.argv.length === 3) {
         if (fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n') !== obj) throw Error('Regenerate '+file);
     if (fs.readFileSync(trimFile,'utf8').replace(/\r\n/g,'\n') !== trim.obj) throw Error('Regenerate gallery-trim.obj');
     if (fs.readFileSync(portalFile,'utf8').replace(/\r\n/g,'\n') !== portal.obj) throw Error('Regenerate moon-portal.obj');
-    if (fs.readFileSync(output, 'utf8').replace(/\r\n/g, '\n') !== json) throw Error('Regenerate museum-v2.json');
-    if (fs.readFileSync(playOutput, 'utf8').replace(/\r\n/g, '\n') !== playJson) throw Error('Regenerate museum-v2-play.json');
+    if (fs.readFileSync(output, 'utf8').replace(/\r\n/g, '\n') !== json) throw Error('Regenerate tests/fixtures/graybox.json');
+    if (fs.readFileSync(playOutput, 'utf8').replace(/\r\n/g, '\n') !== playJson) throw Error('Regenerate museum.json');
 } else if (process.argv.length === 2) {
     for (const [file,obj] of regionalFiles) fs.writeFileSync(file,obj);
     fs.writeFileSync(trimFile, trim.obj);

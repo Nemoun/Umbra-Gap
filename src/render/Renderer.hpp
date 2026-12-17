@@ -59,7 +59,9 @@ public:
     void setPostProcessing(bool enabled) { postProcessing_ = enabled; }
     void setPostEffects(PostEffects effects) { postEffects_ = effects; }
     void setWallLamp(bool enabled) { wallLamp_ = enabled; }
+#ifdef UMBRA_TEST_BUILD
     void setMuseumArt(bool enabled) { museumArt_ = enabled; }
+#endif
     void prepareRegionalReflections() {
         for (std::size_t i = 0; i < environmentNames.size(); ++i)
             art_.regionalEnvironment(static_cast<Environment>(i));
@@ -129,7 +131,9 @@ private:
     ShaderProgram depthShader_;
     ShaderProgram debugShader_;
     ShadowPass shadowPass_;
+#ifdef UMBRA_TEST_BUILD
     ShadowPass artMoonShadow_{1, 2048};
+#endif
     LightProbePass lightProbePass_;
     VolumetricLightPass volumetricPass_;
     PostProcess postProcess_;
@@ -141,7 +145,11 @@ private:
     bool volumetricLighting_ = false;
     bool postProcessing_ = false;
     bool wallLamp_ = true;
+#ifdef UMBRA_TEST_BUILD
     bool museumArt_ = false;
+#else
+    static constexpr bool museumArt_ = false;
+#endif
     bool nightLookEnabled_ = true;
     bool outline_ = true;
     bool pbrEnabled_ = true;

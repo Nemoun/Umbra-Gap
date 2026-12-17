@@ -3,6 +3,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assets = path.resolve(__dirname, '../assets');
+const fixtures = path.resolve(__dirname, '../tests/fixtures/assets');
+const legacyMeshes = new Set(['arch', 'column', 'crate', 'cypress', 'escutcheon', 'gable',
+    'lamppost', 'rosette', 'shade', 'workbench']);
+const legacyTexture = /^(?:gallery-[np][xyz]|(?:canvas|yew)(?:-normal)?|(?:exhibit|freight)-label)$/;
 const tau = Math.PI * 2;
 const tile = (n) => n - Math.floor(n);
 const mix = (a, b, t) => a + (b - a) * t;
@@ -100,7 +104,7 @@ function writeTga(name, pixels, width = size, height = size, channels = 3) {
     header.writeUInt16LE(height, 14);
     header[16] = channels * 8;
     header[17] = channels === 4 ? 8 : 0;
-    fs.writeFileSync(path.join(assets, 'textures', name + '.tga'), Buffer.concat([header, pixels]));
+    fs.writeFileSync(path.join(legacyTexture.test(name) ? fixtures : assets, 'textures', name + '.tga'), Buffer.concat([header, pixels]));
 }
 function channel(value) { return Math.round(Math.max(0, Math.min(255, value))); }
 // Alpha stores absolute perceptual roughness in linear space.
@@ -151,7 +155,7 @@ function writeMesh(name, build) {
         vertex += vertices.length;
     };
     build(face);
-    fs.writeFileSync(path.join(assets, 'models', name + '.obj'), lines.join('\n') + '\n');
+    fs.writeFileSync(path.join(legacyMeshes.has(name) ? fixtures : assets, 'models', name + '.obj'), lines.join('\n') + '\n');
 }
 function lathe(face, profile, ring) {
     const vertices = profile.map(([y, radius]) => ring.map(([x, z]) => [x * radius, y, z * radius]));

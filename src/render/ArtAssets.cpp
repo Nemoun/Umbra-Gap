@@ -91,6 +91,7 @@ constexpr struct Surface {
 static_assert(std::size(surfaces) == materialNames.size());
 }
 
+#ifdef UMBRA_TEST_BUILD
 unsigned int ArtAssets::galleryEnvironment() const {
     if (environment_) return environment_;
     constexpr std::array names{"px", "nx", "py", "ny", "pz", "nz"};
@@ -115,6 +116,8 @@ unsigned int ArtAssets::galleryEnvironment() const {
         glTexParameteri(GL_TEXTURE_CUBE_MAP, axis, GL_CLAMP_TO_EDGE);
     return environment_;
 }
+
+#endif
 
 // Static linear HDR light cards. The cubemap axes are world-aligned and
 // independent of the camera. Never bake moving actors or security beams.

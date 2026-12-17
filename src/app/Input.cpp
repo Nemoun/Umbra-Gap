@@ -38,13 +38,15 @@ InputActions Input::sample() {
     actions.pause = pressed(GLFW_KEY_ESCAPE, pauseHeld_);
     actions.quit = pressed(GLFW_KEY_X, quitHeld_);
     actions.confirm = pressed(GLFW_KEY_ENTER, confirmHeld_);
-    actions.moveCrate = pressed(GLFW_KEY_B, moveCrateHeld_);
     actions.interact = pressed(GLFW_KEY_E, interactHeld_);
     actions.throwDecoy = pressed(GLFW_KEY_Q, throwDecoyHeld_);
     actions.resetScene = pressed(GLFW_KEY_R, resetSceneHeld_);
+#ifdef UMBRA_TEST_BUILD
+    actions.moveCrate = pressed(GLFW_KEY_B, moveCrateHeld_);
     actions.switchLevel = pressed(GLFW_KEY_F4, switchLevelHeld_);
     actions.holdPatrol = pressed(GLFW_KEY_F5, holdPatrolHeld_);
     actions.toggleLight = pressed(GLFW_KEY_L, toggleLightHeld_);
+#endif
     actions.toggleFixedCamera = pressed(GLFW_KEY_C, toggleFixedCameraHeld_);
     actions.togglePerspective = pressed(GLFW_KEY_V, togglePerspectiveHeld_);
     actions.toggleShadowDepth = pressed(GLFW_KEY_F2, toggleShadowDepthHeld_);
