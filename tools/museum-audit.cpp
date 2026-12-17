@@ -544,6 +544,7 @@ void APIENTRY __wrap_glDrawElements(GLenum mode, GLsizei count, GLenum type, con
 }
 
 #include "museum-v2-replay.hpp"
+#include "museum-feature-audit.hpp"
 
 int main(int argc, char** argv) {
     try {
@@ -559,7 +560,7 @@ int main(int argc, char** argv) {
                               mode == "v2-play-after" || mode == "v2-play-benchmark" || mode == "v2-observation-shots" ||
                               mode == "v2-look-shots" || mode == "v2-decoration-shots" || mode == "v2-gallery-shots" ||
                               mode == "v2-interior-shots" || mode == "v2-reflection-shots" || mode == "v2-ao-shots" || mode == "v2-wood-shots" || mode == "v2-rollout-shots" || mode == "v2-portal-shots" || mode == "v2-lawn-shots" || mode == "v2-lantern-shots" || mode == "v2-fountain-shots" || mode == "v2-motion";
-        Application app(RunMode::Milestone19Test, preview, playable);
+        Application app(RunMode::Milestone19Test, preview, playable || (mode == "features" && route == "v2"));
         auto* window = app.window_.handle();
         glfwSetWindowSize(window, width, height);
         int w = 0, h = 0;
@@ -574,6 +575,15 @@ int main(int argc, char** argv) {
         if (w != width || h != height) throw std::runtime_error("1080p framebuffer unavailable: " +
             std::to_string(w) + "x" + std::to_string(h));
         std::cout << glGetString(GL_RENDERER) << " | " << glGetString(GL_VERSION) << '\n';
+        if (mode == "features") {
+            runFeatureAudit(app, output);
+            if (app.playingV2()) {
+                v2audit::test(app, output, "inner:gpu");
+                verifyReplayRestart(app);
+                return 0;
+            }
+            // Use the existing rendered v1 short route below.
+        }
         if (mode == "v2-motion") { v2audit::motionShots(app, output); return 0; }
         if (mode == "v2-play") { v2audit::test(app, output, route); return 0; }
         if (mode == "v2-search") { v2audit::search(app, output, route); return 0; }
@@ -620,7 +630,8 @@ int main(int argc, char** argv) {
         start.confirm = true;
         app.advance(step, start);
         if (mode == "shots") { capture(app, output); return 0; }
-        if (mode == "benchmark") {
+        const bool benchmark = mode == "benchmark" || mode == "features";
+        if (benchmark) {
             useProgram = __glewUseProgram;
             __glewUseProgram = recordProgram;
             bindFramebuffer = __glewBindFramebuffer;
@@ -641,7 +652,7 @@ int main(int argc, char** argv) {
         for (const auto& guard : app.guards_) csv << ",guard_" << guard.id();
         for (const auto& monitor : app.monitors_) csv << ",monitor_" << monitor.definition().id;
         csv << '\n';
-        Replay replay{app, csv, mode == "benchmark"};
+        Replay replay{app, csv, benchmark};
         if (route == "search") {
             csv.close();
             csv.open(output / "route-search.csv");
@@ -676,7 +687,8 @@ int main(int argc, char** argv) {
                   << " s; dragging " << replay.draggingDistance << " m / " << replay.dragging * step
                   << " s; stationary " << replay.stationary * step << " s; total "
                   << app.session_.elapsed() << " s; peak alert " << replay.peak << '\n';
-        if (mode == "benchmark") glDeleteQueries(static_cast<GLsizei>(artTimers.size()), artTimers.data());
+        if (benchmark) glDeleteQueries(static_cast<GLsizei>(artTimers.size()), artTimers.data());
+        if (mode == "features") verifyReplayRestart(app);
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;
