@@ -1,4 +1,5 @@
 #include "app/Application.hpp"
+#include "ui/MenuText.hpp"
 
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
@@ -43,7 +44,97 @@ int readGreen(int x, int y) {
 
 }
 
+void Application::verifyMilestone31a() {
+    const auto checkWrap = [&](std::wstring_view text) {
+        const auto lines = canvas_.wrap(text, 29, 260);
+        std::wstring joined;
+        for (auto line : lines) {
+            if (canvas_.measure(line, 29) > 260) throw std::runtime_error("Wrapped line overflow");
+            joined += line;
+        }
+        const auto compact = [](std::wstring s) {
+            s.erase(std::remove(s.begin(), s.end(), L' '), s.end());
+            return s;
+        };
+        if (lines.size() < 2 || compact(joined) != compact(std::wstring(text)))
+            throw std::runtime_error("Lost text during wrap");
+    };
+    checkWrap(L"Unlock the display case in the workshop");
+    checkWrap(menuText::controls[5]);
+
+    auto window = window_.handle();
+    glfwSetWindowAttrib(window, GLFW_DECORATED, GLFW_FALSE);
+    const auto capture = [&](const char* file, int width, int height) {
+        glfwSetWindowSize(window, width, height);
+        glfwPollEvents();
+        int w,h;
+        glfwGetFramebufferSize(window, &w, &h);
+        if (w != width || h != height) throw std::runtime_error("Framebuffer size mismatch");
+        drawScreen(w,h);
+        std::vector<unsigned char> pixels(w*h*4);
+        glReadPixels(0,0,w,h,GL_BGRA,GL_UNSIGNED_BYTE,pixels.data());
+        if (glGetError() != GL_NO_ERROR) throw std::runtime_error("Title rendering failed");
+        if (session_.state() == SessionState::Title && titleMenu_.home()) {
+            // Sample the gold fill to the left of the play glyph, away from its outline.
+            const int offset = ((h-1-h*488/1080)*w + w*190/1920)*4;
+            if (pixels[offset+2] < 230 || pixels[offset+1] < 170 || pixels[offset] > 125)
+                throw std::runtime_error("Selected button not rendered at the expected position");
+        }
+        saveFrame(file,w,h,pixels);
+    };
+    const auto spawn = player_.position();
+    const auto guard = guards_.front().position();
+    const auto patrol = titleMenu_.guards().front().position();
+    capture("title720.bmp",1280,720);
+    for (int i=0; i<90; ++i) advance(fixedStep,{});
+    capture("title1080.bmp",1920,1080);
+    capture("title1440.bmp",2560,1440);
+    if (titleMenu_.guards().front().position().z == patrol.z || guard.z != guards_.front().position().z ||
+        guard.x != guards_.front().position().x || guards_.front().alert() || session_.elapsed() ||
+        session_.alerts() || spawn.x != player_.position().x || spawn.z != player_.position().z)
+        throw std::runtime_error("Menu patrol or gameplay isolation failed");
+
+    InputActions enter, down, back, click;
+    enter.confirm = back.pause = click.click = true;
+    down.menuStep = 1;
+    click.pointerX = 365.f/1920;
+    click.pointerY = 706.f/1080;
+    if (!shouldQuit(back)) throw std::runtime_error("Title Esc did not quit");
+    advance(fixedStep,down);
+    advance(fixedStep,enter);
+    if (shouldQuit(back)) throw std::runtime_error("Settings Esc should return");
+    const bool ao = postEffects_.ambientOcclusion;
+    advance(fixedStep,enter);
+    if (ao == postEffects_.ambientOcclusion) throw std::runtime_error("Settings ignored");
+    advance(fixedStep,enter);
+    for (int i=0; i<12; ++i) advance(fixedStep,{});
+    capture("settings.bmp",1280,720);
+    advance(fixedStep,back);
+    click.mouseDown = true;
+    advance(fixedStep,click);
+    if (!titleMenu_.home()) throw std::runtime_error("Mouse activated before release");
+    click.mouseDown = click.click = false;
+    advance(fixedStep,click);
+    if (shouldQuit(back)) throw std::runtime_error("Controls click failed");
+    for (int i=0; i<12; ++i) advance(fixedStep,{});
+    capture("controls.bmp",960,720);
+    advance(fixedStep,back);
+    click.click = true;
+    click.pointerY = 815.f/1080;
+    advance(fixedStep,click);
+    if (!glfwWindowShouldClose(window)) throw std::runtime_error("Quit button ignored");
+    glfwSetWindowShouldClose(window, GLFW_FALSE);
+    advance(fixedStep,down);
+    advance(fixedStep,enter);
+    if (!session_.playing() || session_.elapsed()) throw std::runtime_error("Title start failed");
+    capture("started.bmp",960,540);
+}
+
 void Application::runChecks() {
+    if (mode_ == RunMode::Milestone31aTest) {
+        verifyMilestone31a();
+        return;
+    }
     if (mode_ == RunMode::Milestone2Test) {
         verifyMilestone2();
         return;

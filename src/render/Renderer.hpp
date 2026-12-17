@@ -26,6 +26,7 @@ struct SceneOverlay {
     const std::vector<EventParticle>* particles = nullptr;
     CharacterPose playerPose;
     std::vector<CharacterPose> guardPoses;
+    bool presentation = false;
     bool frameDisplayCover = false;
     float waterTime = 0;
 };

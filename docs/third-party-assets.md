@@ -1,5 +1,11 @@
 # 资源与依赖登记
 
+## M31a 字体
+
+[字形图集](../assets/ui/menu.atlas)由本机 Windows 字体 Noto Sans SC 2.04（NotoSansSC-VF.ttf）以字重 900 栅格化生成。© 2014–2021 Adobe，保留字体名称 Source。随包提供 [SIL OFL 1.1](licenses/NotoSansSC-OFL.txt)。只分发菜单用字和可打印 ASCII 的灰度位图与字宽，未修改或打包原字体文件。
+
+增加中文时，在 [MenuText.hpp](../src/ui/MenuText.hpp) 登记文案并确保[生成工具](../tools/MenuFont.cpp)收录对应字符串。安装 Noto Sans SC 后，在仓库根目录依次执行 `cmake --build build --target menu_font`、`.\build\menu_font.exe --generate assets/ui/menu.atlas`、`cmake --build build`。只检查和使用现有图集无需安装字体。
+
 ## P1 新增项
 
 | 名称 | 来源 | 许可证 | 用途 | 是否修改现有资源 |

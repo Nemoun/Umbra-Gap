@@ -79,7 +79,14 @@ Application::Application(RunMode mode)
     renderer_.setPostProcessing(true);
 #endif
     renderer_.setPostEffects(postEffects_);
-    if (playingV2()) renderer_.prepareRegionalReflections();
+    if (playingV2()) {
+        renderer_.prepareRegionalReflections();
+        const auto& routes = world_.definition().guards;
+        const auto guard = std::find_if(routes.begin(), routes.end(),
+            [](const GuardRoute& route) { return route.flashlight.has_value(); });
+        if (guard == routes.end()) throw std::runtime_error("Missing museum patrol");
+        titleMenu_.initialize(*guard);
+    }
     updateExposureTitle(0.0);
 }
 
@@ -188,8 +195,7 @@ void Application::run() {
         drawTestCube(width, height);
         renderer_.verifyDepth(width, height);
         if (playingV2()) {
-            drawFrame(width, height);
-            drawSessionPanel(width, height);
+            drawScreen(width, height);
             InputActions start;
             start.confirm = true;
             advance(fixedStep, start);
@@ -230,23 +236,46 @@ void Application::run() {
         advance(now - lastTime, actions);
         input.captureCursor(session_.playing());
         lastTime = now;
-        drawFrame(width, height);
-        drawSessionPanel(width, height);
-        drawDebugPanel(width, height);
+        drawScreen(width, height);
         updateExposureTitle(now);
         glfwSwapBuffers(window);
     }
 }
 
 bool Application::shouldQuit(const InputActions& actions) const {
-    return (session_.state() == SessionState::Title && actions.pause) ||
+    return (session_.state() == SessionState::Title && actions.pause && titleMenu_.home()) ||
            (!session_.playing() && actions.quit);
 }
 
 void Application::advance(double elapsed, const InputActions& actions) {
     const auto state = session_.state();
     if (state == SessionState::Title) {
-        if (actions.confirm) {
+        if (playingV2()) {
+            const float dt = static_cast<float>(std::clamp(elapsed, 0.0, 0.1));
+            if (dt > 0) titleMenu_.animate(dt);
+            using Action = TitleMenu::Action;
+            switch (titleMenu_.update(dt, actions)) {
+            case Action::Start: session_.restart(); break;
+            case Action::Quit: glfwSetWindowShouldClose(window_.handle(), GLFW_TRUE); break;
+            case Action::Occlusion:
+                postEffects_.ambientOcclusion ^= true;
+                renderer_.setPostEffects(postEffects_);
+                break;
+            case Action::Bloom:
+                postEffects_.bloom ^= true;
+                renderer_.setPostEffects(postEffects_);
+                break;
+            case Action::Volume:
+                volumetricLighting_ ^= true;
+                renderer_.setVolumetricLighting(volumetricLighting_);
+                break;
+            case Action::Outline:
+                outline_ ^= true;
+                renderer_.setOutline(outline_);
+                break;
+            case Action::None: break;
+            }
+        } else if (actions.confirm) {
             session_.restart();
         }
         return;
@@ -872,6 +901,49 @@ CameraView Application::currentView(const Transform& player) const {
     return view;
 }
 
+void Application::drawTitleScene(int width, int height) {
+    const float t = titleMenu_.time();
+    const Vec3 eye{3.45f+.12f*std::sin(t*.3f), 1.44f, -18.65f+.15f*std::cos(t*.23f)};
+    const float x = std::sin(1.415f), z = -std::cos(1.415f);
+    const float up = std::sin(.10f), flat = std::cos(.10f);
+    const CameraView view{eye, {-z,0,x}, {-x*up,flat,-z*up}, {x*flat,up,z*flat}};
+    constexpr auto feet = TitleMenu::feet;
+    auto scene = world_.snapshot();
+    // Keep presentation shadows and probes separate from the initial gameplay frame.
+    scene.generation |= 1ull << 63;
+    const auto region = world_.regionAt(feet);
+    if (region) scene.look = region->look;
+    scene.lights = activeLights(region, feet);
+    // Keep the entrance lighting but remove beams belonging to the gameplay patrols.
+    auto beam = titleMenu_.guards().front().flashlight(titleMenu_.guardPose());
+    for (auto& light : scene.lights) {
+        if (!light.handheld) continue;
+        light = beam.value_or(SceneLight{});
+        beam.reset();
+    }
+    const Transform hero{{feet.x,.7f,feet.z},{.25f,.70f,.22f},TitleMenu::yaw};
+    SceneOverlay overlay;
+    overlay.presentation = true;
+    overlay.waterTime = t;
+    overlay.playerPose = titleMenu_.playerPose();
+    overlay.guardPoses.push_back(titleMenu_.guardPose());
+    const auto boxes = grayboxCameraBoxes(scene.boxes, view, static_cast<float>(width)/height);
+    renderer_.drawLitScene(width, height, view, scene, hero, false, titleMenu_.guards(),
+                           {}, {}, {}, overlay, &boxes);
+}
+
+void Application::drawScreen(int width, int height) {
+    if (playingV2() && session_.state() == SessionState::Title) {
+        drawTitleScene(width, height);
+        titleMenu_.draw(canvas_, width, height,
+            {postEffects_.ambientOcclusion, postEffects_.bloom, volumetricLighting_, outline_});
+        return;
+    }
+    drawFrame(width, height);
+    drawSessionPanel(width, height);
+    drawDebugPanel(width, height);
+}
+
 void Application::drawFrame(int width, int height, bool useLighting) {
     const Transform player = playerTransform();
     const auto view = currentView(player);
@@ -1083,6 +1155,10 @@ void Application::updateExposureTitle(double now) {
 #else
     baseTitle += "Museum";
 #endif
+    if (playingV2() && session_.state() == SessionState::Title) {
+        if (now == 0) glfwSetWindowTitle(window_.handle(), baseTitle.c_str());
+        return;
+    }
     if (held) {
         baseTitle += *held == ObjectId::LampStand ? " | Lamp held (E to release)" : " | Crate held (E to release)";
     }

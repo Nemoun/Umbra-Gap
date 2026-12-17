@@ -37,6 +37,11 @@ InputActions Input::sample() {
     };
     actions.pause = pressed(GLFW_KEY_ESCAPE, pauseHeld_);
     actions.quit = pressed(GLFW_KEY_X, quitHeld_);
+    const bool up = held(GLFW_KEY_UP) || held(GLFW_KEY_W);
+    const bool down = held(GLFW_KEY_DOWN) || held(GLFW_KEY_S);
+    actions.menuStep = int(down && !downHeld_) - int(up && !upHeld_);
+    upHeld_ = up;
+    downHeld_ = down;
     actions.confirm = pressed(GLFW_KEY_ENTER, confirmHeld_);
     actions.interact = pressed(GLFW_KEY_E, interactHeld_);
     actions.throwDecoy = pressed(GLFW_KEY_Q, throwDecoyHeld_);
@@ -70,6 +75,19 @@ InputActions Input::sample() {
     if (hasCursorSample_) {
         actions.lookX = static_cast<float>(x - cursorX_);
         actions.lookY = static_cast<float>(y - cursorY_);
+    }
+    if (!cursorCaptured_) {
+        int w,h;
+        glfwGetWindowSize(window_, &w, &h);
+        if (w > 0 && h > 0) {
+            actions.aspect = float(w)/h;
+            actions.pointerX = float(x/w);
+            actions.pointerY = float(y/h);
+            actions.pointerMoved = actions.lookX != 0 || actions.lookY != 0;
+            actions.mouseDown = glfwGetMouseButton(window_, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+            actions.click = actions.mouseDown && !clickHeld_;
+            clickHeld_ = actions.mouseDown;
+        }
     }
     cursorX_ = x;
     cursorY_ = y;

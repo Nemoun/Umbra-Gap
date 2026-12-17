@@ -985,7 +985,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     shadowPass_.beginTiming();
     const auto matrices = updateShadows(scene, &player, 1, showDepth);
     // Sample world occlusion before adding actors, so a hood cannot hide its own probes.
-    submitLightProbes(scene, matrices, &player, 1);
+    if (!overlay.presentation) submitLightProbes(scene, matrices, &player, 1);
     if (scene.look) appendActorShadows(scene, matrices, player, guards, overlay);
     shadowPass_.endTiming();
     look_ = nightLookEnabled_ && postProcessing_ && !showDepth ? scene.look : std::nullopt;

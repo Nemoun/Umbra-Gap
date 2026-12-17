@@ -25,6 +25,8 @@ add_library(umbra_common STATIC
     src/scene/EventParticles.cpp
     src/scene/CharacterMotion.cpp
     src/scene/World.cpp
+    src/ui/UiCanvas.cpp
+    src/ui/TitleMenu.cpp
     src/ui/SessionPanel.cpp)
 target_include_directories(umbra_common SYSTEM PUBLIC third_party)
 target_include_directories(umbra_common PUBLIC src)
@@ -38,7 +40,17 @@ set_target_properties(umbra_gap PROPERTIES CXX_EXTENSIONS OFF)
 target_link_libraries(umbra_gap PRIVATE umbra_common)
 target_link_options(umbra_gap PRIVATE -static)
 
-set(umbra_asset_dirs audio levels models shaders textures)
+add_executable(menu_font tools/MenuFont.cpp)
+target_compile_features(menu_font PRIVATE cxx_std_17)
+target_link_libraries(menu_font PRIVATE gdi32)
+target_link_options(menu_font PRIVATE -static)
+add_custom_target(check_menu_font
+    COMMAND menu_font --check assets/ui/menu.atlas
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    VERBATIM)
+add_dependencies(umbra_gap check_menu_font)
+
+set(umbra_asset_dirs audio levels models shaders textures ui)
 set(copy_runtime_assets)
 set(install_runtime_assets)
 foreach(asset_dir IN LISTS umbra_asset_dirs)
@@ -63,6 +75,7 @@ include(CTest)
 if(BUILD_TESTING)
     set(check_dir "${CMAKE_CURRENT_BINARY_DIR}/checks")
     add_library(umbra_test_app STATIC ${app_sources} tests/ApplicationChecks.cpp)
+    add_dependencies(umbra_test_app check_menu_font)
     target_compile_definitions(umbra_test_app PUBLIC UMBRA_TEST_BUILD)
     target_link_libraries(umbra_test_app PUBLIC umbra_common)
     add_executable(umbra_checks tests/main.cpp)

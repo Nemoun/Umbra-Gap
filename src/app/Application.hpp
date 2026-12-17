@@ -11,6 +11,7 @@
 #include "../render/Renderer.hpp"
 #include "../scene/World.hpp"
 #include "../ui/SessionPanel.hpp"
+#include "../ui/TitleMenu.hpp"
 
 namespace umbra {
 enum class RunMode {
@@ -20,7 +21,7 @@ enum class RunMode {
     Milestone6Test, Milestone7Test, Milestone8Test, Milestone9Test, Milestone10Test, Milestone11Test,
     Milestone12Test, Milestone13Test, Milestone14Test, Milestone15Test, Milestone16Test, Milestone17Test,
     Milestone18Test, Milestone19Test, Milestone20Test, Milestone22Test, Milestone23Test, Milestone24Test, Milestone27bTest,
-    Milestone28Test, Milestone30Test
+    Milestone28Test, Milestone30Test, Milestone31aTest
 #endif
 };
 
@@ -43,6 +44,8 @@ public:
 private:
     void advance(double elapsed, const InputActions& actions);
     bool shouldQuit(const InputActions& actions) const;
+    void drawScreen(int width, int height);
+    void drawTitleScene(int width, int height);
     void drawFrame(int width, int height, bool useLighting = true);
     void drawTestCube(int width, int height) const;
 #ifdef UMBRA_TEST_BUILD
@@ -74,6 +77,7 @@ private:
     void verifyMilestone27b();
     void verifyMilestone28();
     void verifyMilestone30();
+    void verifyMilestone31a();
 #endif
     Transform playerTransform() const;
     void updateGuards(const StepSounds& sounds);
@@ -124,8 +128,10 @@ private:
     std::string levelName_ = "exhibition";
     Window window_;
     Renderer renderer_;
-    SessionPanel panel_{assetRoot_};
-    SessionPanel debugPanel_{assetRoot_};
+    UiCanvas canvas_{assetRoot_};
+    SessionPanel panel_{assetRoot_, canvas_};
+    SessionPanel debugPanel_{assetRoot_, canvas_};
+    TitleMenu titleMenu_;
     GameSession session_;
     ThirdPersonCamera camera_;
     PlayerController player_;

@@ -13,6 +13,9 @@ struct InputActions {
     bool pause = false;
     bool quit = false;
     bool confirm = false;
+    int menuStep = 0;
+    float pointerX = 0, pointerY = 0, aspect = 16.f/9;
+    bool pointerMoved = false, mouseDown = false, click = false;
     bool moveCrate = false;
     bool interact = false;
     bool throwDecoy = false;
@@ -54,6 +57,7 @@ private:
     bool pauseHeld_ = false;
     bool quitHeld_ = false;
     bool confirmHeld_ = false;
+    bool upHeld_ = false, downHeld_ = false, clickHeld_ = false;
     bool moveCrateHeld_ = false;
     bool interactHeld_ = false;
     bool throwDecoyHeld_ = false;
