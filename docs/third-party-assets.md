@@ -147,3 +147,5 @@ M30e-2 [前厅与展廊窗格、墙线脚](../tools/level-v2-play.js)及[同机�
 M30e-3 [八盏壁灯配置](../tools/author-level-v2.js)与[对照截图](explain/M30e-3.md)为项目自制，沿用原灯罩模型及许可，未改第三方网格。配置用于区域照明，截图由[固定机位工具](../tools/museum-v2-replay.hpp)读回并转 PNG，未修图。
 
 M30e-4 [主展柜组合与釉面](../src/render/Renderer.cpp)及[九组对照图](explain/M30e-4.md)为项目自制，复用[原有石材、黄铜、青瓷和网格](../tools/author-museum-assets.js)，仅调整组合和[着色](../assets/shaders/forward/cube.frag)。[工具](../tools/museum-v2-replay.hpp)读回画面转 PNG，未修图。原素材许可不变，未引入新库或外部资源。
+
+M30f [区域墙面画、浮雕和导览字形](../tools/author-wall-art.js)为项目原创，用于 v2 八区陈设，生成到 gallery-trim.obj 和七个 trim 区域网格。复用原有色板，未修改第三方资源。由[回放工具](../tools/museum-v2-replay.hpp)读回的[对照截图](explain/M30f.md)为项目自制，转 PNG 后未修图。上述新增内容版权归项目作者，未另行授权，无新增第三方库。

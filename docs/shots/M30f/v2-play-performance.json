@@ -1,0 +1,308 @@
+[
+  {
+    "run": 1,
+    "full": {
+      "frames": 5827,
+      "frameMs": {
+        "min": 1.909,
+        "median": 2.728,
+        "p95": 3.522,
+        "max": 55.681
+      },
+      "sceneDraws": {
+        "min": 210,
+        "median": 430,
+        "p95": 890,
+        "max": 931
+      },
+      "allDraws": {
+        "min": 523,
+        "median": 926,
+        "p95": 1365,
+        "max": 1441
+      },
+      "decorationDraws": {
+        "min": 1,
+        "median": 15,
+        "p95": 31,
+        "max": 35
+      },
+      "decorationInstances": {
+        "min": 1,
+        "median": 50,
+        "p95": 297,
+        "max": 401
+      }
+    },
+    "bc": {
+      "frames": 135,
+      "frameMs": {
+        "min": 2.328,
+        "median": 2.839,
+        "p95": 3.513,
+        "max": 4.361
+      },
+      "sceneDraws": {
+        "min": 754,
+        "median": 853,
+        "p95": 892,
+        "max": 895
+      },
+      "allDraws": {
+        "min": 1114,
+        "median": 1353,
+        "p95": 1394,
+        "max": 1397
+      },
+      "decorationDraws": {
+        "min": 25,
+        "median": 34,
+        "p95": 35,
+        "max": 35
+      },
+      "decorationInstances": {
+        "min": 209,
+        "median": 245,
+        "p95": 382,
+        "max": 401
+      }
+    },
+    "df": {
+      "frames": 156,
+      "frameMs": {
+        "min": 1.973,
+        "median": 2.18,
+        "p95": 2.728,
+        "max": 3.739
+      },
+      "sceneDraws": {
+        "min": 234,
+        "median": 711,
+        "p95": 743,
+        "max": 744
+      },
+      "allDraws": {
+        "min": 635,
+        "median": 1140,
+        "p95": 1255,
+        "max": 1259
+      },
+      "decorationDraws": {
+        "min": 2,
+        "median": 18,
+        "p95": 20,
+        "max": 20
+      },
+      "decorationInstances": {
+        "min": 2,
+        "median": 72,
+        "p95": 72,
+        "max": 73
+      }
+    }
+  },
+  {
+    "run": 2,
+    "full": {
+      "frames": 5827,
+      "frameMs": {
+        "min": 1.918,
+        "median": 2.757,
+        "p95": 3.534,
+        "max": 5.938
+      },
+      "sceneDraws": {
+        "min": 210,
+        "median": 430,
+        "p95": 890,
+        "max": 931
+      },
+      "allDraws": {
+        "min": 523,
+        "median": 926,
+        "p95": 1365,
+        "max": 1441
+      },
+      "decorationDraws": {
+        "min": 1,
+        "median": 15,
+        "p95": 31,
+        "max": 35
+      },
+      "decorationInstances": {
+        "min": 1,
+        "median": 50,
+        "p95": 297,
+        "max": 401
+      }
+    },
+    "bc": {
+      "frames": 135,
+      "frameMs": {
+        "min": 2.436,
+        "median": 2.917,
+        "p95": 3.636,
+        "max": 4.956
+      },
+      "sceneDraws": {
+        "min": 754,
+        "median": 853,
+        "p95": 892,
+        "max": 895
+      },
+      "allDraws": {
+        "min": 1114,
+        "median": 1353,
+        "p95": 1394,
+        "max": 1397
+      },
+      "decorationDraws": {
+        "min": 25,
+        "median": 34,
+        "p95": 35,
+        "max": 35
+      },
+      "decorationInstances": {
+        "min": 209,
+        "median": 245,
+        "p95": 382,
+        "max": 401
+      }
+    },
+    "df": {
+      "frames": 156,
+      "frameMs": {
+        "min": 2.105,
+        "median": 2.32,
+        "p95": 2.916,
+        "max": 3.939
+      },
+      "sceneDraws": {
+        "min": 234,
+        "median": 711,
+        "p95": 743,
+        "max": 744
+      },
+      "allDraws": {
+        "min": 635,
+        "median": 1140,
+        "p95": 1255,
+        "max": 1259
+      },
+      "decorationDraws": {
+        "min": 2,
+        "median": 18,
+        "p95": 20,
+        "max": 20
+      },
+      "decorationInstances": {
+        "min": 2,
+        "median": 72,
+        "p95": 72,
+        "max": 73
+      }
+    }
+  },
+  {
+    "run": 3,
+    "full": {
+      "frames": 5827,
+      "frameMs": {
+        "min": 1.922,
+        "median": 2.772,
+        "p95": 3.733,
+        "max": 7.875
+      },
+      "sceneDraws": {
+        "min": 210,
+        "median": 430,
+        "p95": 890,
+        "max": 931
+      },
+      "allDraws": {
+        "min": 523,
+        "median": 926,
+        "p95": 1365,
+        "max": 1441
+      },
+      "decorationDraws": {
+        "min": 1,
+        "median": 15,
+        "p95": 31,
+        "max": 35
+      },
+      "decorationInstances": {
+        "min": 1,
+        "median": 50,
+        "p95": 297,
+        "max": 401
+      }
+    },
+    "bc": {
+      "frames": 135,
+      "frameMs": {
+        "min": 2.437,
+        "median": 3.096,
+        "p95": 3.699,
+        "max": 4.626
+      },
+      "sceneDraws": {
+        "min": 754,
+        "median": 853,
+        "p95": 892,
+        "max": 895
+      },
+      "allDraws": {
+        "min": 1114,
+        "median": 1353,
+        "p95": 1394,
+        "max": 1397
+      },
+      "decorationDraws": {
+        "min": 25,
+        "median": 34,
+        "p95": 35,
+        "max": 35
+      },
+      "decorationInstances": {
+        "min": 209,
+        "median": 245,
+        "p95": 382,
+        "max": 401
+      }
+    },
+    "df": {
+      "frames": 156,
+      "frameMs": {
+        "min": 2.105,
+        "median": 2.365,
+        "p95": 2.893,
+        "max": 4.405
+      },
+      "sceneDraws": {
+        "min": 234,
+        "median": 711,
+        "p95": 743,
+        "max": 744
+      },
+      "allDraws": {
+        "min": 635,
+        "median": 1140,
+        "p95": 1255,
+        "max": 1259
+      },
+      "decorationDraws": {
+        "min": 2,
+        "median": 18,
+        "p95": 20,
+        "max": 20
+      },
+      "decorationInstances": {
+        "min": 2,
+        "median": 72,
+        "p95": 72,
+        "max": 73
+      }
+    }
+  }
+]

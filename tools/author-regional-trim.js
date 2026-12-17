@@ -219,6 +219,6 @@ module.exports = function regionalTrim(room) {
             }
         }
     }
-    return {wall,floor};
+    return {room,wall,floor};
 };
 

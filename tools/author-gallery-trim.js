@@ -146,6 +146,7 @@ module.exports = function galleryTrim(spans,style) {
             floor(i%2?edge:brass,[inner,outer,polar(.68,a+.31)]);
         }
     }
+    require('./author-wall-art')(style ? style.room : 'G', spans, face);
     return {
         obj:lines.join('\n')+'\n',
         center:lo.map((v,i)=>(v+hi[i])/2),

@@ -9181,150 +9181,6 @@
           }
         },
         {
-          "id": 7183,
-          "position": [
-            22.55,
-            1.835,
-            -20.73
-          ],
-          "halfSize": [
-            1.125,
-            0.355,
-            0.055
-          ],
-          "yaw": 0,
-          "brightness": 1,
-          "collision": "none",
-          "visualOnly": true,
-          "decoration": {
-            "mesh": "bevel",
-            "maxDistance": 44,
-            "palette": 2,
-            "swatch": 27,
-            "batch": 4
-          }
-        },
-        {
-          "id": 7184,
-          "position": [
-            22.55,
-            1.825,
-            -20.66
-          ],
-          "halfSize": [
-            1.04,
-            0.285,
-            0.02
-          ],
-          "yaw": 0,
-          "brightness": 1,
-          "collision": "none",
-          "visualOnly": true,
-          "decoration": {
-            "mesh": "bevel",
-            "maxDistance": 44,
-            "palette": 2,
-            "swatch": 13,
-            "batch": 4
-          }
-        },
-        {
-          "id": 7185,
-          "position": [
-            22.26,
-            1.7025,
-            -20.63
-          ],
-          "halfSize": [
-            0.105,
-            0.0225,
-            0.02
-          ],
-          "yaw": -16,
-          "brightness": 1,
-          "collision": "none",
-          "visualOnly": true,
-          "decoration": {
-            "mesh": "bevel",
-            "maxDistance": 44,
-            "palette": 2,
-            "swatch": 11,
-            "batch": 4
-          }
-        },
-        {
-          "id": 7186,
-          "position": [
-            22.42,
-            1.8425,
-            -20.63
-          ],
-          "halfSize": [
-            0.105,
-            0.0225,
-            0.02
-          ],
-          "yaw": -7,
-          "brightness": 1,
-          "collision": "none",
-          "visualOnly": true,
-          "decoration": {
-            "mesh": "bevel",
-            "maxDistance": 44,
-            "palette": 2,
-            "swatch": 11,
-            "batch": 4
-          }
-        },
-        {
-          "id": 7187,
-          "position": [
-            22.58,
-            1.7025,
-            -20.63
-          ],
-          "halfSize": [
-            0.105,
-            0.0225,
-            0.02
-          ],
-          "yaw": 2,
-          "brightness": 1,
-          "collision": "none",
-          "visualOnly": true,
-          "decoration": {
-            "mesh": "bevel",
-            "maxDistance": 44,
-            "palette": 2,
-            "swatch": 11,
-            "batch": 4
-          }
-        },
-        {
-          "id": 7188,
-          "position": [
-            22.74,
-            1.8425,
-            -20.63
-          ],
-          "halfSize": [
-            0.105,
-            0.0225,
-            0.02
-          ],
-          "yaw": 11,
-          "brightness": 1,
-          "collision": "none",
-          "visualOnly": true,
-          "decoration": {
-            "mesh": "bevel",
-            "maxDistance": 44,
-            "palette": 2,
-            "swatch": 11,
-            "batch": 4
-          }
-        },
-        {
           "id": 7192,
           "position": [
             12.16,
@@ -9514,7 +9370,7 @@
           "position": [
             38.81,
             1.6,
-            -26.88
+            -30.28
           ],
           "halfSize": [
             0.0475,
@@ -9538,7 +9394,7 @@
           "position": [
             38.74,
             1.485,
-            -26.32
+            -29.72
           ],
           "halfSize": [
             0.0475,
@@ -9562,7 +9418,7 @@
           "position": [
             38.74,
             1.56073,
-            -26.57
+            -29.97
           ],
           "halfSize": [
             0.0475,
@@ -9586,7 +9442,7 @@
           "position": [
             38.74,
             1.56684,
-            -26.82
+            -30.22
           ],
           "halfSize": [
             0.0475,
@@ -9610,7 +9466,7 @@
           "position": [
             38.74,
             1.4977,
-            -27.07
+            -30.47
           ],
           "halfSize": [
             0.0475,
@@ -9634,7 +9490,7 @@
           "position": [
             38.74,
             1.41689,
-            -27.32
+            -30.72
           ],
           "halfSize": [
             0.0475,
@@ -10066,150 +9922,6 @@
           }
         },
         {
-          "id": 7224,
-          "position": [
-            12.2,
-            1.97,
-            -22.88
-          ],
-          "halfSize": [
-            0.045,
-            0.52,
-            0.775
-          ],
-          "yaw": 0,
-          "brightness": 1,
-          "collision": "none",
-          "visualOnly": true,
-          "decoration": {
-            "mesh": "bevel",
-            "maxDistance": 44,
-            "palette": 5,
-            "swatch": 27,
-            "batch": 4
-          }
-        },
-        {
-          "id": 7225,
-          "position": [
-            12.26,
-            1.97,
-            -22.88
-          ],
-          "halfSize": [
-            0.02,
-            0.38,
-            0.655
-          ],
-          "yaw": 0,
-          "brightness": 1,
-          "collision": "none",
-          "visualOnly": true,
-          "decoration": {
-            "mesh": "bevel",
-            "maxDistance": 44,
-            "palette": 5,
-            "swatch": 14,
-            "batch": 4
-          }
-        },
-        {
-          "id": 7226,
-          "position": [
-            12.2,
-            1.97,
-            -26.98
-          ],
-          "halfSize": [
-            0.045,
-            0.52,
-            0.775
-          ],
-          "yaw": 0,
-          "brightness": 1,
-          "collision": "none",
-          "visualOnly": true,
-          "decoration": {
-            "mesh": "bevel",
-            "maxDistance": 44,
-            "palette": 5,
-            "swatch": 27,
-            "batch": 4
-          }
-        },
-        {
-          "id": 7227,
-          "position": [
-            12.26,
-            1.97,
-            -26.98
-          ],
-          "halfSize": [
-            0.02,
-            0.38,
-            0.655
-          ],
-          "yaw": 0,
-          "brightness": 1,
-          "collision": "none",
-          "visualOnly": true,
-          "decoration": {
-            "mesh": "bevel",
-            "maxDistance": 44,
-            "palette": 5,
-            "swatch": 15,
-            "batch": 4
-          }
-        },
-        {
-          "id": 7228,
-          "position": [
-            12.2,
-            1.97,
-            -31.08
-          ],
-          "halfSize": [
-            0.045,
-            0.52,
-            0.775
-          ],
-          "yaw": 0,
-          "brightness": 1,
-          "collision": "none",
-          "visualOnly": true,
-          "decoration": {
-            "mesh": "bevel",
-            "maxDistance": 44,
-            "palette": 5,
-            "swatch": 27,
-            "batch": 4
-          }
-        },
-        {
-          "id": 7229,
-          "position": [
-            12.26,
-            1.97,
-            -31.08
-          ],
-          "halfSize": [
-            0.02,
-            0.38,
-            0.655
-          ],
-          "yaw": 0,
-          "brightness": 1,
-          "collision": "none",
-          "visualOnly": true,
-          "decoration": {
-            "mesh": "bevel",
-            "maxDistance": 44,
-            "palette": 5,
-            "swatch": 16,
-            "batch": 4
-          }
-        },
-        {
           "id": 7230,
           "position": [
             19.61,
@@ -10279,54 +9991,6 @@
             "maxDistance": 44,
             "palette": 6,
             "swatch": 26,
-            "batch": 4
-          }
-        },
-        {
-          "id": 7234,
-          "position": [
-            12.24,
-            2.135,
-            -43.77
-          ],
-          "halfSize": [
-            0.045,
-            0.555,
-            0.85
-          ],
-          "yaw": 0,
-          "brightness": 1,
-          "collision": "none",
-          "visualOnly": true,
-          "decoration": {
-            "mesh": "bevel",
-            "maxDistance": 44,
-            "palette": 6,
-            "swatch": 27,
-            "batch": 4
-          }
-        },
-        {
-          "id": 7235,
-          "position": [
-            12.3,
-            2.14,
-            -43.77
-          ],
-          "halfSize": [
-            0.0175,
-            0.45,
-            0.735
-          ],
-          "yaw": 0,
-          "brightness": 1,
-          "collision": "none",
-          "visualOnly": true,
-          "decoration": {
-            "mesh": "bevel",
-            "maxDistance": 44,
-            "palette": 6,
-            "swatch": 14,
             "batch": 4
           }
         },
@@ -10784,30 +10448,6 @@
             "maxDistance": 44,
             "palette": 7,
             "swatch": 3,
-            "batch": 4
-          }
-        },
-        {
-          "id": 7256,
-          "position": [
-            27.42,
-            1.725,
-            -53.79
-          ],
-          "halfSize": [
-            0.63,
-            0.235,
-            0.041
-          ],
-          "yaw": 0,
-          "brightness": 1,
-          "collision": "none",
-          "visualOnly": true,
-          "decoration": {
-            "mesh": "bevel",
-            "maxDistance": 44,
-            "palette": 7,
-            "swatch": 10,
             "batch": 4
           }
         },

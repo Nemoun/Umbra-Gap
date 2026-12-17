@@ -408,7 +408,8 @@ else if (mode === 'v2-interior-shots') {
     console.log('K comparison: ' + changed + ' brighter red pixels, identical restore');
     savePng(path.join(output,'before_k.png'),off);
     savePng(path.join(output,'after_k.png'),on);
-    for (const view of ['sconce','aisle','north','brass','south','column','west','desk','east','walk','foyer','porch','studio','case','freight'])
+    for (const view of ['court','garden','porch_sign','foyer_sign','foyer_art','tools','studio_sign','study','west_art','west_window','hall_sign','hall_art','dock_sign','exit_sign','dock_art',
+        'sconce','aisle','north','brass','south','column','west','desk','east','walk','foyer','porch','studio','case','freight'])
         savePng(path.join(output,phase+'_'+view+'.png'),readFrame(input,view));
 }
 else if (mode === 'v2-reflection-shots') {
