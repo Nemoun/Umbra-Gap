@@ -4,7 +4,16 @@
 
 namespace umbra {
 void GameSession::restart() {
+    const int previous = state_ == SessionState::Escaped ? 0 : detections_;
     *this = GameSession(false);
+    detections_ = previous;
+}
+
+char GameSession::rank() const {
+    // Allow for roundoff after 10800 fixed simulation steps.
+    if (!detections_ && !alerts_ && elapsed_ <= 180.0 + 1e-9) return 'S';
+    if (!detections_ && alerts_ <= 3) return 'A';
+    return detections_ <= 2 ? 'B' : 'C';
 }
 
 void GameSession::togglePause() {
@@ -23,6 +32,7 @@ void GameSession::step(double seconds, Vec3 player, const Transform& exit, int n
     elapsed_ += seconds;
     alerts_ += newAlerts;
     if (detectedBy) {
+        ++detections_;
         detectedBy_ = detectedBy;
         state_ = SessionState::Failed;
         return;

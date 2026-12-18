@@ -17,13 +17,14 @@ struct Layout {
         x = std::min(w*.43f, 365.f + std::max(0.f,w-1920.f)*.15f);
         y = (h-1080)*.5f;
         if (page == TitleMenu::Page::Pause || page == TitleMenu::Page::Settings ||
-            page == TitleMenu::Page::Briefing) x = w/2;
+            page == TitleMenu::Page::Briefing || page == TitleMenu::Page::Result) x = w/2;
         if (page == TitleMenu::Page::Controls) x = std::max(382.f,x);
     }
 };
 float rowY(TitleMenu::Page page, int i) {
     if (page == TitleMenu::Page::Settings) return 178+i*68;
     if (page == TitleMenu::Page::Pause) return 316+i*107;
+    if (page == TitleMenu::Page::Result) return 653+i*107;
     if (page == TitleMenu::Page::Briefing) return 840;
     if (page == TitleMenu::Page::Controls) return 831;
     return 488.f+i*109;
@@ -31,6 +32,7 @@ float rowY(TitleMenu::Page page, int i) {
 int rows(TitleMenu::Page page) {
     if (page == TitleMenu::Page::Settings) return int(menuText::settings.size());
     if (page == TitleMenu::Page::Pause) return int(menuText::pauseItems.size());
+    if (page == TitleMenu::Page::Result) return 3;
     return page == TitleMenu::Page::Home ? 4 : 1;
 }
 constexpr bool Settings::*flags[] = {
@@ -95,12 +97,13 @@ TitleMenu::Action TitleMenu::update(float dt, const InputActions& input, Setting
         open(parent_, row + (parent_ == Page::Pause ? 1 : 0));
     };
     if (input.pause) {
+        if (page_ == Page::Result) return Action::ReturnHome;
         if (page_ == Page::Pause) return Action::Resume;
         if (briefing()) open(Page::Home);
         else if (!home()) leave();
         return Action::None;
     }
-    if (page_ == Page::Pause && input.resetScene) return Action::Restart;
+    if ((page_ == Page::Pause || page_ == Page::Result) && input.resetScene) return Action::Restart;
     if (input.menuStep) selected_ = (selected_ + input.menuStep + count)%count;
     int hovered = -1;
     if (input.pointerMoved || input.click || pressedRow_ >= 0) {
@@ -126,6 +129,8 @@ TitleMenu::Action TitleMenu::update(float dt, const InputActions& input, Setting
     const bool changing = page_ == Page::Settings && selected_ < 10 && input.adjust;
     if (!clicked && !input.confirm && !changing) return Action::None;
     if (briefing()) return Action::Start;
+    if (page_ == Page::Result)
+        return selected_ == 0 ? Action::Restart : selected_ == 1 ? Action::ReturnHome : Action::Quit;
     if (home()) {
         if (selected_ == 3) return Action::Quit;
         open(selected_ == 0 ? Page::Briefing : selected_ == 1 ? Page::Settings : Page::Controls);
@@ -146,7 +151,15 @@ TitleMenu::Action TitleMenu::update(float dt, const InputActions& input, Setting
     return Action::None;
 }
 
-void TitleMenu::draw(UiCanvas& ui, Renderer& renderer, int width, int height, const Settings& options) {
+std::wstring_view TitleMenu::detectorName(DetectionSource source) {
+    const auto& names = menuText::detectors;
+    if (source.kind == DetectionKind::Monitor)
+        return names[source.id == 200 ? 5 : source.id == 201 ? 6 : 8];
+    return names[source.id >= 100 && source.id <= 104 ? source.id-100 : 7];
+}
+
+void TitleMenu::draw(UiCanvas& ui, Renderer& renderer, int width, int height, const Settings& options,
+                     const GameSession& session) {
     using namespace menuText;
     using U = UiCanvas;
     const Layout l(float(width)/height,page_);
@@ -185,6 +198,42 @@ void TitleMenu::draw(UiCanvas& ui, Renderer& renderer, int width, int height, co
             ui.text(mission[1+i],cx-105,y,40,cream,3);
         }
         ui.text(mission[3],cx,dy+753,29,cream,0,true);
+    } else if (page_ == Page::Result) {
+        const bool won = session.state() == SessionState::Escaped;
+        const unsigned accent = won ? mint : 0xff9279;
+        ui.box(cx-367,dy+85,734,478,40,ink);
+        ui.box(cx-360,dy+92,720,455,34,accent);
+        ui.box(cx-351,dy+101,702,437,28,0x303257);
+        ui.text(results[won ? 1 : 0],cx,dy+191,61,cream,8,true);
+        for (int side : {-1,1}) star(cx+side*204,166,21,1);
+        if (won) {
+            const char rank = session.rank();
+            ui.box(cx-248,dy+218,194,174,56,ink);
+            ui.flush();
+            const float scale = height/l.h;
+            renderer.drawMissionVase(width,height,int((cx-235)*scale),int((dy+220)*scale),
+                                     int(168*scale),time_*.72f,1);
+            ui.begin(l.w,l.h);
+            ui.text(std::wstring(1,rank),cx+116,dy+320,114,gold,0,true);
+            ui.text(ranks[rank=='S' ? 0 : rank-'A'+1],cx+116,dy+375,37,cream,5,true);
+        } else {
+            ui.box(cx-44,dy+225,88,88,0,accent,1,U::Eye);
+            ui.text(std::wstring(detectorName(*session.detectedBy()))+std::wstring(results[8]),
+                    cx,dy+374,38,accent,2,true);
+        }
+        const auto hundredths = std::llround(session.elapsed()*100);
+        const int seconds = int(hundredths/100);
+        const auto digits = [](int n) { return (n<10 ? L"0" : L"")+std::to_wstring(n); };
+        const std::array<std::wstring,3> values{
+            digits(seconds/60)+L":"+digits(seconds%60)+L"."+digits(int(hundredths%100)),
+            std::to_wstring(session.alerts())+std::wstring(results[7]),
+            std::to_wstring(session.detections())+std::wstring(results[7])};
+        for (int i=0; i<3; ++i) {
+            const float x = cx+(i-1)*218;
+            ui.box(x-103,dy+413,206,105,16,ink);
+            ui.text(results[4+i],x,dy+450,25,cream,1,true);
+            ui.text(values[i],x,dy+498,std::min(38.f,184.f/ui.measure(values[i],1)),accent,0,true);
+        }
     } else if (compact || page_ == Page::Pause) {
         const float y = compact ? 106 : 206;
         ui.text(compact ? menuText::home[1] : mission[7],cx,dy+y,64,cream,7,true);
@@ -222,7 +271,9 @@ void TitleMenu::draw(UiCanvas& ui, Renderer& renderer, int width, int height, co
             }
         } else {
             const Text label = briefing() ? mission[4] : compact ? settings[i] :
-                               page_ == Page::Pause ? pauseItems[i] : back;
+                               page_ == Page::Pause ? pauseItems[i] :
+                               page_ == Page::Result ? (i ? pauseItems[i+3] :
+                                   results[session.state()==SessionState::Escaped ? 3 : 2]) : back;
             ui.text(label,cx,y+(compact?10:13),compact?28:34,ink,5,true);
         }
     }

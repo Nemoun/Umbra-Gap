@@ -1,6 +1,7 @@
 #pragma once
 
 #include "UiCanvas.hpp"
+#include "../gameplay/GameSession.hpp"
 #include "../app/Input.hpp"
 #include "../app/Settings.hpp"
 #include "../gameplay/GuardAI.hpp"
@@ -10,9 +11,12 @@ class Renderer;
 class TitleMenu {
 public:
     enum class Action { None, Start, Quit, Changed, Resume, Restart, ReturnHome };
-    enum class Page { Home, Settings, Controls, Briefing, Pause };
+    enum class Page { Home, Settings, Controls, Briefing, Pause, Result };
     Action update(float dt, const InputActions& input, Settings& settings);
-    void draw(UiCanvas& canvas, Renderer& renderer, int width, int height, const Settings& options);
+    void draw(UiCanvas& canvas, Renderer& renderer, int width, int height, const Settings& options,
+              const GameSession& session);
+    void showResult() { if (page_ != Page::Result) open(Page::Result); }
+    static std::wstring_view detectorName(DetectionSource source);
     void open(Page page, int selected = 0);
     bool briefing() const { return page_ == Page::Briefing; }
     float push() const;

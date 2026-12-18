@@ -686,7 +686,204 @@ void Application::verifyMilestone31d() {
     }
 }
 
+void Application::verifyMilestone31e() {
+    const auto require = [](bool ok, const char* message) {
+        if (!ok) throw std::runtime_error(message);
+    };
+    const auto exit = world_.definition().exit;
+    const DetectionSource guard{DetectionKind::Guard,103};
+    const auto grade = [&](int failures, int alerts, double seconds) {
+        GameSession run(false);
+        for (int i=0; i<failures; ++i) {
+            run.step(1,exit.center,exit,3,guard);
+            run.step(1,exit.center,exit,3,guard);
+            require(run.detections()==i+1 && run.elapsed()==1,"M31e duplicate failure");
+            run.restart();
+        }
+        run.collect();
+        run.step(seconds,exit.center,exit,alerts,{});
+        run.step(1,exit.center,exit,1,guard);
+        require(run.state()==SessionState::Escaped && run.detections()==failures &&
+                run.alerts()==alerts && run.elapsed()==seconds,"M31e result not frozen");
+        return run.rank();
+    };
+    require(grade(0,0,180)=='S' && grade(0,0,180+fixedStep)=='A' && grade(0,1,1)=='A' &&
+            grade(0,3,181)=='A' && grade(0,4,1)=='B' && grade(1,0,1)=='B' &&
+            grade(2,0,1)=='B' && grade(3,0,1)=='C',"M31e rank boundaries");
+
+    auto window = window_.handle();
+    glfwSetWindowAttrib(window,GLFW_DECORATED,GLFW_FALSE);
+    const auto resize = [&](int w, int h) {
+        glfwSetWindowSize(window,w,h);
+        glfwPollEvents();
+        int width,height;
+        glfwGetFramebufferSize(window,&width,&height);
+        require(width==w && height==h,"M31e framebuffer size");
+        drawScreen(w,h);
+        require(!glGetError(),"M31e render error");
+    };
+    const auto capture = [&](std::string page) {
+        for (int h : {720,1080,1440}) {
+            const int w = h*16/9;
+            resize(w,h);
+            std::vector<unsigned char> pixels(w*h*4);
+            glReadPixels(0,0,w,h,GL_BGRA,GL_UNSIGNED_BYTE,pixels.data());
+            saveFrame(("end-"+page+"-"+std::to_string(h)+".bmp").c_str(),w,h,pixels);
+        }
+    };
+    InputActions enter,esc,reset,debug,quit;
+    enter.confirm = esc.pause = reset.resetScene = debug.toggleDebug = quit.quit = true;
+    const auto wait = [&](int ticks) {
+        for (int i=0; i<ticks; ++i) advance(fixedStep,{});
+    };
+    const auto place = [&](Vec3 feet) {
+        player_.spawn(feet,0);
+        camera_ = {};
+        camera_.face(0);
+        world_.updateRegion(feet);
+        playerExposure_ = {};
+        wait(1);
+    };
+    const auto click = [&](int row,int w,int h) {
+        resize(w,h);
+        InputActions mouse;
+        mouse.aspect = float(w)/h;
+        mouse.pointerX = .5f;
+        const float height = std::max(1080.f,810.f/mouse.aspect);
+        mouse.pointerY = .5f+(653+row*107-540)/height;
+        mouse.click = mouse.mouseDown = true;
+        advance(fixedStep,mouse);
+        require(session_.finished(),"M31e premature click");
+        mouse.click = mouse.mouseDown = false;
+        advance(fixedStep,mouse);
+    };
+    wait(30);
+    capture("title");
+    advance(fixedStep,enter);
+    wait(60);
+    capture("briefing");
+    advance(fixedStep,enter);
+    wait(45);
+    capture("play");
+    const double time = session_.elapsed();
+    advance(fixedStep,esc);
+    wait(10);
+    capture("pause");
+    advance(fixedStep,esc);
+    require(session_.playing() && session_.elapsed()==time,"M31e pause");
+    place({35.5f,0,-15.1f});
+    wait(12);
+    capture("interaction");
+    for (int scale : {80,100,130}) {
+        settings_.hudScale = scale;
+        for (int i=0; i<=8; ++i) {
+            resize(800+100*i,800-20*i);
+            require(!worldHud_.items().empty(),"M31e resize lost prompt");
+        }
+    }
+    settings_.hudScale = 100;
+    // Project two watchers and an interaction onto the same part of the screen.
+    SceneBoxes boxes;
+    CollisionWorld empty(boxes);
+    CameraView view{{0,1,0},{1,0,0},{0,1,0},{0,0,-1}};
+    for (int scale : {80,100,130}) {
+        worldHud_.begin(1280,720,scale,view,{},0,false,false);
+        const Vec3 anchor{1,1.4f,-5};
+        worldHud_.threat(empty,1,anchor,true,false,.4f);
+        worldHud_.threat(empty,2,anchor,true,false,.9f,true);
+        worldHud_.prompt(empty,anchor,{},WorldHud::Icon::Use,menuText::hud[3],0,false);
+        const auto& items = worldHud_.items();
+        require(items.size()==3,"M31e lost stacked marker");
+        for (std::size_t i=0; i<items.size(); ++i) {
+            for (std::size_t j=0; j<i; ++j) {
+                const auto& a = items[i];
+                const auto& b = items[j];
+                require(std::abs(a.x-b.x)>=a.halfWidth+b.halfWidth ||
+                        std::abs(a.y-b.y)>=a.halfHeight+b.halfHeight,"M31e marker overlap");
+            }
+        }
+    }
+    // Opt in on a desktop to avoid switching monitors on unattended test runs.
+    if (GetEnvironmentVariableW(L"UMBRA_TEST_FULLSCREEN",nullptr,0)) {
+        mode_ = RunMode::Interactive;
+        for (bool full : {true,false}) {
+            settings_.fullscreen = full;
+            applySettings();
+            glfwPollEvents();
+            require(bool(glfwGetWindowMonitor(window))==full,"M31e fullscreen toggle");
+            int w,h;
+            glfwGetFramebufferSize(window,&w,&h);
+            drawScreen(w,h);
+            require(!glGetError(),"M31e fullscreen rendering");
+        }
+        mode_ = RunMode::Milestone31eTest;
+    }
+    advance(fixedStep,reset);
+    place({9.8f,0,-9.95f});
+    for (int i=0; i<220 && guards_[3].alert()<.8f; ++i) wait(1);
+    require(session_.alerts()==1 && session_.playing(),"M31e alert crossing");
+    capture("danger");
+    wait(120);
+    require(session_.detectedBy() && TitleMenu::detectorName(*session_.detectedBy())==L"庭院岗亭守卫" &&
+            session_.detections()==1 && shouldQuit(quit),"M31e guard result");
+    capture("failure");
+    click(0,1280,720);
+    require(session_.playing() && session_.detections()==1 && !session_.alerts() &&
+            !session_.elapsed(),"M31e retry");
+    advance(fixedStep,reset);
+    require(session_.detections()==1,"M31e voluntary reset");
+    const auto monitorRun = [&](bool debugEnabled) {
+        place({35.5f,0,-19.f});
+        advance(fixedStep,showDebug_ != debugEnabled ? debug : InputActions{});
+        require(showDebug_==debugEnabled,"M31e debug toggle");
+        resize(1280,720);
+        wait(150);
+        require(session_.detectedBy() && TitleMenu::detectorName(*session_.detectedBy())==L"安保门廊监控"
+                && session_.alerts()==1,"M31e monitor result");
+        return session_.elapsed();
+    };
+    const double withDebug = monitorRun(true);
+    capture("monitor");
+    advance(fixedStep,reset);
+    require(session_.detections()==2,"M31e R after failure");
+    require(monitorRun(false)==withDebug && session_.detections()==3,"M31e F1 gameplay drift");
+    advance(fixedStep,esc);
+    require(session_.state()==SessionState::Title && !session_.detections(),"M31e return home");
+    advance(fixedStep,enter);
+    advance(fixedStep,enter);
+    const auto finish = [&]() {
+        session_.step(137.0,playerTransform().center,exit,0,{});
+        session_.collect();
+        place({exit.center.x,0,exit.center.z});
+        wait(20);
+        require(session_.state()==SessionState::Escaped && shouldQuit(quit),"M31e extraction");
+    };
+    finish();
+    require(session_.rank()=='S',"M31e new task stats");
+    capture("success");
+    advance(fixedStep,enter);
+    require(session_.playing() && !session_.carrying() && !session_.elapsed(),"M31e replay");
+    session_.step(1,exit.center,exit,1,guard);
+    advance(fixedStep,enter);
+    finish();
+    require(session_.rank()=='B',"M31e retained failure");
+    click(0,1920,1080);
+    require(session_.playing() && !session_.detections(),"M31e replay count");
+    finish();
+    click(1,800,1200);
+    require(session_.state()==SessionState::Title,"M31e portrait click");
+    advance(fixedStep,enter);
+    advance(fixedStep,enter);
+    session_.step(1,exit.center,exit,1,guard);
+    click(2,2560,1440);
+    require(glfwWindowShouldClose(window),"M31e quit");
+}
+
 void Application::runChecks() {
+    if (mode_ == RunMode::Milestone31eTest) {
+        verifyMilestone31e();
+        return;
+    }
     if (mode_ == RunMode::Milestone31dTest) {
         verifyMilestone31d();
         return;

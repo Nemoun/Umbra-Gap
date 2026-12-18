@@ -297,7 +297,16 @@ bool Application::shouldQuit(const InputActions& actions) const {
 void Application::advance(double elapsed, InputActions actions) {
     const auto state = session_.state();
     bool returnHome = false;
-    if (playingV2() && (state == SessionState::Title || state == SessionState::Paused)) {
+    if (playingV2() && state == SessionState::Failed) hud_.fadeShake(float(elapsed));
+    if (playingV2() && state == SessionState::Failed && playerMotion_.pose().gesture == Gesture::Shock) {
+        // A short cosmetic reaction after the game clock and all AI have stopped.
+        for (double left = std::min(elapsed,.1); left > 0; left -= fixedStep) {
+            playerMotion_.animate({player_.position(),{},player_.yaw(),player_.crouching()},
+                                  float(std::min(left,fixedStep)));
+        }
+    }
+    if (playingV2() && !session_.playing()) {
+        if (session_.finished()) titleMenu_.showResult();
         const float dt = static_cast<float>(std::clamp(elapsed, 0.0, 0.1));
         if (state == SessionState::Title && dt > 0) titleMenu_.animate(dt);
         using Action = TitleMenu::Action;
@@ -321,6 +330,7 @@ void Application::advance(double elapsed, InputActions actions) {
         case Action::Restart:
         case Action::ReturnHome:
             returnHome = action == Action::ReturnHome;
+            titleMenu_.open(TitleMenu::Page::Home);
             actions = {};
             actions.resetScene = true;
             break;
@@ -353,14 +363,6 @@ void Application::advance(double elapsed, InputActions actions) {
         switchLevelPending_ = false;
         resetScenePending_ = false;
         return;
-    }
-    if (playingV2() && state == SessionState::Failed) hud_.fadeShake(float(elapsed));
-    if (playingV2() && state == SessionState::Failed && playerMotion_.pose().gesture == Gesture::Shock) {
-        // A short cosmetic reaction after the game clock and all AI have stopped.
-        for (double left = std::min(elapsed,.1); left > 0; left -= fixedStep) {
-            playerMotion_.animate({player_.position(),{},player_.yaw(),player_.crouching()},
-                                  float(std::min(left,fixedStep)));
-        }
     }
     if (!session_.playing() && !actions.resetScene &&
         !(actions.confirm && (state == SessionState::Failed || state == SessionState::Escaped))) {
@@ -1070,10 +1072,11 @@ void Application::drawTitleScene(int width, int height) {
 }
 
 void Application::drawScreen(int width, int height) {
-    if (playingV2() && (session_.state() == SessionState::Title || session_.state() == SessionState::Paused)) {
+    if (playingV2() && !session_.playing()) {
+        if (session_.finished()) titleMenu_.showResult();
         if (session_.state() == SessionState::Title) drawTitleScene(width, height);
         else drawFrame(width, height);
-        titleMenu_.draw(canvas_, renderer_, width, height, settings_);
+        titleMenu_.draw(canvas_, renderer_, width, height, settings_, session_);
         return;
     }
     drawFrame(width, height);

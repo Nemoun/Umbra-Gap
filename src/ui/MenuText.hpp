@@ -14,6 +14,12 @@ inline constexpr std::array<Text, 6> pauseItems{
 inline constexpr std::array<Text, 9> mission{
     L"任务档案", L"取得馆藏青瓷", L"西侧装卸廊出口", L"借助阴影避开守卫，留意巡逻灯光。",
     L"开始行动", L"目标", L"撤离", L"游戏暂停", L"设置未能保存"};
+inline constexpr std::array<Text, 9> results{
+    L"行动暴露", L"成功撤离", L"重新尝试", L"再玩一次", L"本局用时", L"本局警戒", L"累计被发现", L"次", L"发现了你"};
+inline constexpr std::array<Text, 4> ranks{L"无影无踪", L"潜行高手", L"顺利脱身", L"险中求生"};
+inline constexpr std::array<Text, 9> detectors{
+    L"主展厅守卫", L"庭院巡逻守卫", L"修复间守卫", L"庭院岗亭守卫", L"接待前厅守卫",
+    L"安保门廊监控", L"装卸廊监控", L"守卫", L"监控"};
 inline constexpr std::array<Text, 7> controls{
     L"WASD    移动     Shift    奔跑     Ctrl    蹲行",
     L"鼠标    转动视角     V    切换人称",
