@@ -86,6 +86,11 @@ Application::Application(RunMode mode)
             [](const GuardRoute& route) { return route.flashlight.has_value(); });
         if (guard == routes.end()) throw std::runtime_error("Missing museum patrol");
         titleMenu_.initialize(*guard);
+        if (mode_ == RunMode::Interactive) {
+            settingsFile_ = Settings::localPath();
+            settings_ = Settings::load(settingsFile_);
+            applySettings();
+        }
     }
     updateExposureTitle(0.0);
 }
@@ -186,6 +191,39 @@ void Application::resetPlayer() {
     }
 }
 
+void Application::applySettings() {
+    postEffects_.ambientOcclusion = settings_.ambientOcclusion;
+    postEffects_.bloom = settings_.bloom;
+    volumetricLighting_ = settings_.volumetric;
+    outline_ = settings_.outline;
+    renderer_.setPostEffects(postEffects_);
+    renderer_.setVolumetricLighting(volumetricLighting_);
+    renderer_.setOutline(outline_);
+    panel_.hudScale = settings_.hudScale*.01f;
+    auto window = window_.handle();
+    if (mode_ != RunMode::Interactive || settings_.fullscreen == bool(glfwGetWindowMonitor(window))) return;
+    if (settings_.fullscreen) {
+        auto monitor = glfwGetPrimaryMonitor();
+        auto video = monitor ? glfwGetVideoMode(monitor) : nullptr;
+        if (!video) {
+            settings_.fullscreen = false;
+            return;
+        }
+        glfwGetWindowPos(window, &windowX_, &windowY_);
+        glfwGetWindowSize(window, &windowWidth_, &windowHeight_);
+        glfwSetWindowMonitor(window, monitor, 0, 0, video->width, video->height, video->refreshRate);
+    } else {
+        glfwSetWindowMonitor(window, nullptr, windowX_, windowY_, windowWidth_, windowHeight_, GLFW_DONT_CARE);
+    }
+    settings_.fullscreen = glfwGetWindowMonitor(window) != nullptr;
+}
+
+void Application::saveSettings() {
+    if (mode_ != RunMode::Interactive && settingsFile_.empty()) return;
+    titleMenu_.saveFailed = !settings_.save(settingsFile_);
+    if (titleMenu_.saveFailed) std::fprintf(stderr, "Unable to save game settings\n");
+}
+
 void Application::run() {
     std::printf("OpenGL %s | %s\n", glGetString(GL_VERSION), glGetString(GL_RENDERER));
     GLFWwindow* window = window_.handle();
@@ -198,6 +236,8 @@ void Application::run() {
             drawScreen(width, height);
             InputActions start;
             start.confirm = true;
+            advance(fixedStep, start);
+            drawScreen(width, height);
             advance(fixedStep, start);
             advance(fixedStep, {});
             drawFrame(width, height);
@@ -236,6 +276,8 @@ void Application::run() {
         advance(now - lastTime, actions);
         input.captureCursor(session_.playing());
         lastTime = now;
+        glfwGetFramebufferSize(window, &width, &height);
+        if (width <= 0 || height <= 0) continue;
         drawScreen(width, height);
         updateExposureTitle(now);
         glfwSwapBuffers(window);
@@ -247,37 +289,40 @@ bool Application::shouldQuit(const InputActions& actions) const {
            (!session_.playing() && actions.quit);
 }
 
-void Application::advance(double elapsed, const InputActions& actions) {
+void Application::advance(double elapsed, InputActions actions) {
     const auto state = session_.state();
-    if (state == SessionState::Title) {
-        if (playingV2()) {
-            const float dt = static_cast<float>(std::clamp(elapsed, 0.0, 0.1));
-            if (dt > 0) titleMenu_.animate(dt);
-            using Action = TitleMenu::Action;
-            switch (titleMenu_.update(dt, actions)) {
-            case Action::Start: session_.restart(); break;
-            case Action::Quit: glfwSetWindowShouldClose(window_.handle(), GLFW_TRUE); break;
-            case Action::Occlusion:
-                postEffects_.ambientOcclusion ^= true;
-                renderer_.setPostEffects(postEffects_);
-                break;
-            case Action::Bloom:
-                postEffects_.bloom ^= true;
-                renderer_.setPostEffects(postEffects_);
-                break;
-            case Action::Volume:
-                volumetricLighting_ ^= true;
-                renderer_.setVolumetricLighting(volumetricLighting_);
-                break;
-            case Action::Outline:
-                outline_ ^= true;
-                renderer_.setOutline(outline_);
-                break;
-            case Action::None: break;
-            }
-        } else if (actions.confirm) {
+    bool returnHome = false;
+    if (playingV2() && (state == SessionState::Title || state == SessionState::Paused)) {
+        const float dt = static_cast<float>(std::clamp(elapsed, 0.0, 0.1));
+        if (state == SessionState::Title && dt > 0) titleMenu_.animate(dt);
+        using Action = TitleMenu::Action;
+        const auto action = titleMenu_.update(dt, actions, settings_);
+        switch (action) {
+        case Action::Start:
+            titleMenu_.open(TitleMenu::Page::Home);
             session_.restart();
+            nextExposureTitleUpdate_ = 0;
+            return;
+        case Action::Quit:
+            glfwSetWindowShouldClose(window_.handle(), GLFW_TRUE);
+            return;
+        case Action::Changed:
+            applySettings();
+            saveSettings();
+            return;
+        case Action::Resume:
+            session_.togglePause();
+            return;
+        case Action::Restart:
+        case Action::ReturnHome:
+            returnHome = action == Action::ReturnHome;
+            actions = {};
+            actions.resetScene = true;
+            break;
+        case Action::None: return;
         }
+    } else if (state == SessionState::Title) {
+        if (actions.confirm) session_.restart();
         return;
     }
     if (playingV2() && state == SessionState::Playing && (comparingWallLamps_ || actions.toggleWallLamp)) {
@@ -293,6 +338,7 @@ void Application::advance(double elapsed, const InputActions& actions) {
     }
     if (actions.pause && (state == SessionState::Playing || state == SessionState::Paused)) {
         session_.togglePause();
+        if (playingV2()) titleMenu_.open(TitleMenu::Page::Pause);
         accumulator_ = 0.0;
         interactPending_ = false;
         decoyPending_ = false;
@@ -360,6 +406,14 @@ void Application::advance(double elapsed, const InputActions& actions) {
         renderer_.setOutline(outline_);
         nextExposureTitleUpdate_ = 0.0;
     }
+    if (playingV2() && (actions.toggleVolumetricLighting || actions.toggleAmbientOcclusion ||
+                        actions.toggleBloom || actions.toggleOutline)) {
+        settings_.volumetric = volumetricLighting_;
+        settings_.ambientOcclusion = postEffects_.ambientOcclusion;
+        settings_.bloom = postEffects_.bloom;
+        settings_.outline = outline_;
+        saveSettings();
+    }
     if (actions.toggleShadowCaching) {
         shadowCaching_ = !shadowCaching_;
         renderer_.setShadowCaching(shadowCaching_);
@@ -388,7 +442,8 @@ void Application::advance(double elapsed, const InputActions& actions) {
         renderer_.setMaterialComparison(normalMaps_, roughnessOverride_);
         nextExposureTitleUpdate_ = 0.0;
     }
-    camera_.orbit(actions.lookX, actions.lookY);
+    const float sensitivity = settings_.sensitivity*.01f;
+    camera_.orbit(actions.lookX*sensitivity, actions.lookY*sensitivity);
 
     accumulator_ += resetScenePending_ ? fixedStep : std::min(elapsed, maxFrameTime);
     // Allow for roundoff when frame intervals add up to an exact simulation step.
@@ -435,7 +490,14 @@ void Application::advance(double elapsed, const InputActions& actions) {
                 break;
             }
             playerExposure_ = {};
-            session_.restart();
+            if (returnHome) {
+                titleMenu_.open(TitleMenu::Page::Home);
+                session_ = GameSession(true);
+                showDebug_ = false;
+                camera_ = {};
+            } else {
+                session_.restart();
+            }
             nextExposureTitleUpdate_ = 0.0;
             resetPlayer();
             accumulator_ = 0.0;
@@ -559,7 +621,7 @@ void Application::advance(double elapsed, const InputActions& actions) {
                 particles_.shatter(impact->contact);
                 playerExposure_ = {};
             }
-            if (mode_ == RunMode::Interactive) {
+            if (mode_ == RunMode::Interactive && settings_.sound) {
                 const auto clip = assetRoot_ / (broken ? "audio/glass-break.wav" : "audio/bell.wav");
                 PlaySoundW(clip.c_str(), nullptr, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
             }
@@ -903,9 +965,10 @@ CameraView Application::currentView(const Transform& player) const {
 
 void Application::drawTitleScene(int width, int height) {
     const float t = titleMenu_.time();
-    const Vec3 eye{3.45f+.12f*std::sin(t*.3f), 1.44f, -18.65f+.15f*std::cos(t*.23f)};
+    const float push = titleMenu_.push();
+    const Vec3 eye{3.45f+.12f*std::sin(t*.3f)+.46f*push, 1.44f, -18.65f+.15f*std::cos(t*.23f)+1.32f*push};
     const float x = std::sin(1.415f), z = -std::cos(1.415f);
-    const float up = std::sin(.10f), flat = std::cos(.10f);
+    const float up = std::sin(.10f-.05f*push), flat = std::cos(.10f-.05f*push);
     const CameraView view{eye, {-z,0,x}, {-x*up,flat,-z*up}, {x*flat,up,z*flat}};
     constexpr auto feet = TitleMenu::feet;
     auto scene = world_.snapshot();
@@ -933,10 +996,10 @@ void Application::drawTitleScene(int width, int height) {
 }
 
 void Application::drawScreen(int width, int height) {
-    if (playingV2() && session_.state() == SessionState::Title) {
-        drawTitleScene(width, height);
-        titleMenu_.draw(canvas_, width, height,
-            {postEffects_.ambientOcclusion, postEffects_.bloom, volumetricLighting_, outline_});
+    if (playingV2() && (session_.state() == SessionState::Title || session_.state() == SessionState::Paused)) {
+        if (session_.state() == SessionState::Title) drawTitleScene(width, height);
+        else drawFrame(width, height);
+        titleMenu_.draw(canvas_, renderer_, width, height, settings_);
         return;
     }
     drawFrame(width, height);

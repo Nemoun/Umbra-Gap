@@ -21,6 +21,8 @@ std::set<wchar_t> repertoire() {
     };
     collect(menuText::home);
     collect(menuText::settings);
+    collect(menuText::pauseItems);
+    collect(menuText::mission);
     collect(menuText::controls);
     collect(menuText::extras);
     return chars;

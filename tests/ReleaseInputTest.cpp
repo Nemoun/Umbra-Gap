@@ -36,6 +36,10 @@ void glfwGetCursorPos(GLFWwindow* window, double* x, double* y) {
 int main() {
     GLFWwindow window;
     umbra::Input input(&window);
+    window.key = GLFW_KEY_LEFT;
+    if (input.sample().adjust != -1 || input.sample().adjust) return 1;
+    window.key = GLFW_KEY_RIGHT;
+    if (input.sample().adjust != 1 || input.sample().adjust) return 1;
     window.key = GLFW_KEY_DOWN;
     if (input.sample().menuStep != 1 || input.sample().menuStep) return 1;
     window.key = GLFW_KEY_UP;

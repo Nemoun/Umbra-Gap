@@ -202,6 +202,7 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
               assetRoot / "shaders/common/lighting.glsl"),
       depthShader_(assetRoot / "shaders/forward/cube.vert", assetRoot / "shaders/shadow/depth.frag"),
       debugShader_(assetRoot / "shaders/shadow/debug.vert", assetRoot / "shaders/shadow/debug.frag"),
+      vaseShader_(assetRoot / "shaders/ui/vase.vert", assetRoot / "shaders/ui/vase.frag"),
       lightProbePass_(assetRoot),
       volumetricPass_(assetRoot),
       postProcess_(assetRoot),
@@ -969,6 +970,22 @@ bool Renderer::captureLightProbes(const SceneSnapshot& scene, const Transform* p
 
 std::optional<LightProbeResult> Renderer::pollLightProbes(const SceneSnapshot& scene) {
     return lightProbePass_.poll(scene.generation, scene.frame);
+}
+
+void Renderer::drawMissionVase(int width, int height, int x, int y, int size, float angle, float opacity) {
+    glViewport(x, height-y-size, size, size);
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_TRUE);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_BLEND);
+    glBlendColor(0,0,0,opacity);
+    glBlendFunc(GL_CONSTANT_ALPHA,GL_ONE_MINUS_CONSTANT_ALPHA);
+    vaseShader_.bind();
+    glUniform1f(vaseShader_.uniformLocation("angle"), angle);
+    art_.drawMesh(MeshKind::Vase);
+    glDisable(GL_BLEND);
+    glDisable(GL_DEPTH_TEST);
+    glViewport(0, 0, width, height);
 }
 
 void Renderer::drawLitScene(int width, int height, const CameraView& view, const SceneSnapshot& scene,

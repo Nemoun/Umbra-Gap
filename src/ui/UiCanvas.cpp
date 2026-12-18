@@ -110,7 +110,8 @@ void UiCanvas::text(Text line, float x, float baseline, float size, Color color,
     }
 }
 
-void UiCanvas::flush() {
+void UiCanvas::flush(float opacity) {
+    if (opacity < 1) for (auto& vertex : vertices_) vertex.a *= opacity;
     shader_.bind();
     glDisable(GL_DEPTH_TEST);
     glEnable(GL_BLEND);

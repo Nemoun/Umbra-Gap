@@ -65,6 +65,10 @@ void runFeatureAudit(Application& app, const std::filesystem::path& output) {
     };
     checkFeature(app.session_.state() == SessionState::Title, "title");
     press(&InputActions::confirm);
+    if (v2) {
+        checkFeature(app.titleMenu_.briefing() && !app.session_.playing(), "mission briefing");
+        press(&InputActions::confirm);
+    }
     checkFeature(app.session_.playing(), "start");
     const auto initial = app.levelName_;
     const auto spawn = app.player_.position();

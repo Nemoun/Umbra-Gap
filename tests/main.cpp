@@ -20,7 +20,8 @@ int main(int argc, char** argv) {
     const bool museumV2 = argc == 2 && (std::string_view(argv[1]) == "--m27b-test" ||
                                         std::string_view(argv[1]) == "--m28-test" ||
                                         std::string_view(argv[1]) == "--m30-test" ||
-                                        std::string_view(argv[1]) == "--m31a-test");
+                                        std::string_view(argv[1]) == "--m31a-test" ||
+                                        std::string_view(argv[1]) == "--m31b-test");
     std::optional<umbra::GrayboxOptions> graybox;
     if (argc >= 2 && std::string_view(argv[1]) == "--graybox") {
         graybox.emplace();
@@ -89,8 +90,10 @@ int main(int argc, char** argv) {
         mode = umbra::RunMode::Milestone30Test;
     } else if (argc == 2 && std::string_view(argv[1]) == "--m31a-test") {
         mode = umbra::RunMode::Milestone31aTest;
+    } else if (argc == 2 && std::string_view(argv[1]) == "--m31b-test") {
+        mode = umbra::RunMode::Milestone31bTest;
     } else {
-        std::fprintf(stderr, "Usage: umbra_checks [--graybox [--spawn REGION] [--debug-unlock] | --smoke-test | --m2-test through --m20-test | --m22-test | --m23-test | --m24-test | --m27b-test | --m28-test | --m30-test | --m31a-test | --validate-level FILE AREA]\n");
+        std::fprintf(stderr, "Usage: umbra_checks [--graybox [--spawn REGION] [--debug-unlock] | --smoke-test | --m2-test through --m20-test | --m22-test | --m23-test | --m24-test | --m27b-test | --m28-test | --m30-test | --m31a-test | --m31b-test | --validate-level FILE AREA]\n");
         return 2;
     }
     try {

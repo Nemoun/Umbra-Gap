@@ -48,6 +48,7 @@ public:
                  Vec3 tint = {1.0f, 1.0f, 1.0f}) const;
     void drawOpaqueScene(const SceneSnapshot& scene, float eyeHeight = 0.0f) const;
     static bool intersectsCamera(const Transform& bounds, const CameraView& view, float aspect);
+    void drawMissionVase(int width, int height, int x, int y, int size, float angle, float opacity);
     void drawLitScene(int width, int height, const CameraView& view, const SceneSnapshot& scene,
                       const Transform& player, bool showDepth,
                       const std::vector<GuardAI>& guards, std::optional<DecoyPose> decoy,
@@ -131,6 +132,7 @@ private:
     ShaderProgram shader_;
     ShaderProgram depthShader_;
     ShaderProgram debugShader_;
+    ShaderProgram vaseShader_;
     ShadowPass shadowPass_;
 #ifdef UMBRA_TEST_BUILD
     ShadowPass artMoonShadow_{1, 2048};

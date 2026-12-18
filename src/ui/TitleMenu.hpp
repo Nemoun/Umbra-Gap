@@ -2,15 +2,21 @@
 
 #include "UiCanvas.hpp"
 #include "../app/Input.hpp"
+#include "../app/Settings.hpp"
 #include "../gameplay/GuardAI.hpp"
 
 namespace umbra {
+class Renderer;
 class TitleMenu {
 public:
-    enum class Action { None, Start, Quit, Occlusion, Bloom, Volume, Outline };
-    enum class Page { Home, Settings, Controls };
-    Action update(float dt, const InputActions& input);
-    void draw(UiCanvas& canvas, int width, int height, const std::array<bool,4>& options);
+    enum class Action { None, Start, Quit, Changed, Resume, Restart, ReturnHome };
+    enum class Page { Home, Settings, Controls, Briefing, Pause };
+    Action update(float dt, const InputActions& input, Settings& settings);
+    void draw(UiCanvas& canvas, Renderer& renderer, int width, int height, const Settings& options);
+    void open(Page page, int selected = 0);
+    bool briefing() const { return page_ == Page::Briefing; }
+    float push() const;
+    bool saveFailed = false;
     bool home() const { return page_ == Page::Home; }
     float time() const { return time_; }
     void initialize(const GuardRoute& route);
@@ -21,11 +27,13 @@ public:
     static constexpr Vec3 feet{7.22f,0,-19.58f};
     static constexpr float yaw = 1.10f;
 private:
-    Page page_ = Page::Home;
+    void drawHeading(UiCanvas& ui, float cx, float dy, float crestY) const;
+    Page page_ = Page::Home, parent_ = Page::Home;
+    float pageTime_ = 0;
     int selected_ = 0;
     int pressedRow_ = -1;
     float time_ = 0, press_ = 0;
-    std::array<float,5> focus_{1,0,0,0,0};
+    std::array<float,12> focus_{1,0,0,0,0};
     std::vector<GuardAI> guards_;
     CharacterMotion playerMotion_, guardMotion_;
 };

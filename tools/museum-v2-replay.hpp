@@ -101,6 +101,7 @@ struct Walkthrough {
         InputActions start;
         start.confirm = true;
         app.advance(step, start);
+        if (app.titleMenu_.briefing()) app.advance(step, start);
         start = {};
         start.resetScene = true;
         app.advance(step, start);

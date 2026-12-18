@@ -21,7 +21,7 @@ enum class RunMode {
     Milestone6Test, Milestone7Test, Milestone8Test, Milestone9Test, Milestone10Test, Milestone11Test,
     Milestone12Test, Milestone13Test, Milestone14Test, Milestone15Test, Milestone16Test, Milestone17Test,
     Milestone18Test, Milestone19Test, Milestone20Test, Milestone22Test, Milestone23Test, Milestone24Test, Milestone27bTest,
-    Milestone28Test, Milestone30Test, Milestone31aTest
+    Milestone28Test, Milestone30Test, Milestone31aTest, Milestone31bTest
 #endif
 };
 
@@ -42,7 +42,9 @@ public:
     void run();
 
 private:
-    void advance(double elapsed, const InputActions& actions);
+    void advance(double elapsed, InputActions actions);
+    void applySettings();
+    void saveSettings();
     bool shouldQuit(const InputActions& actions) const;
     void drawScreen(int width, int height);
     void drawTitleScene(int width, int height);
@@ -78,6 +80,7 @@ private:
     void verifyMilestone28();
     void verifyMilestone30();
     void verifyMilestone31a();
+    void verifyMilestone31b();
 #endif
     Transform playerTransform() const;
     void updateGuards(const StepSounds& sounds);
@@ -132,6 +135,9 @@ private:
     SessionPanel panel_{assetRoot_, canvas_};
     SessionPanel debugPanel_{assetRoot_, canvas_};
     TitleMenu titleMenu_;
+    Settings settings_;
+    std::filesystem::path settingsFile_;
+    int windowX_ = 0, windowY_ = 0, windowWidth_ = 960, windowHeight_ = 540;
     GameSession session_;
     ThirdPersonCamera camera_;
     PlayerController player_;

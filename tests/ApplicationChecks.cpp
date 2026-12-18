@@ -126,11 +126,143 @@ void Application::verifyMilestone31a() {
     glfwSetWindowShouldClose(window, GLFW_FALSE);
     advance(fixedStep,down);
     advance(fixedStep,enter);
+    if (!titleMenu_.briefing() || session_.playing() || session_.elapsed())
+        throw std::runtime_error("Missing mission briefing");
+    advance(fixedStep,enter);
     if (!session_.playing() || session_.elapsed()) throw std::runtime_error("Title start failed");
     capture("started.bmp",960,540);
 }
 
+void Application::verifyMilestone31b() {
+    const auto require = [](bool ok, const char* message) {
+        if (!ok) throw std::runtime_error(message);
+    };
+    auto window = window_.handle();
+    glfwSetWindowAttrib(window, GLFW_DECORATED, GLFW_FALSE);
+    const auto capture = [&](const char* name, int width, int height) {
+        glfwSetWindowSize(window,width,height);
+        glfwPollEvents();
+        int w,h;
+        glfwGetFramebufferSize(window,&w,&h);
+        require(w==width && h==height, "M31b framebuffer size mismatch");
+        drawScreen(w,h);
+        std::vector<unsigned char> data(w*h*4);
+        glReadPixels(0,0,w,h,GL_BGRA,GL_UNSIGNED_BYTE,data.data());
+        require(!glGetError(), "M31b rendering error");
+        if (name) saveFrame(name,w,h,data);
+        return data;
+    };
+    const auto wait = [&](int frames) {
+        for (int i=0; i<frames; ++i) advance(fixedStep,{});
+    };
+    InputActions enter, esc, down, reset, quit;
+    enter.confirm = esc.pause = reset.resetScene = quit.quit = true;
+    down.menuStep = 1;
+    const auto select = [&](int offset) {
+        for (int i=0; i<offset; ++i) advance(fixedStep,down);
+        advance(fixedStep,enter);
+    };
+    const auto spawn = player_.position();
+    const auto restarted = [&]() {
+        return session_.playing() && !session_.elapsed() && !session_.alerts() && !session_.carrying() &&
+               player_.position().x == spawn.x && player_.position().z == spawn.z;
+    };
+    select(0);
+    require(titleMenu_.briefing() && !shouldQuit(esc) && shouldQuit(quit), "M31b briefing navigation");
+    advance(fixedStep,esc);
+    require(titleMenu_.home(), "M31b briefing back");
+    select(0);
+    wait(60);
+    const auto first = capture("mission720.bmp",1280,720);
+    wait(60);
+    const auto second = capture(nullptr,1280,720);
+    int changed = 0;
+    for (int y=430; y<490; ++y) for (int x=602; x<678; ++x) {
+        const auto i = (y*1280+x)*4;
+        if (std::abs(int(first[i+1])-second[i+1])>8) ++changed;
+    }
+    require(changed>40, "M31b rotating vase missing");
+    capture("mission1080.bmp",1920,1080);
+    capture("mission1440.bmp",2560,1440);
+    require(!session_.elapsed() && !session_.playing() && !session_.alerts(), "M31b briefing advanced clock");
+    select(0);
+    require(restarted(), "M31b initial spawn");
+    wait(30);
+    advance(fixedStep,esc);
+    const auto elapsed = session_.elapsed();
+    const auto patrol = guards_[1].position();
+    require(elapsed>0 && shouldQuit(quit) && session_.state()==SessionState::Paused, "M31b pause");
+    capture("pause.bmp",1280,720);
+    select(2);
+    settingsFile_ = std::filesystem::current_path() / "m31b-test" / "settings.json";
+    for (int i=0; i<10; ++i) {
+        if (i) advance(fixedStep,down);
+        advance(fixedStep,enter);
+    }
+    wait(30);
+    const auto saved = Settings::load(settingsFile_);
+    require(!titleMenu_.saveFailed && !saved.ambientOcclusion && !saved.bloom && !saved.volumetric &&
+            !saved.outline && saved.fullscreen && !saved.sound && !saved.shake && !saved.vignette &&
+            saved.hudScale==110 && saved.sensitivity==110, "M31b settings round trip");
+    require(std::abs(panel_.hudScale-1.1f)<.001f && !outline_ && !volumetricLighting_ &&
+            !postEffects_.bloom && !postEffects_.ambientOcclusion, "M31b settings not applied");
+    capture("options.bmp",960,540);
+    select(1);
+    const auto defaults = Settings::load(settingsFile_);
+    require(defaults.ambientOcclusion && defaults.bloom && defaults.volumetric && defaults.outline &&
+            !defaults.fullscreen && defaults.sound && defaults.shake && defaults.vignette &&
+            defaults.hudScale==100 && defaults.sensitivity==100, "M31b restore defaults");
+    advance(fixedStep,esc);
+    select(1);
+    wait(30);
+    advance(fixedStep,esc);
+    require(session_.state()==SessionState::Paused && session_.elapsed()==elapsed &&
+            patrol.x==guards_[1].position().x && patrol.z==guards_[1].position().z, "M31b submenus advanced play");
+    advance(fixedStep,esc);
+    require(session_.playing() && session_.elapsed()==elapsed, "M31b resume");
+    advance(fixedStep,esc);
+    select(1);
+    require(restarted(), "M31b restart via pause");
+    advance(fixedStep,esc);
+    select(2);
+    InputActions right, mouse;
+    right.adjust = 1;
+    select(5);
+    advance(fixedStep,right);
+    advance(fixedStep,esc);
+    advance(fixedStep,esc);
+    auto expected = camera_;
+    mouse.lookX = 50;
+    expected.orbit(60,0);
+    advance(fixedStep,mouse);
+    require(std::abs(camera_.horizontalForward().x-expected.horizontalForward().x)<.0001f,
+            "M31b mouse sensitivity");
+    wait(10);
+    advance(fixedStep,reset);
+    require(restarted(), "M31b R restart");
+    session_.step(fixedStep,spawn,world_.definition().exit,1,DetectionSource{DetectionKind::Guard,100});
+    require(session_.state()==SessionState::Failed, "M31b missing failure");
+    select(0);
+    require(restarted(), "M31b retry");
+    session_.collect();
+    advance(fixedStep,esc);
+    select(4);
+    require(titleMenu_.home() && session_.state()==SessionState::Title && !session_.carrying(),
+            "M31b return home");
+    select(0);
+    require(titleMenu_.briefing(), "M31b missing second briefing");
+    select(0);
+    require(restarted(), "M31b second spawn");
+    advance(fixedStep,esc);
+    select(5);
+    require(glfwWindowShouldClose(window), "M31b pause quit");
+}
+
 void Application::runChecks() {
+    if (mode_ == RunMode::Milestone31bTest) {
+        verifyMilestone31b();
+        return;
+    }
     if (mode_ == RunMode::Milestone31aTest) {
         verifyMilestone31a();
         return;
@@ -248,6 +380,7 @@ void Application::verifyMilestone30() {
     };
     InputActions start;
     start.confirm = true;
+    advance(fixedStep,start);
     advance(fixedStep,start);
     const Vec3 sideLight = {4,2,3};
     const auto upright = playerProbePoints(playerTransform(),sideLight);
@@ -427,6 +560,7 @@ void Application::verifyMilestone27b() {
     };
     InputActions start;
     start.confirm = true;
+    advance(fixedStep, start);
     advance(fixedStep, start);
     require(guards_.size() == 5 && guards_.front().id() == 100 && world_.definition().guards.front().hearingDistance == 0,
             "wrong guard setup");

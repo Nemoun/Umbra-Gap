@@ -18,7 +18,7 @@ public:
     UiCanvas(const UiCanvas&) = delete;
     UiCanvas& operator=(const UiCanvas&) = delete;
     void begin(float width, float height);
-    void flush();
+    void flush(float opacity = 1);
     void box(float x, float y, float w, float h, float radius, Color color,
              float alpha = 1, Shape shape = Rect);
     float measure(Text text, float size, float tracking = 0) const;

@@ -36,7 +36,8 @@ void SessionPanel::draw(int width, int height, const std::string& heading,
                         float exposure, float alert) {
     previousText_ = heading + '\n' + detail + '\n' + controls;
     const bool centered = position == PanelPosition::Center;
-    const float scale = std::min(width/1280.f, height/720.f);
+    const float scale = std::min(width/1280.f, height/720.f) *
+        (position == PanelPosition::TopLeft ? hudScale : 1.f);
     const float w = width/scale, h = height/scale;
     const float maxWidth = std::min(w-48, centered ? 900.f : w*.52f);
     struct Row { std::wstring_view line; float size; };

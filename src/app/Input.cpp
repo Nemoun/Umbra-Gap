@@ -40,6 +40,7 @@ InputActions Input::sample() {
     const bool up = held(GLFW_KEY_UP) || held(GLFW_KEY_W);
     const bool down = held(GLFW_KEY_DOWN) || held(GLFW_KEY_S);
     actions.menuStep = int(down && !downHeld_) - int(up && !upHeld_);
+    actions.adjust = int(pressed(GLFW_KEY_RIGHT, rightHeld_)) - int(pressed(GLFW_KEY_LEFT, leftHeld_));
     upHeld_ = up;
     downHeld_ = down;
     actions.confirm = pressed(GLFW_KEY_ENTER, confirmHeld_);

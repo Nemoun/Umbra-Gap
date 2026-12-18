@@ -1,6 +1,7 @@
 #include "TitleMenu.hpp"
 
 #include "MenuText.hpp"
+#include "../render/Renderer.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -15,12 +16,37 @@ struct Layout {
         w = h*aspect;
         x = std::min(w*.43f, 365.f + std::max(0.f,w-1920.f)*.15f);
         y = (h-1080)*.5f;
+        if (page == TitleMenu::Page::Pause || page == TitleMenu::Page::Settings ||
+            page == TitleMenu::Page::Briefing) x = w/2;
         if (page == TitleMenu::Page::Controls) x = std::max(382.f,x);
     }
 };
 float rowY(TitleMenu::Page page, int i) {
+    if (page == TitleMenu::Page::Settings) return 178+i*68;
+    if (page == TitleMenu::Page::Pause) return 316+i*107;
+    if (page == TitleMenu::Page::Briefing) return 840;
     if (page == TitleMenu::Page::Controls) return 831;
-    return page == TitleMenu::Page::Home ? 488.f+i*109 : 410.f+i*104;
+    return 488.f+i*109;
+}
+int rows(TitleMenu::Page page) {
+    if (page == TitleMenu::Page::Settings) return int(menuText::settings.size());
+    if (page == TitleMenu::Page::Pause) return int(menuText::pauseItems.size());
+    return page == TitleMenu::Page::Home ? 4 : 1;
+}
+constexpr bool Settings::*flags[] = {
+    &Settings::ambientOcclusion, &Settings::bloom, &Settings::volumetric, &Settings::outline,
+    &Settings::fullscreen, nullptr, nullptr, &Settings::sound, &Settings::vignette, &Settings::shake
+};
+void adjust(Settings& options, int row, int direction) {
+    if (row == 10) options = {};
+    else if (flags[row]) options.*flags[row] ^= true;
+    else {
+        const int low = row==5 ? 50 : 80, high = row==5 ? 200 : 130;
+        auto& value = row==5 ? options.sensitivity : options.hudScale;
+        value += direction*10;
+        if (value < low) value = high;
+        if (value > high) value = low;
+    }
 }
 }
 
@@ -43,21 +69,38 @@ void TitleMenu::animate(float dt) {
     playerMotion_.animate({feet,{},yaw},dt);
 }
 
-TitleMenu::Action TitleMenu::update(float dt, const InputActions& input) {
+void TitleMenu::open(Page page, int selected) {
+    if (page == Page::Settings || page == Page::Controls) parent_ = page_;
+    page_ = page;
+    selected_ = selected;
+    pressedRow_ = -1;
+    pageTime_ = press_ = 0;
+    focus_.fill(0);
+    focus_[selected] = 1;
+}
+
+float TitleMenu::push() const {
+    const float t = briefing() ? std::min(pageTime_/.65f, 1.f) : 0;
+    return t*t*(3-2*t);
+}
+
+TitleMenu::Action TitleMenu::update(float dt, const InputActions& input, Settings& settings) {
     time_ += dt;
+    pageTime_ += dt;
     press_ = std::max(0.f, press_-dt);
     const Layout layout(input.aspect, page_);
-    const int count = home() ? 4 : page_ == Page::Settings ? 5 : 1;
+    const int count = rows(page_);
     const auto leave = [&]() {
-        selected_ = page_ == Page::Settings ? 1 : 2;
-        page_ = Page::Home;
-        focus_.fill(0);
+        const int row = page_ == Page::Settings ? 1 : 2;
+        open(parent_, row + (parent_ == Page::Pause ? 1 : 0));
     };
-    if (input.pause && !home()) {
-        pressedRow_ = -1;
-        leave();
+    if (input.pause) {
+        if (page_ == Page::Pause) return Action::Resume;
+        if (briefing()) open(Page::Home);
+        else if (!home()) leave();
         return Action::None;
     }
+    if (page_ == Page::Pause && input.resetScene) return Action::Restart;
     if (input.menuStep) selected_ = (selected_ + input.menuStep + count)%count;
     int hovered = -1;
     if (input.pointerMoved || input.click || pressedRow_ >= 0) {
@@ -65,7 +108,9 @@ TitleMenu::Action TitleMenu::update(float dt, const InputActions& input) {
         const float y = input.pointerY*layout.h-layout.y;
         for (int i=0; i<count; ++i) {
             const float scale = 1+.04f*focus_[i];
-            if (std::abs(x) < 202*scale && std::abs(y-rowY(page_,i)) < 41*scale) {
+            const bool compact = page_ == Page::Settings;
+            if (std::abs(x) < (compact ? 303 : 202)*scale &&
+                std::abs(y-rowY(page_,i)) < (compact ? 27 : 41)) {
                 selected_ = i;
                 hovered = i;
             }
@@ -78,31 +123,40 @@ TitleMenu::Action TitleMenu::update(float dt, const InputActions& input) {
     const bool clicked = pressed && !input.mouseDown;
     if (!input.mouseDown) pressedRow_ = -1;
     if (pressed || input.confirm) press_ = .11f;
-    if (!clicked && !input.confirm) return Action::None;
+    const bool changing = page_ == Page::Settings && selected_ < 10 && input.adjust;
+    if (!clicked && !input.confirm && !changing) return Action::None;
+    if (briefing()) return Action::Start;
     if (home()) {
-        if (selected_ == 0) return Action::Start;
         if (selected_ == 3) return Action::Quit;
-        press_ = 0;
-        page_ = selected_ == 1 ? Page::Settings : Page::Controls;
-        selected_ = 0;
-        focus_.fill(0);
-    } else if (page_ == Page::Controls || selected_ == 4) {
+        open(selected_ == 0 ? Page::Briefing : selected_ == 1 ? Page::Settings : Page::Controls);
+    } else if (page_ == Page::Pause) {
+        if (selected_ == 0) return Action::Resume;
+        if (selected_ == 1) return Action::Restart;
+        if (selected_ == 4) return Action::ReturnHome;
+        if (selected_ == 5) return Action::Quit;
+        open(selected_ == 2 ? Page::Settings : Page::Controls);
+    } else if (page_ == Page::Controls || selected_ == 11) {
         leave();
     } else {
-        constexpr Action options[]{Action::Occlusion,Action::Bloom,Action::Volume,Action::Outline};
-        return options[selected_];
+        const float relativeX = input.pointerX*layout.w-layout.x;
+        const bool decrease = clicked && relativeX >= 85 && relativeX < 173;
+        adjust(settings, selected_, changing ? input.adjust : decrease ? -1 : 1);
+        return Action::Changed;
     }
     return Action::None;
 }
 
-void TitleMenu::draw(UiCanvas& ui, int width, int height, const std::array<bool,4>& options) {
+void TitleMenu::draw(UiCanvas& ui, Renderer& renderer, int width, int height, const Settings& options) {
     using namespace menuText;
     using U = UiCanvas;
     const Layout l(float(width)/height,page_);
     const float cx = l.x, dy = l.y;
     ui.begin(l.w,l.h);
-    ui.box(0,0,l.w,l.h,std::min(l.w,cx+760),ink,.99f,U::Shade);
-    if (!home()) ui.box(0,0,l.w,l.h,0,ink,.46f);
+    const bool compact = page_ == Page::Settings;
+    const float opacity = briefing() ? push() : 1;
+    if (home() || page_ == Page::Controls)
+        ui.box(0,0,l.w,l.h,std::min(l.w,cx+760),ink,.99f,U::Shade);
+    if (!home()) ui.box(0,0,l.w,l.h,0,ink,briefing() ? .74f : .64f);
     const auto star = [&](float x, float y, float r, float alpha) {
         ui.box(x-r,dy+y-r,2*r,2*r,0,gold,alpha,U::Star);
     };
@@ -111,6 +165,95 @@ void TitleMenu::draw(UiCanvas& ui, int width, int height, const std::array<bool,
         star(x,float((i*i*19)%1040),i%5+2,.47f+.2f*std::sin(time_*1.4f+i));
     }
     const float crestY = home() ? 121.f : 168.f;
+    if (briefing()) {
+        ui.box(cx-373,dy+100,746,838,38,ink);
+        ui.box(cx-366,dy+107,732,816,32,cream);
+        ui.box(cx-355,dy+118,710,795,26,0x35355f);
+        ui.text(mission[0],cx,dy+207,59,cream,8,true);
+        ui.box(cx-179,dy+239,358,300,90,ink,.8f);
+        star(cx-226,318,24,1);
+        star(cx+219,443,16,1);
+        ui.flush(opacity);
+        const float scale = height/l.h;
+        renderer.drawMissionVase(width,height,int((cx-147)*scale),int((dy+241)*scale),
+                                 int(294*scale),time_*.72f,opacity);
+        ui.begin(l.w,l.h);
+        for (int i=0; i<2; ++i) {
+            const float y = dy+605+i*66;
+            ui.box(cx-245,y-36,103,48,14,i ? mint : gold);
+            ui.text(mission[5+i],cx-194,y,29,ink,3,true);
+            ui.text(mission[1+i],cx-105,y,40,cream,3);
+        }
+        ui.text(mission[3],cx,dy+753,29,cream,0,true);
+    } else if (compact || page_ == Page::Pause) {
+        const float y = compact ? 106 : 206;
+        ui.text(compact ? menuText::home[1] : mission[7],cx,dy+y,64,cream,7,true);
+        for (int side : {-1,1}) star(cx+side*205,y-24,24,1);
+    } else {
+        drawHeading(ui,cx,dy,crestY);
+    }
+    const int count = rows(page_);
+    for (int i=0; i<count; ++i) {
+        const float focus = focus_[i], half = (compact ? 303 : 202)*(1+.04f*focus);
+        const float y = dy+rowY(page_,i)+(selected_==i ? press_*44 : 0);
+        const bool active = i==selected_;
+        const float h = compact ? 26 : 41;
+        ui.box(cx-half-4,y-h-4,2*half+8,2*h+15,19,ink);
+        ui.box(cx-half,y-h,2*half,2*h+6,15,active ? 0xc47d29 : 0x9897ad);
+        ui.box(cx-half,y-h,2*half,2*h,15,active ? gold : cream);
+        ui.box(cx-half+16,y-h+2,2*half-32,3,1,0xffffff,.53f);
+        if (active) {
+            star(cx-half-31,y-dy,18,1);
+            star(cx+half+31,y-dy,18,1);
+        }
+        if (home()) {
+            ui.box(cx-149,y-20,40,40,0,ink,1,U::Shape(int(U::Play)+i));
+            ui.box(cx-87,y-19,2,38,1,ink,.24f);
+            ui.text(menuText::home[i],cx+33,y+13,34,ink,6,true);
+        } else if (compact && i<10) {
+            ui.text(settings[i],cx-257,y+10,28,ink,2);
+            ui.box(cx+85,y-21,176,42,14,ink);
+            if (flags[i]) {
+                const bool enabled = options.*flags[i];
+                ui.text(enabled ? on : off,cx+173,y+10,26,enabled?mint:cream,0,true);
+            } else {
+                const int value = i==5 ? options.sensitivity : options.hudScale;
+                ui.text(L"< "+std::to_wstring(value)+L"% >",cx+173,y+10,25,mint,0,true);
+            }
+        } else {
+            const Text label = briefing() ? mission[4] : compact ? settings[i] :
+                               page_ == Page::Pause ? pauseItems[i] : back;
+            ui.text(label,cx,y+(compact?10:13),compact?28:34,ink,5,true);
+        }
+    }
+    const auto hint = [&](float x, Text key, Text label, float w) {
+        ui.box(x,dy+967,w,39,9,0xd7ddef,.94f);
+        ui.text(key,x+w*.5f,dy+995,22,ink,0,true);
+        ui.text(label,x+w+11,dy+996,23,cream);
+    };
+    if (compact && saveFailed) ui.text(mission[8],cx,dy+1053,25,0xff9e45,0,true);
+    if (home()) {
+        hint(cx-213,L"W S",menuText::select,59);
+        hint(cx-68,L"Enter",confirm,82);
+        hint(cx+97,L"Esc / X",quit,92);
+    } else {
+        const bool single = briefing() || page_ == Page::Controls;
+        const float start = cx-(single ? 200 : 273);
+        if (!single) hint(start,L"W S",menuText::select,59);
+        const float x = start+(single ? 0 : 145);
+        hint(x,L"Enter",confirm,82);
+        hint(x+165,L"Esc",back,59);
+        hint(x+306,L"X",quit,39);
+    }
+    ui.flush(opacity);
+}
+
+void TitleMenu::drawHeading(UiCanvas& ui, float cx, float dy, float crestY) const {
+    using namespace menuText;
+    using U = UiCanvas;
+    const auto star = [&](float x, float y, float r, float alpha) {
+        ui.box(x-r,dy+y-r,2*r,2*r,0,gold,alpha,U::Star);
+    };
     ui.box(cx-49,dy+crestY-49,98,98,0,gold,1,U::Moon);
     star(cx+13,crestY-8,22,1);
     for (int side : {-1,1}) {
@@ -121,44 +264,10 @@ void TitleMenu::draw(UiCanvas& ui, int width, int height, const std::array<bool,
         ui.text(title,cx,dy+350,186,cream,12,true,true);
         ui.text(L"UMBRA GAP",cx,dy+417,38,gold,12,true);
     } else {
-        ui.text(menuText::home[page_==Page::Settings ? 1 : 2],cx,dy+318,66,cream,6,true);
-    }
-    if (page_ == Page::Controls) {
+        ui.text(menuText::home[2],cx,dy+318,66,cream,6,true);
         ui.box(cx-360,dy+371,720,379,21,ink,.90f);
         for (int i=0; i<6; ++i)
             ui.text(controls[i],cx-322,dy+430+i*55,i==5?26:29,i==5?gold:cream);
     }
-    const int count = home() ? 4 : page_ == Page::Settings ? 5 : 1;
-    for (int i=0; i<count; ++i) {
-        const float focus = focus_[i], half = 202*(1+.04f*focus);
-        const float y = dy+rowY(page_,i)+(selected_==i ? press_*44 : 0);
-        const bool active = i==selected_;
-        ui.box(cx-half-4,y-45,2*half+8,97,23,ink);
-        ui.box(cx-half,y-41,2*half,88,19,active ? 0xc47d29 : 0x9897ad);
-        ui.box(cx-half,y-41,2*half,82,19,active ? gold : cream);
-        ui.box(cx-half+16,y-39,2*half-32,3,1,0xffffff,.53f);
-        if (active) {
-            star(cx-half-31,y-dy,18,1);
-            star(cx+half+31,y-dy,18,1);
-        }
-        if (home()) {
-            ui.box(cx-149,y-20,40,40,0,ink,1,U::Shape(int(U::Play)+i));
-            ui.box(cx-87,y-19,2,38,1,ink,.24f);
-            ui.text(menuText::home[i],cx+33,y+13,34,ink,6,true);
-        } else if (page_ == Page::Settings && i<4) {
-            ui.text(settings[i],cx-159,y+12,30,ink,2);
-            ui.box(cx+80,y-25,91,50,18,ink);
-            ui.text(options[i] ? on : off,cx+125,y+10,27,options[i]?mint:cream,0,true);
-        } else ui.text(back,cx,y+13,34,ink,5,true);
-    }
-    const auto hint = [&](float x, Text key, Text label, float w) {
-        ui.box(x,dy+967,w,39,9,0xd7ddef,.94f);
-        ui.text(key,x+w*.5f,dy+995,22,ink,0,true);
-        ui.text(label,x+w+11,dy+996,23,cream);
-    };
-    if (page_ != Page::Controls) hint(cx-213,L"W S",menuText::select,59);
-    hint(cx-68,L"Enter",confirm,82);
-    hint(cx+97,home() ? L"Esc / X" : L"Esc",home() ? quit : back,home() ? 92 : 59);
-    ui.flush();
 }
 }

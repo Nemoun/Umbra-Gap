@@ -6,7 +6,14 @@
 namespace umbra::menuText {
 using Text = std::wstring_view;
 inline constexpr std::array<Text, 4> home{L"开始游戏", L"游戏设置", L"操作说明", L"退出游戏"};
-inline constexpr std::array<Text, 5> settings{L"环境光遮蔽", L"泛光效果", L"体积光", L"轮廓描边", L"返回"};
+inline constexpr std::array<Text, 12> settings{
+    L"环境光遮蔽", L"泛光效果", L"体积光", L"轮廓描边", L"全屏显示", L"鼠标灵敏度",
+    L"HUD 缩放", L"游戏音效", L"危险渐晕", L"屏幕抖动", L"恢复默认值", L"返回"};
+inline constexpr std::array<Text, 6> pauseItems{
+    L"继续游戏", L"重新开始", L"游戏设置", L"操作说明", L"返回主菜单", L"退出游戏"};
+inline constexpr std::array<Text, 9> mission{
+    L"任务档案", L"取得馆藏青瓷", L"西侧装卸廊出口", L"借助阴影避开守卫，留意巡逻灯光。",
+    L"开始行动", L"目标", L"撤离", L"游戏暂停", L"设置未能保存"};
 inline constexpr std::array<Text, 7> controls{
     L"WASD    移动     Shift    奔跑     Ctrl    蹲行",
     L"鼠标    转动视角     V    切换人称",

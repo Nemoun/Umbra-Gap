@@ -11,6 +11,7 @@ class SessionPanel {
 public:
     SessionPanel(const std::filesystem::path& assetRoot, UiCanvas& canvas);
     ~SessionPanel();
+    float hudScale = 1;
     void drawReticle(int width, int height, bool target);
 
     void draw(int width, int height, const std::string& heading,
