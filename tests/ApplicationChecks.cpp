@@ -258,7 +258,206 @@ void Application::verifyMilestone31b() {
     require(glfwWindowShouldClose(window), "M31b pause quit");
 }
 
+void Application::verifyMilestone31c() {
+    const auto require = [](bool ok, const char* error) {
+        if (!ok) throw std::runtime_error(error);
+    };
+    auto window = window_.handle();
+    glfwSetWindowAttrib(window, GLFW_DECORATED, GLFW_FALSE);
+    InputActions enter, debug, probes, cache, reset;
+    enter.confirm = debug.toggleDebug = probes.toggleExposure = cache.toggleShadowCaching = reset.resetScene = true;
+    advance(fixedStep,enter);
+    advance(fixedStep,enter);
+    advance(fixedStep,{});
+    const auto capture = [&](const char* file, int w, int h) {
+        glfwSetWindowSize(window,w,h);
+        glfwPollEvents();
+        int width,height;
+        glfwGetFramebufferSize(window,&width,&height);
+        require(w==width && h==height,"M31c framebuffer mismatch");
+        drawScreen(w,h);
+        std::vector<unsigned char> pixels(w*h*4);
+        glReadPixels(0,0,w,h,GL_BGRA,GL_UNSIGNED_BYTE,pixels.data());
+        require(!glGetError(),"M31c GL error");
+        if (file) saveFrame(file,w,h,pixels);
+        return pixels;
+    };
+    const auto title = [&]() {
+        updateExposureTitle(10);
+        return std::string(glfwGetWindowTitle(window));
+    };
+    const auto plain = title();
+    require(!showDebug_ && plain=="Umbra Gap | Museum v2","M31c debug visible by default");
+    capture("hud720.bmp",1280,720);
+    capture("hud1080.bmp",1920,1080);
+    capture("hud1440.bmp",2560,1440);
+    advance(0,probes);
+    advance(0,cache);
+    require(title()==plain,"M31c diagnostics leaked via F3/F6");
+    advance(0,debug);
+    const auto stats = title();
+    require(stats.find("Cache off")!=std::string::npos && stats.find("GPU")!=std::string::npos &&
+            stats.find("(H ")!=std::string::npos,"M31c debug readings missing");
+    capture("hud-debug.bmp",1280,720);
+    advance(0,debug);
+    require(title()==plain,"M31c stale debug readings");
+    advance(0,cache);
+    advance(0,probes);
+
+    using Goal = GameHud::Goal;
+    const auto checkGoal = [&](const char* area, bool open, bool lifting, bool held, Goal expected) {
+        hud_.step(float(fixedStep),area,open,lifting,held,guards_,monitors_);
+        require(hud_.goal()==expected,"M31c wrong objective");
+    };
+    checkGoal("A-Lamp-313",false,false,false,Goal::Enter);
+    checkGoal("C",false,false,false,Goal::Workshop);
+    checkGoal("D/F",false,false,false,Goal::Workshop);
+    checkGoal("F",false,false,false,Goal::Console);
+    checkGoal("F",true,true,false,Goal::Lifting);
+    checkGoal("F",true,false,false,Goal::Gallery);
+    checkGoal("G-West-21",true,false,false,Goal::Collection);
+    checkGoal("H",true,false,false,Goal::Take);
+    checkGoal("H",true,false,true,Goal::Loading);
+    checkGoal("I",true,false,true,Goal::Exit);
+    advance(fixedStep,reset);
+    require(hud_.goal()==Goal::Enter,"M31c objective not reset");
+
+    const auto place = [&](Vec3 feet, float yaw) {
+        player_.spawn(feet,yaw);
+        camera_.face(yaw);
+        world_.updateRegion(feet);
+        playerExposure_ = {};
+        advance(fixedStep,{});
+    };
+    InputActions use;
+    use.interact = true;
+    place({29.8f,0,-42.5f},-1.5707963f);
+    require(caseSwitchInReach() && hud_.goal()==Goal::Console,"M31c console goal");
+    for (int i=0;i<48;++i) advance(fixedStep,{});
+    settings_.hudScale = 130;
+    capture("hud-console.bmp",960,540);
+    settings_.hudScale = 100;
+    advance(fixedStep,use);
+    require(hud_.goal()==Goal::Lifting,"M31c console action");
+    for (int i=0;i<90;++i) advance(fixedStep,{});
+    require(hud_.goal()==Goal::Gallery,"M31c lift complete");
+    capture("hud-check.bmp",1280,720);
+    place({22.75f,0,-42.5f},1.5707963f);
+    require(canCollectExhibit() && hud_.goal()==Goal::Take,"M31c exhibit goal");
+    advance(fixedStep,use);
+    require(session_.carrying() && hud_.goal()==Goal::Loading,"M31c collection");
+    place({24.5f,0,-47.6f},-1.5707963f);
+    for (int i=0;i<49;++i) advance(fixedStep,{});
+    require(session_.playing() && hud_.goal()==Goal::Exit,"M31c loading goal");
+    capture("hud-exit.bmp",1280,720);
+    advance(fixedStep,reset);
+
+    // Use the real courtyard collision and perception code. Control the light
+    // separately to distinguish a full moon from an active line of sight.
+    const auto body = playerTransform();
+    const auto p = body.center;
+    SceneLights lights{};
+    lights[0].enabled = lights[0].directional = true;
+    lights[0].direction = {0,-1,0};
+    lights[0].range = 12;
+    lights[0].intensity = 1;
+    const float bright = sampleCpuExposure(lights,collision_,body).total();
+    require(bright > .99f,"M31c bright fixture blocked");
+    const auto fixture = [&](const char* file, float exposure) {
+        drawFrame(1280,720);
+        hud_.draw(canvas_,1280,720,100,exposure,{},false);
+        std::vector<unsigned char> pixels(1280*720*4);
+        glReadPixels(0,0,1280,720,GL_BGRA,GL_UNSIGNED_BYTE,pixels.data());
+        if (file) saveFrame(file,1280,720,pixels);
+        return pixels;
+    };
+    hud_.step(.02f,"A",false,false,false,guards_,monitors_);
+    require(!hud_.watched() && hud_.alert()==0 && !hud_.feedback(settings_).z,"M31c false alarm");
+    const auto full = fixture("hud-bright.bmp",bright);
+    lights[0].enabled = false;
+    const float dark = sampleCpuExposure(lights,collision_,body).total();
+    const auto empty = fixture(nullptr,dark);
+    const auto center = (66*1280+62)*4;
+    require(dark==0 && full[center+2]>empty[center+2]+120,"M31c moon fill");
+    auto route = world_.definition().guards.front();
+    route.waypoints = {{p.x+1.2f,0,p.z+.9f}};
+    route.initialYaw = std::atan2(-1.2f,-.9f);
+    guards_.front() = GuardAI(route);
+    const auto tick = [&]() {
+        guards_.front().step(float(fixedStep),body,dark,collision_,true);
+        hud_.step(float(fixedStep),"A",false,false,false,guards_,monitors_);
+    };
+    for (int i=0; i<95; ++i) tick();
+    require(hud_.alert()<.40f && !hud_.feedback(settings_).z,"M31c early vignette");
+    for (int i=95; i<120; ++i) tick();
+    const auto early = hud_.feedback(settings_);
+    require(early.z>0 && !early.x && !early.y,"M31c missing warning at 50%");
+    fixture("hud-alert50.bmp",dark);
+    for (int i=120; i<156; ++i) tick();
+    const auto mild = hud_.feedback(settings_);
+    require(mild.z>early.z && !mild.x && !mild.y,"M31c missing early warning");
+    const auto low = fixture("hud-alert65.bmp",dark);
+    for (int i=156; i<190; ++i) tick();
+    const auto both = hud_.feedback(settings_);
+    require(hud_.watched() && hud_.alert()>.78f && both.z>0 && std::hypot(both.x,both.y)>0,
+            "M31c dark close-range danger");
+    const auto danger = fixture("hud-danger.bmp",dark);
+    settings_.vignette = false;
+    const auto shake = hud_.feedback(settings_);
+    require(!shake.z && shake.x==both.x && shake.y==both.y,"M31c vignette toggle");
+    const auto noRed = fixture(nullptr,dark);
+    require(danger[2]>noRed[2]+20,"M31c vignette not rendered");
+    settings_.shake = false;
+    const auto still = fixture("hud-icons.bmp",dark);
+    require(noRed!=still && hud_.watched() && hud_.alert()>.78f,"M31c shake or indicator missing");
+    settings_.vignette = true;
+    const auto onlyRed = hud_.feedback(settings_);
+    require(!onlyRed.x && !onlyRed.y && onlyRed.z==both.z,"M31c shake toggle");
+    settings_.shake = true;
+    hud_.step(1.f,"A",false,false,false,guards_,monitors_);
+    const auto held = hud_.feedback(settings_);
+    require(held.z==both.z && held.z>mild.z && !held.x && !held.y,"M31c sustained alert");
+    for (int i=190; i<228; ++i) tick();
+    const auto high = fixture("hud-alert95.bmp",dark);
+    require(hud_.feedback(settings_).z>held.z && high[2]>danger[2] && danger[2]>low[2],
+            "M31c vignette strength did not rise");
+    auto hidden = body;
+    hidden.center.x -= 5;
+    float previous = hud_.feedback(settings_).z;
+    while (hud_.alert()>.40f) {
+        guards_.front().step(float(fixedStep),hidden,dark,collision_,true);
+        hud_.step(float(fixedStep),"A",false,false,false,guards_,monitors_);
+        const float current = hud_.feedback(settings_).z;
+        require(!hud_.watched() && current<previous && (current>0)==(hud_.alert()>.40f),
+                "M31c vignette lost sync with falling alert");
+        previous = current;
+    }
+    hud_.step(.5f,"A",false,false,false,{},{});
+    const auto clear = hud_.feedback(settings_);
+    require(!clear.x && !clear.y && !clear.z && !hud_.watched(),"M31c feedback did not fade");
+    std::vector<Monitor> cameras;
+    cameras.emplace_back(MonitorDefinition{200,{p.x,p.y+2,p.z},{0,-1,0},.5f,6,true});
+    cameras.front().step(.52f,body,collision_);
+    hud_.step(.01f,"D",false,false,false,guards_,cameras);
+    require(hud_.alert()==cameras.front().alert() && hud_.alert()>guards_.front().alert(),
+            "M31c highest monitor alert ignored");
+    hud_.step(.01f,"D",false,false,false,{},cameras);
+    require(hud_.watched(),"M31c camera lost observer icon");
+    const auto monitorTint = hud_.feedback(settings_).z;
+    cameras.front().suspend(3);
+    cameras.front().step(.2f,body,collision_);
+    hud_.step(.01f,"D",false,false,false,{},cameras);
+    require(!hud_.watched() && hud_.alert()>0,"M31c stale observation during decay");
+    require(hud_.feedback(settings_).z>0 && hud_.feedback(settings_).z<monitorTint,
+            "M31c offline monitor vignette");
+    require(!glGetError(),"M31c final GL error");
+}
+
 void Application::runChecks() {
+    if (mode_ == RunMode::Milestone31cTest) {
+        verifyMilestone31c();
+        return;
+    }
     if (mode_ == RunMode::Milestone31bTest) {
         verifyMilestone31b();
         return;

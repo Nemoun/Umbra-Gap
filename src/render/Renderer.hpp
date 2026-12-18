@@ -29,6 +29,7 @@ struct SceneOverlay {
     bool presentation = false;
     bool frameDisplayCover = false;
     float waterTime = 0;
+    Vec3 danger{}; // screen offset in pixels and vignette strength
 };
 
 struct ShadowStats {

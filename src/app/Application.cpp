@@ -1,4 +1,5 @@
 #include "Application.hpp"
+#include "../ui/MenuText.hpp"
 
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
@@ -160,6 +161,7 @@ SceneBoxes Application::grayboxCameraBoxes(const SceneBoxes& boxes, const Camera
 }
 
 void Application::resetPlayer() {
+    hud_ = {};
     caseOpen_ = !world_.definition().caseSwitch;
     caseLiftProgress_ = 1.0f;
 #ifdef UMBRA_TEST_BUILD
@@ -339,6 +341,7 @@ void Application::advance(double elapsed, InputActions actions) {
     if (actions.pause && (state == SessionState::Playing || state == SessionState::Paused)) {
         session_.togglePause();
         if (playingV2()) titleMenu_.open(TitleMenu::Page::Pause);
+        nextExposureTitleUpdate_ = 0;
         accumulator_ = 0.0;
         interactPending_ = false;
         decoyPending_ = false;
@@ -348,6 +351,7 @@ void Application::advance(double elapsed, InputActions actions) {
         resetScenePending_ = false;
         return;
     }
+    if (playingV2() && state == SessionState::Failed) hud_.fadeShake(float(elapsed));
     if (playingV2() && state == SessionState::Failed && playerMotion_.pose().gesture == Gesture::Shock) {
         // A short cosmetic reaction after the game clock and all AI have stopped.
         for (double left = std::min(elapsed,.1); left > 0; left -= fixedStep) {
@@ -361,6 +365,7 @@ void Application::advance(double elapsed, InputActions actions) {
     }
     if (actions.toggleDebug) {
         showDebug_ = !showDebug_;
+        nextExposureTitleUpdate_ = 0;
     }
     if (actions.guardView && !guards_.empty()) {
         const std::size_t next = guardView_ ? *guardView_ + 1 : 0;
@@ -417,7 +422,6 @@ void Application::advance(double elapsed, InputActions actions) {
     if (actions.toggleShadowCaching) {
         shadowCaching_ = !shadowCaching_;
         renderer_.setShadowCaching(shadowCaching_);
-        showShadowStats_ = true;
         nextExposureTitleUpdate_ = 0.0;
     }
     if (actions.toggleExposure) {
@@ -627,8 +631,14 @@ void Application::advance(double elapsed, InputActions actions) {
             }
         }
         updateGuards(sounds);
+        if (playingV2()) {
+            const auto region = world_.region();
+            hud_.step(float(fixedStep), region ? std::string_view(region->name) : std::string_view{},
+                      caseOpen_, caseLiftProgress_ < 1, session_.carrying(), guards_, monitors_);
+        }
         accumulator_ = std::max(0.0, accumulator_ - fixedStep);
         if (!session_.playing()) {
+            nextExposureTitleUpdate_ = 0;
             accumulator_ = 0.0;
             break;
         }
@@ -834,6 +844,8 @@ bool Application::canCollectExhibit() const {
 SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transform& player) const {
     SceneOverlay overlay;
     overlay.frameDisplayCover = playingV2();
+    if (playingV2() && (session_.playing() || session_.state() == SessionState::Failed))
+        overlay.danger = hud_.feedback(settings_);
     overlay.waterTime = static_cast<float>(session_.elapsed());
     overlay.particles = &particles_.active();
     overlay.playerPose = playerMotion_.pose();
@@ -1029,6 +1041,40 @@ void Application::drawFrame(int width, int height, bool useLighting) {
     if (!view.hidePlayer) renderer_.drawBox(player.center, player.halfSize, player.yaw);
 }
 
+void Application::drawGameHud(int width, int height) {
+    // Keep contextual actions available until M31d anchors them to scene objects.
+    const auto& labels = menuText::hud;
+    const auto held = grab_.held();
+    const auto device = switchTarget();
+    const auto target = grab_.target(world_,collision_,player_.position());
+    const bool lamp = !held && aimedLamp().has_value();
+    std::wstring prompt;
+    if (guardView_) prompt = L"Tab  " + std::wstring(labels[8]);
+    else if (held) prompt = L"E  " + std::wstring(labels[1]);
+    else if (device && monitorFor(world_.definition().switches[*device]).active())
+        prompt = L"E  " + std::wstring(labels[3]);
+    else if (!caseOpen_ && caseSwitchInReach()) prompt = L"E  " + std::wstring(labels[4]);
+    else if (canCollectExhibit()) prompt = L"E  " + std::wstring(labels[5]);
+    else if (target) prompt = L"E  " + std::wstring(labels[*target == ObjectId::LampStand ? 6 : 7]);
+    else if (lamp) prompt = L"Q  " + std::wstring(labels[2]);
+    else if (const auto region = world_.region()) {
+        if (region->name == "D") {
+            for (const auto& monitor : monitors_) {
+                if (monitor.remaining() > 0)
+                    prompt = std::wstring(labels[9]) + L"  " + std::to_wstring(int(std::ceil(monitor.remaining()))) +
+                             std::wstring(labels[12]);
+            }
+        } else if (region->name == "A" && player_.position().x > 2.4f) {
+            prompt = L"Q  " + std::wstring(labels[10]);
+        } else if (region->name == "I" && player_.position().x > 4) {
+            prompt = labels[11];
+        }
+    }
+    hud_.draw(canvas_,width,height,settings_.hudScale,playerExposure_.selected().total(),prompt,showDebug_);
+    if (camera_.firstPerson() && !guardView_ && !fixedCamera_ && !showShadowDepth_)
+        panel_.drawReticle(width,height,lamp);
+}
+
 void Application::drawSessionPanel(int width, int height) {
     if (comparingWallLamps_) {
         panel_.draw(width, height, "Wall lamps off", "Comparison paused", "K  Restore and resume", PanelPosition::TopLeft);
@@ -1064,9 +1110,13 @@ void Application::drawSessionPanel(int width, int height) {
                     PanelPosition::Center);
         break;
     case SessionState::Playing: {
+        if (playingV2()) {
+            drawGameHud(width,height);
+            return;
+        }
         const Vec3 feet = player_.position();
-        const bool workshop = !playingV2() && levelName_ == "museum" && feet.x > 7.8f;
-        const bool outsideHall = !playingV2() && levelName_ == "museum" && (feet.z > 1.5f || workshop);
+        const bool workshop = levelName_ == "museum" && feet.x > 7.8f;
+        const bool outsideHall = levelName_ == "museum" && (feet.z > 1.5f || workshop);
         const char* goal = !caseOpen_ ? "Unlock the display case in the workshop" : session_.missingExhibit() ? "You still need the exhibit" :
             session_.carrying() ? "Reach the exit" : outsideHall ? "Reach the exhibition" : "Take the exhibit";
         const auto held = grab_.held();
@@ -1090,32 +1140,12 @@ void Application::drawSessionPanel(int width, int height) {
             detail = "Monitor offline  |  " + std::to_string(static_cast<int>(std::ceil(shutdown))) +
                      " s  |  Go through the next doorway";
         } else if (caseSwitchInReach()) {
-            detail = caseOpen_ ? (playingV2() ? "Case open. Follow the workshop door to the gallery." : "Case open. Return to reception.") :
-                (playingV2() ? "E  Raise the cover and watch through the window." : "E  Raise the exhibit glass cover");
+            detail = caseOpen_ ? "Case open. Return to reception." : "E  Raise the exhibit glass cover";
         } else if (canCollectExhibit()) {
             detail = "E  Take exhibit";
         } else if (target) {
             detail = *target == ObjectId::LampStand ? "E  Grab lamp stand" :
                      *target == ObjectId::Crate ? "E  Grab crate" : "E  Grab cover crate";
-        } else if (playingV2()) {
-            const auto* region = world_.region();
-            const std::string area = region ? region->name : "";
-            if (area == "A") detail = "Q  Throw a bell over the low rail by the gate.";
-            else if (area == "D") detail = shutdown > 0 ? "Monitor offline. Cross now." : "Find the shutdown panel beside the lane.";
-            else if (area == "F") {
-                const auto& lights = world_.regionalLights();
-                const bool nearWorkLight = std::any_of(lights.begin(), lights.end(), [&](const SceneLight& lamp) {
-                    return lamp.breakableFixture && !lamp.broken &&
-                           std::hypot(lamp.position.x - feet.x, lamp.position.y - feet.y - .75f,
-                                      lamp.position.z - feet.z) <= 6.5f;
-                });
-                detail = caseOpen_ ? "Follow the workshop door to the gallery." :
-                    nearWorkLight ? "North console  |  V to aim at the work light" :
-                    "Find the console in the north observation room.";
-            }
-            else if (area == "G" || area.rfind("G-West-", 0) == 0) detail = "Move the lamp or the crate to shade the lane.";
-            else if (area == "I") detail = "Keep the crate between you and the red light.";
-            else detail = "Follow the next doorway.";
         } else if (workshop) {
             detail = caseOpen_ ? "Return to reception through the staff entrance." :
                      "Case release: far end of the workshop, past the workbench.";
@@ -1218,8 +1248,11 @@ void Application::updateExposureTitle(double now) {
 #else
     baseTitle += "Museum";
 #endif
-    if (playingV2() && session_.state() == SessionState::Title) {
-        if (now == 0) glfwSetWindowTitle(window_.handle(), baseTitle.c_str());
+    if (playingV2() && (!showDebug_ || !session_.playing())) {
+        if (now == 0 || now >= nextExposureTitleUpdate_) {
+            glfwSetWindowTitle(window_.handle(), baseTitle.c_str());
+            nextExposureTitleUpdate_ = now + .2;
+        }
         return;
     }
     if (held) {
@@ -1266,7 +1299,7 @@ void Application::updateExposureTitle(double now) {
     if (!masks_) baseTitle += " | Roughness mask off (M)";
     if (!reflections_) baseTitle += " | Reflection off (I)";
     if (roughnessOverride_) baseTitle += " | Roughness 0.72 (F12)";
-    if (showShadowStats_ || showDebug_) {
+    if (showDebug_) {
         const auto stats = renderer_.shadowStats();
         char shadows[96];
         std::snprintf(shadows, sizeof(shadows), " | Cache %s: %d redrawn %d reused | GPU %.3f ms",
@@ -1295,7 +1328,7 @@ void Application::updateExposureTitle(double now) {
         return;
     }
 
-    char title[368];
+    char title[768];
     const auto& exposure = playerExposure_.selected();
     int written = std::snprintf(title, sizeof(title), "%s | %s %.3f (H %.2f T %.2f F %.2f)",
                                 baseTitle.c_str(), playerExposure_.usesGpu() ? "GPU" : "CPU",

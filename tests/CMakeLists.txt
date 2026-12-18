@@ -85,6 +85,9 @@ add_test(NAME m29_decorated_passages COMMAND museum_v2_geometry
 add_test(NAME m29_imported_models COMMAND obj_mesh_test
     "${CMAKE_SOURCE_DIR}/assets/models/imported" --imported)
 
+add_test(NAME m31c_game_hud COMMAND umbra_checks --m31c-test)
+set_tests_properties(m31c_game_hud PROPERTIES TIMEOUT 45)
+
 add_test(NAME m31b_menu_flow COMMAND umbra_checks --m31b-test)
 set_tests_properties(m31b_menu_flow PROPERTIES TIMEOUT 45)
 

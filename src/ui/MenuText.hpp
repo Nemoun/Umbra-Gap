@@ -23,6 +23,15 @@ inline constexpr std::array<Text, 7> controls{
     L"借助阴影避开守卫，取得青瓷后从西侧撤离。",
     L"返回"
 };
+inline constexpr std::array<Text, 9> objectives{
+    L"穿过庭院，进入博物馆", L"前往修复间", L"在北侧观察室升起展罩", L"等待展罩升起",
+    L"从修复间进入主展厅", L"穿过展厅，前往藏品厅", L"从展柜取出青瓷", L"前往装卸廊", L"抵达西侧出口"};
+inline constexpr std::array<Text, 9> shortGoals{
+    L"进入博物馆", L"前往修复间", L"北侧观察室升罩", L"等待升罩", L"进入主展厅",
+    L"前往藏品厅", L"取出青瓷", L"前往装卸廊", L"抵达西侧出口"};
+inline constexpr std::array<Text, 13> hud{
+    L"安全撤离", L"释放", L"投铃击灯", L"停机", L"升起展罩", L"取出青瓷", L"抓取灯座",
+    L"抓取箱子", L"切换守卫视角", L"监控停机", L"投铃引开守卫", L"用箱子遮挡红光", L"秒"};
 inline constexpr Text title = L"影隙", select = L"选择", confirm = L"确认", quit = L"退出";
 inline constexpr Text on = L"开", off = L"关", back = L"返回";
 inline constexpr std::array extras{title, select, confirm, quit, on, off, back};

@@ -1263,7 +1263,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     if (postProcessing_) {
         auto effects = postEffects_;
         if (scene.look && !look_) effects.bloom = false;
-        postProcess_.present(effects, look_);
+        postProcess_.present(effects, look_, overlay.danger);
     }
 }
 

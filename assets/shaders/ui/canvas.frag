@@ -10,6 +10,11 @@ float ink(float d) {
     return 1.-smoothstep(-aa,aa,d);
 }
 
+float segment(vec2 p, vec2 a, vec2 b) {
+    vec2 d=b-a;
+    return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.));
+}
+
 void main() {
     int mode=int(style.w);
     vec2 p=uv*2.-1.;
@@ -52,6 +57,29 @@ void main() {
         face=mix(face,vec3(1.,.77,.23),1.-smoothstep(.009,.018,abs(cut-.656)));
         c.rgb=mix(vec3(.053,.068,.137),face,fill);
         c.a*=rim;
+    } else if (mode==10) {
+        // A curved terminator sweeps across the lunar disc.
+        float threshold=(2.*style.z-1.)*sqrt(max(0.,.94*.94-p.y*p.y));
+        float lit=smoothstep(-.028,.028,p.x+threshold);
+        c.rgb=mix(vec3(.21,.24,.39),c.rgb,lit);
+        c.rgb=mix(c.rgb,color.rgb,smoothstep(.84,.89,r)*.88);
+        c.a*=ink(r-.94);
+    } else if (mode==11) {
+        float angle=atan(p.x,-p.y)/6.2831853;
+        float turn=fract(angle);
+        c.a*=ink(abs(r-.88)-.076)*step(turn,style.z);
+    } else if (mode==12) {
+        float lid=abs(p.y)+.58*p.x*p.x-.55;
+        c.a*=ink(min(abs(lid)-.085,r-.255));
+    } else if (mode==13) {
+        float d=min(segment(p,vec2(-.7,0),vec2(-.21,.48)),
+                    segment(p,vec2(-.21,.48),vec2(.72,-.56)));
+        c.a*=ink(d-.155)*step(p.x,2.*style.z-1.);
+    } else if (mode==14) {
+        float body=length((p-vec2(0,.17))*vec2(1.,.95))-.63;
+        float neck=max(abs(p.x)-.26,abs(p.y+.53)-.28);
+        float lip=max(abs(p.x)-.38,abs(p.y+.78)-.09);
+        c.a*=ink(min(min(body,neck),lip));
 
     }
     fragmentColor=c;

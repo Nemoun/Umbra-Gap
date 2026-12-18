@@ -77,7 +77,8 @@ PostProcess::PostProcess(const std::filesystem::path& assets)
       bloomStep_(bloomBlur_.uniformLocation("uStep")),
       presentBloom_(present_.uniformLocation("uUseBloom")),
       presentToneMap_(present_.uniformLocation("uToneMap")),
-      presentGrade_(present_.uniformLocation("uGrade")) {
+      presentGrade_(present_.uniformLocation("uGrade")),
+      presentDanger_(present_.uniformLocation("uDanger")) {
     setSamplers(occlusion_, {"uDepth", "uNormal"});
     setSamplers(occlusionBlur_, {"uSource", "uDepth", "uNormal"});
     setSamplers(combine_, {"uDirect", "uAmbient", "uOcclusion", "uDepth", "uNormal"});
@@ -278,7 +279,7 @@ void PostProcess::beginTransparency() const {
     glEnable(GL_DEPTH_TEST);
 }
 
-void PostProcess::present(const PostEffects& effects, const std::optional<RegionLook>& look) const {
+void PostProcess::present(const PostEffects& effects, const std::optional<RegionLook>& look, Vec3 danger) const {
     glDisable(GL_DEPTH_TEST);
     if (effects.bloom) {
         const int quarterWidth = reducedSize(width_, 4);
@@ -305,6 +306,7 @@ void PostProcess::present(const PostEffects& effects, const std::optional<Region
     present_.bind();
     bindTexture(GL_TEXTURE0, compositeColor_);
     bindTexture(GL_TEXTURE1, bloomTargets_[0].texture);
+    glUniform3f(presentDanger_, danger.x/width_, danger.y/height_, danger.z);
     glUniform1i(presentBloom_, effects.bloom);
     glUniform1i(presentToneMap_, effects.toneMapping);
     if (look) glUniform3f(presentGrade_, look->exposure, look->saturation, look->bloom);

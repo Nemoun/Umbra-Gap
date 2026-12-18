@@ -12,7 +12,7 @@ class UiCanvas {
 public:
     using Text = std::wstring_view;
     using Color = std::uint32_t;
-    enum Shape { Rect, Letter, Shade, Moon, Star, Play, Gear, Book, Power, Logo };
+    enum Shape { Rect, Letter, Shade, Moon, Star, Play, Gear, Book, Power, Logo, Phase, Arc, Eye, Tick, Vase };
     explicit UiCanvas(const std::filesystem::path& root);
     ~UiCanvas();
     UiCanvas(const UiCanvas&) = delete;
