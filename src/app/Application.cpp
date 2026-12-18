@@ -18,6 +18,7 @@
 namespace umbra {
 namespace {
 constexpr double fixedStep = 1.0 / 60.0;
+constexpr float lampReach = 6.5f;
 constexpr double maxFrameTime = 0.25;
 constexpr CameraView fixedSceneView{{0.0f, 10.0f, -2.0f}, {1.0f, 0.0f, 0.0f},
                                     {0.0f, 0.0f, -1.0f}, {0.0f, -1.0f, 0.0f}};
@@ -162,6 +163,8 @@ SceneBoxes Application::grayboxCameraBoxes(const SceneBoxes& boxes, const Camera
 
 void Application::resetPlayer() {
     hud_ = {};
+    worldHud_ = {};
+    lastInteraction_.reset();
     caseOpen_ = !world_.definition().caseSwitch;
     caseLiftProgress_ = 1.0f;
 #ifdef UMBRA_TEST_BUILD
@@ -528,21 +531,31 @@ void Application::advance(double elapsed, InputActions actions) {
                                   {to.x,to.y+target.halfSize.y+.37f,to.z});
         };
         if (interactPending_) {
-            const auto device = grab_.held() ? std::nullopt : switchTarget();
-            if (device) {
-                const auto& config = world_.definition().switches[*device];
-                monitorFor(config).suspend(config.seconds);
-                gestureAt(Gesture::Press,config.entity);
-            } else if (!grab_.held() && !caseOpen_ && caseSwitchInReach()) {
-                gestureAt(Gesture::Press,*world_.definition().caseSwitch);
-                caseOpen_ = true;
-                caseLiftStartY_ = world_.transform(ObjectId::DisplayGlass).center.y;
-                caseLiftProgress_ = 0.0f;
-            } else if (!grab_.held() && canCollectExhibit()) {
-                gestureAt(Gesture::Collect,world_.definition().objective);
-                session_.collect();
-            } else {
-                grab_.toggle(world_, collision_, player_.position());
+            if (const auto action = interaction()) {
+                switch (action->kind) {
+                case ActionKind::Shutdown: {
+                    const auto& device = world_.definition().switches[action->deviceIndex];
+                    monitorFor(device).suspend(device.seconds);
+                    gestureAt(Gesture::Press,action->id);
+                    break;
+                }
+                case ActionKind::Lift:
+                    gestureAt(Gesture::Press,action->id);
+                    caseOpen_ = true;
+                    caseLiftStartY_ = world_.transform(ObjectId::DisplayGlass).center.y;
+                    caseLiftProgress_ = 0.0f;
+                    break;
+                case ActionKind::Collect:
+                    gestureAt(Gesture::Collect,action->id);
+                    session_.collect();
+                    break;
+                case ActionKind::Grab:
+                case ActionKind::Release:
+                    grab_.toggle(world_, collision_, player_.position());
+                    break;
+                }
+                lastInteraction_ = action;
+                actionTime_ = session_.elapsed();
             }
             interactPending_ = false;
             nextExposureTitleUpdate_ = 0.0;
@@ -826,11 +839,25 @@ bool Application::caseSwitchInReach() const {
            !collision_.castSegment(hand, target, CollisionMask::Solid, 0, *device);
 }
 
+std::optional<Application::Interaction> Application::interaction() const {
+    if (const auto held = grab_.held()) return Interaction{ActionKind::Release,*held};
+    if (const auto index = switchTarget()) {
+        const auto& device = world_.definition().switches[*index];
+        if (!monitorFor(device).active()) return {};
+        return Interaction{ActionKind::Shutdown,device.entity,*index};
+    }
+    if (!caseOpen_ && caseSwitchInReach()) return Interaction{ActionKind::Lift,*world_.definition().caseSwitch};
+    if (canCollectExhibit()) return Interaction{ActionKind::Collect,world_.definition().objective};
+    if (const auto id = grab_.target(world_,collision_,player_.position())) return Interaction{ActionKind::Grab,*id};
+    return {};
+}
+
 bool Application::canCollectExhibit() const {
     if (!caseOpen_ || caseLiftProgress_ < 1.0f) return false;
-    if (session_.carrying() || !usesSession()) {
-        return false;
-    }
+    return !session_.carrying() && usesSession() && exhibitInReach();
+}
+
+bool Application::exhibitInReach() const {
     const ObjectId exhibit = world_.definition().objective;
     const Vec3 target = world_.transform(exhibit).center;
     const Vec3 player = playerTransform().center;
@@ -882,7 +909,7 @@ SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transfo
     if (guardView_) {
         overlay.viewingGuard = guards_[*guardView_].id();
     }
-    if (usesSession() && session_.playing() && !guardView_) {
+    if (!playingV2() && usesSession() && session_.playing() && !guardView_) {
         const auto held = grab_.held();
         const auto target = held ? held : grab_.target(world_, collision_, player_.position());
         if (target) {
@@ -930,18 +957,53 @@ SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transfo
     return overlay;
 }
 
-std::optional<Vec3> Application::aimedLamp() const {
+std::optional<Vec3> Application::assistedLamp(const CameraView& view, ObjectId* fixture) const {
+    if (grab_.held() || noises_.flying()) return {};
+    const auto feet = player_.position();
+    const auto heading = camera_.horizontalForward();
+    for (const auto& lamp : world_.regionalLights()) {
+        if (!lamp.breakableFixture || !lamp.enabled || lamp.broken) continue;
+        const auto id = *lamp.breakableFixture;
+        const auto target = world_.transform(id).center;
+        const float dx = target.x-feet.x, dz = target.z-feet.z;
+        if (std::hypot(dx,target.y-feet.y-.75f,dz)>lampReach) continue;
+        // A trailing camera can see targets behind the player. Only assist forward throws.
+        if (dx*heading.x+dz*heading.z < .92f*std::hypot(dx,dz)) continue;
+        int width, height;
+        glfwGetFramebufferSize(window_.handle(),&width,&height);
+        if (width<=0 || height<=0) return {};
+        const auto screen = view.project(target,float(width),float(height));
+        if (screen.z<CameraView::nearPlane || std::abs(screen.x-width*.5f)>width*.13f ||
+            screen.y<height*.045f || screen.y>height*.45f) continue;
+        if (collision_.castSegment(view.eye,target,CollisionMask::Sight,0,id,true)) continue;
+
+        // Simulate a private bell with exactly the same launch and swept collisions as Q.
+        NoiseActions preview;
+        preview.throwDecoy(feet,heading,target);
+        while (preview.flying()) {
+            const auto hit = preview.stepDecoy(float(fixedStep),collision_);
+            if (!hit) continue;
+            if (hit->object != id) break;
+            if (fixture) *fixture = id;
+            return target;
+        }
+    }
+    return {};
+}
+
+std::optional<Vec3> Application::aimedLamp(ObjectId* fixture) const {
     if (fixedCamera_ || guardView_) return std::nullopt;
     const auto view = currentView(playerTransform());
+    if (playingV2() && !camera_.firstPerson()) return assistedLamp(view,fixture);
     const Vec3 end{view.eye.x + 13.0f * view.forward.x, view.eye.y + 13.0f * view.forward.y,
                    view.eye.z + 13.0f * view.forward.z};
     const auto hit = collision_.castSegment(view.eye, end, CollisionMask::Solid);
     if (!hit) return std::nullopt;
     const auto target = world_.breakableLampTarget(hit->object);
     const auto feet = player_.position();
-    constexpr float reach = 6.5f;
-    if (!target || std::hypot(target->x - feet.x, target->y - feet.y - 0.75f, target->z - feet.z) > reach)
+    if (!target || std::hypot(target->x - feet.x, target->y - feet.y - 0.75f, target->z - feet.z) > lampReach)
         return std::nullopt;
+    if (fixture) *fixture = hit->object;
     return target;
 }
 
@@ -1041,38 +1103,108 @@ void Application::drawFrame(int width, int height, bool useLighting) {
     if (!view.hidePlayer) renderer_.drawBox(player.center, player.halfSize, player.yaw);
 }
 
+void Application::addInteractionPrompt() {
+    using Icon = WorldHud::Icon;
+    const auto action = interaction();
+    const double elapsed = session_.elapsed()-actionTime_;
+    if (lastInteraction_) {
+        const auto& last = *lastInteraction_;
+        bool nearby = action && action->id == last.id;
+        if (!action) {
+            if (last.kind==ActionKind::Shutdown) nearby = switchTarget()==last.deviceIndex;
+            if (last.kind==ActionKind::Lift) nearby = caseSwitchInReach();
+            if (last.kind==ActionKind::Collect) nearby = exhibitInReach();
+        }
+        if (!nearby || elapsed>=.34) lastInteraction_.reset();
+    }
+
+    const bool press = lastInteraction_ && elapsed<.1;
+    const bool lifting = caseOpen_ && caseLiftProgress_<1 && caseSwitchInReach();
+    if (!action && !lastInteraction_ && !lifting) return;
+    const auto id = lifting ? *world_.definition().caseSwitch :
+                    lastInteraction_ ? lastInteraction_->id : action->id;
+    const auto body = world_.transform(id);
+    auto anchor = body.center;
+    anchor.y += std::min(.62f,body.halfSize.y);
+    if (lifting && !press) {
+        worldHud_.prompt(collision_,anchor,id,Icon::Lift,{},caseLiftProgress_,false);
+    } else if (lastInteraction_ && !press) {
+        worldHud_.prompt(collision_,anchor,id,Icon::Done,{},1,false);
+    } else {
+        const auto kind = press ? lastInteraction_->kind : action->kind;
+        std::wstring_view label;
+        switch (kind) {
+        case ActionKind::Shutdown: label = menuText::hud[3]; break;
+        case ActionKind::Lift: label = menuText::actions[1]; break;
+        case ActionKind::Collect: label = menuText::actions[2]; break;
+        case ActionKind::Grab: label = menuText::actions[0]; break;
+        case ActionKind::Release: label = menuText::hud[1]; break;
+        }
+        worldHud_.prompt(collision_,anchor,id,Icon::Use,label,press ? 1.f : 0.f,kind==ActionKind::Release);
+    }
+}
+
 void Application::drawGameHud(int width, int height) {
-    // Keep contextual actions available until M31d anchors them to scene objects.
+    using Icon = WorldHud::Icon;
     const auto& labels = menuText::hud;
-    const auto held = grab_.held();
-    const auto device = switchTarget();
-    const auto target = grab_.target(world_,collision_,player_.position());
-    const bool lamp = !held && aimedLamp().has_value();
-    std::wstring prompt;
-    if (guardView_) prompt = L"Tab  " + std::wstring(labels[8]);
-    else if (held) prompt = L"E  " + std::wstring(labels[1]);
-    else if (device && monitorFor(world_.definition().switches[*device]).active())
-        prompt = L"E  " + std::wstring(labels[3]);
-    else if (!caseOpen_ && caseSwitchInReach()) prompt = L"E  " + std::wstring(labels[4]);
-    else if (canCollectExhibit()) prompt = L"E  " + std::wstring(labels[5]);
-    else if (target) prompt = L"E  " + std::wstring(labels[*target == ObjectId::LampStand ? 6 : 7]);
-    else if (lamp) prompt = L"Q  " + std::wstring(labels[2]);
+    ObjectId fixture{};
+    const auto lamp = !grab_.held() && !guardView_ ? aimedLamp(&fixture) : std::nullopt;
+    std::wstring hint;
+    if (guardView_) hint = L"Tab  " + std::wstring(labels[8]);
     else if (const auto region = world_.region()) {
-        if (region->name == "D") {
-            for (const auto& monitor : monitors_) {
-                if (monitor.remaining() > 0)
-                    prompt = std::wstring(labels[9]) + L"  " + std::to_wstring(int(std::ceil(monitor.remaining()))) +
-                             std::wstring(labels[12]);
+        if (region->name == "I" && player_.position().x > 4 && !grab_.held())
+            hint = labels[11];
+    }
+    worldHud_.begin(width,height,settings_.hudScale,currentView(playerTransform()),hud_.feedback(settings_),
+                    session_.elapsed(),showDebug_,!hint.empty());
+    if (!guardView_) {
+        addInteractionPrompt();
+        if (lamp) {
+            if (camera_.firstPerson())
+                worldHud_.prompt(collision_,*lamp,fixture,Icon::Aim,menuText::actions[3],0,false);
+            else
+                worldHud_.lampLock(*lamp,menuText::actions[3]);
+        } else if (!grab_.held() && !noises_.flying() && world_.region() && world_.region()->name.rfind("A",0)==0) {
+            // A-L01 is a hint only. Throwing a bell never requires standing at this rail.
+            constexpr auto railId = static_cast<ObjectId>(1243);
+            const auto& boxes = world_.boxes();
+            const auto rail = std::find_if(boxes.begin(),boxes.end(),
+                [](const SceneBox& box) { return box.id==railId; });
+            const auto feet = player_.position();
+            if (rail!=boxes.end() && std::abs(feet.x-rail->transform.center.x)<rail->transform.halfSize.x &&
+                std::abs(feet.z-rail->transform.center.z)<2.5f &&
+                std::none_of(guards_.begin(),guards_.end(),[](const GuardAI& guard) {
+                    return guard.id()==103 && guard.activity()!=GuardActivity::Patrol;
+                })) {
+                auto anchor = rail->transform.center;
+                anchor.y += rail->transform.halfSize.y;
+                worldHud_.prompt(collision_,anchor,railId,Icon::Aim,menuText::actions[4],0,false);
             }
-        } else if (region->name == "A" && player_.position().x > 2.4f) {
-            prompt = L"Q  " + std::wstring(labels[10]);
-        } else if (region->name == "I" && player_.position().x > 4) {
-            prompt = labels[11];
         }
     }
-    hud_.draw(canvas_,width,height,settings_.hudScale,playerExposure_.selected().total(),prompt,showDebug_);
+    for (const auto& device : world_.definition().switches) {
+        const auto& monitor = monitorFor(device);
+        if (monitor.remaining()>0)
+            worldHud_.timer(collision_,monitor.definition().position,monitor.remaining(),device.seconds);
+    }
+    for (const auto& guard : guards_) {
+        if (guardView_ && guard.id()==guards_[*guardView_].id()) continue;
+        const auto head = guard.eye();
+        const auto activity = guard.activity();
+        worldHud_.threat(collision_,guard.id(),head,guard.seesPlayer(),
+                         activity==GuardActivity::Investigate || activity==GuardActivity::Search,guard.alert());
+    }
+    for (const auto& monitor : monitors_) {
+        const auto& points = monitor.points();
+        const bool watching = monitor.active() &&
+            std::find(points.begin(),points.end(),ScanPoint::Visible)!=points.end();
+        worldHud_.threat(collision_,monitor.definition().id,monitor.definition().position,
+                         watching,false,monitor.alert(),true);
+    }
+    worldHud_.draw(canvas_);
+    hud_.draw(canvas_,width,height,settings_.hudScale,playerExposure_.selected().total(),hint,showDebug_);
     if (camera_.firstPerson() && !guardView_ && !fixedCamera_ && !showShadowDepth_)
-        panel_.drawReticle(width,height,lamp);
+        panel_.drawReticle(width,height,lamp.has_value());
 }
 
 void Application::drawSessionPanel(int width, int height) {

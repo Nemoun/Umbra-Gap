@@ -125,9 +125,9 @@ Vec3 normalized(Vec3 value) {
 }
 
 using Matrix4 = std::array<float, 16>;
-constexpr float cameraFocal = 1.73f;
-constexpr float cameraNear = 0.10f;
-constexpr float cameraFar = 100.0f;
+constexpr float cameraFocal = CameraView::focal;
+constexpr float cameraNear = CameraView::nearPlane;
+constexpr float cameraFar = CameraView::farPlane;
 
 Matrix4 viewProjection(const CameraView& view, float aspect, float focal,
                        float nearPlane, float farPlane) {

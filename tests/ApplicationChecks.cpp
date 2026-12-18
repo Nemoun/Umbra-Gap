@@ -453,7 +453,244 @@ void Application::verifyMilestone31c() {
     require(!glGetError(),"M31c final GL error");
 }
 
+void Application::verifyMilestone31d() {
+    using Icon = WorldHud::Icon;
+    const auto require = [](bool ok, const char* error) {
+        if (!ok) throw std::runtime_error(error);
+    };
+    const auto find = [&](Icon icon) -> const WorldHud::Item* {
+        for (const auto& entry : worldHud_.items()) if (entry.icon==icon) return &entry;
+        return nullptr;
+    };
+    const auto window = window_.handle();
+    glfwSetWindowAttrib(window,GLFW_DECORATED,GLFW_FALSE);
+    const auto capture = [&](const char* name, int w=1280, int h=720) {
+        glfwSetWindowSize(window,w,h);
+        glfwPollEvents();
+        int width,height;
+        glfwGetFramebufferSize(window,&width,&height);
+        require(width==w && height==h,"M31d framebuffer size");
+        drawScreen(w,h);
+        if (name) {
+            std::vector<unsigned char> pixels(w*h*4);
+            glReadPixels(0,0,w,h,GL_BGRA,GL_UNSIGNED_BYTE,pixels.data());
+            saveFrame(name,w,h,pixels);
+        }
+        require(!glGetError(),"M31d GL error");
+    };
+    InputActions enter,use,reset,bell,overhead,first,guard;
+    enter.confirm = use.interact = reset.resetScene = bell.throwDecoy = true;
+    overhead.toggleFixedCamera = first.togglePerspective = guard.guardView = true;
+    const auto wait = [&](int count) {
+        for (int i=0; i<count; ++i) advance(fixedStep,{});
+    };
+    const auto place = [&](Vec3 feet, float yaw) {
+        player_.spawn(feet,yaw);
+        camera_ = {};
+        camera_.face(yaw);
+        world_.updateRegion(feet);
+        playerExposure_ = {};
+        wait(1);
+    };
+    advance(fixedStep,enter);
+    advance(fixedStep,enter);
+    wait(1);
+    capture(nullptr);
+    require(worldHud_.items().empty(),"M31d patrol should have no markers");
+
+    place({35.5f,0,-15.1f},0);
+    wait(12);
+    capture("world-switch.bmp");
+    require(find(Icon::Use) && find(Icon::Use)->label==menuText::hud[3],"M31d shutdown action");
+    advance(fixedStep,use);
+    capture(nullptr);
+    require(find(Icon::Use) && find(Icon::Use)->value>0,"M31d missing key press");
+    wait(9);
+    capture("world-offline.bmp");
+    require(find(Icon::Done) && find(Icon::Timer) && find(Icon::Timer)->seconds==6,
+            "M31d shutdown confirmation or timer");
+    wait(102);
+    capture("world-timer.bmp");
+    require(!find(Icon::Done) && !find(Icon::Use) && find(Icon::Timer) &&
+            std::abs(find(Icon::Timer)->value-monitors_[0].remaining()/6)<.0001f,"M31d timer mismatch");
+    wait(252);
+    capture(nullptr);
+    require(monitors_[0].active() && !find(Icon::Timer) && find(Icon::Use),"M31d timer expiry");
+    advance(fixedStep,use);
+    advance(fixedStep,reset);
+    capture(nullptr);
+    require(!find(Icon::Timer) && !find(Icon::Done),"M31d reset stale feedback");
+
+    place({29.8f,0,-42.5f},-1.5707963f);
+    capture("world-console.bmp",960,540);
+    require(find(Icon::Use) && find(Icon::Use)->label==menuText::actions[1],"M31d lift action");
+    advance(fixedStep,use);
+    wait(36);
+    capture("world-lift.bmp",1920,1080);
+    require(find(Icon::Lift) && find(Icon::Lift)->value==caseLiftProgress_,"M31d animation progress");
+    wait(40);
+    capture(nullptr);
+    require(!find(Icon::Lift) && !find(Icon::Use),"M31d stale lift");
+    place({22.75f,0,-42.5f},1.5707963f);
+    wait(12);
+    capture("world-take.bmp");
+    require(find(Icon::Use) && find(Icon::Use)->label==menuText::actions[2],"M31d collection");
+    advance(fixedStep,use);
+    wait(10);
+    capture(nullptr);
+    require(session_.carrying() && find(Icon::Done),"M31d pickup feedback");
+
+    place({28,0,-52.25f},3.1415926f);
+    wait(12);
+    capture("world-grab.bmp");
+    require(find(Icon::Use) && find(Icon::Use)->label==menuText::actions[0],"M31d grab");
+    advance(fixedStep,use);
+    wait(28);
+    capture("world-drag.bmp");
+    require(find(Icon::Use) && find(Icon::Use)->drag && grab_.held(),"M31d drag direction");
+    advance(fixedStep,overhead);
+    capture("world-top.bmp");
+    require(find(Icon::Use) && find(Icon::Use)->drag,"M31d overhead cutaway");
+    advance(fixedStep,guard);
+    capture(nullptr);
+    require(!find(Icon::Use),"M31d guard view has player input");
+    advance(fixedStep,first);
+    capture("world-first.bmp");
+    require(find(Icon::Use) && find(Icon::Use)->drag,"M31d first person");
+    advance(fixedStep,use);
+    place({24.5f,0,-47.6f},0);
+    capture(nullptr);
+    require(!find(Icon::Use) && !find(Icon::Done),"M31d stale after moving away");
+
+    advance(fixedStep,reset);
+    const Vec3 aimFeet{35.25f,0,-30.6f};
+    place(aimFeet,0);
+    const auto& lights = world_.regionalLights();
+    const auto light = std::find_if(lights.begin(),lights.end(),
+        [](const auto& entry) { return entry.breakableFixture.has_value(); });
+    require(light!=lights.end(),"M31d missing lamp");
+    const auto target = world_.transform(*light->breakableFixture).center;
+    const float dx = target.x-aimFeet.x, dz = target.z-aimFeet.z;
+    const auto bulb = *light->breakableFixture;
+    const float lampYaw = std::atan2(dx,-dz);
+    camera_.face(lampYaw+.13f);
+    wait(15);
+    capture("world-assist.bmp",1920,1080);
+    require(aimedLamp() && find(Icon::Lock) && find(Icon::Aim),"M31d third person lamp lock");
+    const auto lockedView = currentView(playerTransform());
+    const auto screen = lockedView.project(target,1280,720);
+    require(std::abs(find(Icon::Lock)->x-screen.x)<.01f && std::abs(find(Icon::Lock)->y-screen.y)<.01f,
+            "M31d diamond not on lamp");
+    camera_.face(lampYaw+.9f);
+    require(!aimedLamp(),"M31d assisted throw outside cone");
+    camera_.face(lampYaw);
+    camera_.orbit(0,190);
+    require(!aimedLamp(),"M31d offscreen lamp locked");
+    camera_.orbit(0,-190);
+    advance(fixedStep,overhead);
+    require(!aimedLamp(),"M31d overhead lamp lock");
+    advance(fixedStep,overhead);
+    advance(fixedStep,guard);
+    require(!aimedLamp(),"M31d guard lamp lock");
+    advance(fixedStep,reset);
+    place({35.25f,0,-33.4f},lampYaw);
+    require(!assistedLamp(lockedView,nullptr),"M31d assisted throw beyond reach");
+
+    place(aimFeet,lampYaw);
+    const auto original = world_.transform(ObjectId::Crate);
+    world_.setTransform(ObjectId::Crate,{{35.125f,2.43f,-28.875f},{.32f,.10f,.08f}});
+    require(!collision_.castSegment(lockedView.eye,target,CollisionMask::Sight) &&
+            !assistedLamp(lockedView,nullptr),"M31d blocked arc locked");
+    world_.setTransform(ObjectId::Crate,{{35.125f,2.8f,-28.875f},{1,.15f,.08f}});
+    require(collision_.castSegment(lockedView.eye,target,CollisionMask::Sight).has_value() &&
+            !assistedLamp(lockedView,nullptr),"M31d occluded lamp locked");
+    world_.setTransform(ObjectId::Crate,original);
+    camera_.face(lampYaw+.13f);
+    require(aimedLamp().has_value(),"M31d no lock after obstruction cleared");
+    advance(fixedStep,bell);
+    require(noises_.flying() && !aimedLamp() && world_.breakableLampTarget(bulb),
+            "M31d lamp broke before impact or stale lock");
+    for (int i=0;i<70 && noises_.flying();++i) wait(1);
+    capture("world-assist-hit.bmp");
+    require(!noises_.flying() && !world_.breakableLampTarget(bulb) && !find(Icon::Lock) &&
+            !find(Icon::Aim),"M31d assisted throw missed or stale prompt");
+    advance(fixedStep,reset);
+    place(aimFeet,lampYaw);
+    require(aimedLamp().has_value(),"M31d reset did not restore lamp");
+    auto aim = first;
+    aim.lookY = (-std::atan2(target.y-1.3f,std::hypot(dx,dz))-.22f)/.003f;
+    advance(fixedStep,aim);
+    capture("world-aim.bmp");
+    require(aimedLamp() && find(Icon::Aim),"M31d work lamp prompt");
+    advance(fixedStep,reset);
+    place({5,0,-3.55f},std::atan2(-1.65f,3.85f));
+    capture("world-bell.bmp");
+    require(find(Icon::Aim) && find(Icon::Aim)->label==menuText::actions[4],"M31d rail prompt");
+    advance(fixedStep,bell);
+    wait(58);
+    capture("world-turn.bmp");
+    require(!find(Icon::Aim),"M31d throw hint obscures investigation");
+    camera_.face(.47f);
+    capture("world-investigate.bmp");
+    require(guards_[3].investigatingDecoy() && find(Icon::Question),"M31d investigation icon");
+    advance(fixedStep,reset);
+    place({9.8f,0,-9.95f},0);
+    wait(8);
+    capture("world-eye.bmp");
+    require(guards_[3].seesPlayer() && find(Icon::Eye),"M31d watch icon");
+    advance(fixedStep,first);
+    camera_.face(2.5f);
+    capture("world-edge.bmp");
+    require(find(Icon::Edge),"M31d edge threat");
+    advance(fixedStep,first);
+    camera_.face(0);
+    for (int i=0; i<220 && guards_[3].alert()<.8f; ++i) wait(1);
+    capture("world-danger.bmp",2560,1440);
+    require(find(Icon::Danger) && find(Icon::Danger)->value==guards_[3].alert(),"M31d high alert");
+
+    // Exercise visibility and placement with exact camera-space positions.
+    SceneBoxes boxes;
+    CollisionWorld collision(boxes);
+    CameraView view{{0,1,0},{1,0,0},{0,1,0},{0,0,-1}};
+    const auto begin = [&](double t) { worldHud_.begin(1280,720,100,view,{},t,false,false); };
+    begin(0);
+    worldHud_.threat(collision,1,{0,2,-16},true,false,.4f);
+    require(find(Icon::Eye),"M31d far guard");
+    const float farRadius = find(Icon::Eye)->halfWidth;
+    begin(0);
+    worldHud_.threat(collision,1,{0,2,-5},true,false,.4f);
+    require(find(Icon::Eye) && find(Icon::Eye)->halfWidth>farRadius,"M31d guard distance scaling");
+    worldHud_.threat(collision,2,{0,2,-5},true,false,.9f);
+    require(find(Icon::Eye) && find(Icon::Danger) &&
+            std::abs(find(Icon::Eye)->y-find(Icon::Danger)->y)>52,"M31d overlapping markers");
+    boxes.push_back({ObjectId::ThinWall,{{0,1,-2},{1,2,.1f}},1});
+    begin(0);
+    worldHud_.threat(collision,1,{0,2,-5},true,false,.4f);
+    worldHud_.prompt(collision,{0,1,-5},ObjectId::Crate,Icon::Use,L"E",0,false);
+    worldHud_.timer(collision,{0,1,-5},4,6);
+    require(worldHud_.items().empty(),"M31d wall penetration");
+    boxes.clear();
+    for (float side : {-1.f,1.f}) {
+        begin(0);
+        worldHud_.threat(collision,3,{side*6,1,-1},false,true,0);
+        require(!find(Icon::Edge),"M31d harmless offscreen investigation");
+        worldHud_.threat(collision,3,{side*6,1,-1},true,false,.4f);
+        require(find(Icon::Edge) && (find(Icon::Edge)->x-640)*side>550 &&
+                std::cos(find(Icon::Edge)->angle)*side>0,"M31d edge direction");
+        begin(.12);
+        worldHud_.threat(collision,3,{side*6,1,-1},false,false,.3f);
+        require(find(Icon::Edge) && std::abs(find(Icon::Edge)->alpha-.5f)<.01f,"M31d edge fade");
+        begin(.3);
+        worldHud_.threat(collision,3,{side*6,1,-1},false,false,.2f);
+        require(!find(Icon::Edge),"M31d stale threat");
+    }
+}
+
 void Application::runChecks() {
+    if (mode_ == RunMode::Milestone31dTest) {
+        verifyMilestone31d();
+        return;
+    }
     if (mode_ == RunMode::Milestone31cTest) {
         verifyMilestone31c();
         return;

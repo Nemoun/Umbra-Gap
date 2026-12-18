@@ -80,6 +80,13 @@ void main() {
         float neck=max(abs(p.x)-.26,abs(p.y+.53)-.28);
         float lip=max(abs(p.x)-.38,abs(p.y+.78)-.09);
         c.a*=ink(min(min(body,neck),lip));
+    } else if (mode==15) {
+        vec2 axis=vec2(cos(style.z),sin(style.z));
+        vec2 q=vec2(dot(p,axis),dot(p,vec2(-axis.y,axis.x)));
+        float chevron=segment(vec2(q.x,abs(q.y)),vec2(-.36,.58),vec2(.4,0));
+        c.a*=ink(chevron-.20);
+    } else if (mode==16) {
+        c.a*=ink(abs(abs(p.x)+abs(p.y)-.81)-mix(.16,.082,style.z));
 
     }
     fragmentColor=c;

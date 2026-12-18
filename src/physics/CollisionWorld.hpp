@@ -26,7 +26,8 @@ public:
     float limitBoxTrack(ObjectId id, float dx, std::optional<ObjectId> linked = std::nullopt) const;
     std::optional<SegmentHit> castSegment(Vec3 start, Vec3 end, CollisionMask mask,
                                          float padding = 0.0f,
-                                         std::optional<ObjectId> ignored = std::nullopt) const;
+                                         std::optional<ObjectId> ignored = std::nullopt,
+                                         bool cameraCutaway = false) const;
 
 private:
     const SceneBoxes& boxes_;

@@ -32,6 +32,7 @@ inline constexpr std::array<Text, 9> shortGoals{
 inline constexpr std::array<Text, 13> hud{
     L"安全撤离", L"释放", L"投铃击灯", L"停机", L"升起展罩", L"取出青瓷", L"抓取灯座",
     L"抓取箱子", L"切换守卫视角", L"监控停机", L"投铃引开守卫", L"用箱子遮挡红光", L"秒"};
+inline constexpr std::array<Text, 5> actions{L"抓取",L"升罩",L"取走",L"击灯",L"投铃"};
 inline constexpr Text title = L"影隙", select = L"选择", confirm = L"确认", quit = L"退出";
 inline constexpr Text on = L"开", off = L"关", back = L"返回";
 inline constexpr std::array extras{title, select, confirm, quit, on, off, back};

@@ -6,11 +6,14 @@ namespace umbra {
 class CollisionWorld;
 
 struct CameraView {
+    static constexpr float focal = 1.73f, nearPlane = .10f, farPlane = 100.f;
     Vec3 eye;
     Vec3 right;
     Vec3 up;
     Vec3 forward;
     bool hidePlayer = false;
+    // Top-left screen coordinates and signed depth along the view direction.
+    Vec3 project(Vec3 point, float width, float height) const;
 };
 
 class ThirdPersonCamera {

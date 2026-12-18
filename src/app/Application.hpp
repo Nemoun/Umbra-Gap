@@ -13,6 +13,7 @@
 #include "../ui/SessionPanel.hpp"
 #include "../ui/TitleMenu.hpp"
 #include "../ui/GameHud.hpp"
+#include "../ui/WorldHud.hpp"
 
 namespace umbra {
 enum class RunMode {
@@ -22,7 +23,7 @@ enum class RunMode {
     Milestone6Test, Milestone7Test, Milestone8Test, Milestone9Test, Milestone10Test, Milestone11Test,
     Milestone12Test, Milestone13Test, Milestone14Test, Milestone15Test, Milestone16Test, Milestone17Test,
     Milestone18Test, Milestone19Test, Milestone20Test, Milestone22Test, Milestone23Test, Milestone24Test, Milestone27bTest,
-    Milestone28Test, Milestone30Test, Milestone31aTest, Milestone31bTest, Milestone31cTest
+    Milestone28Test, Milestone30Test, Milestone31aTest, Milestone31bTest, Milestone31cTest, Milestone31dTest
 #endif
 };
 
@@ -84,6 +85,7 @@ private:
     void verifyMilestone31a();
     void verifyMilestone31b();
     void verifyMilestone31c();
+    void verifyMilestone31d();
 #endif
     Transform playerTransform() const;
     void updateGuards(const StepSounds& sounds);
@@ -96,7 +98,9 @@ private:
 #else
     static constexpr bool playingV2() { return true; }
 #endif
-    std::optional<Vec3> aimedLamp() const;
+    std::optional<Vec3> assistedLamp(const CameraView& view, ObjectId* fixture) const;
+    std::optional<Vec3> aimedLamp(ObjectId* fixture = nullptr) const;
+    void addInteractionPrompt();
     CameraView currentView(const Transform& player) const;
     bool caseSwitchInReach() const;
     bool caseOpen_ = false;
@@ -139,6 +143,17 @@ private:
     SessionPanel debugPanel_{assetRoot_, canvas_};
     TitleMenu titleMenu_;
     GameHud hud_;
+    WorldHud worldHud_;
+    enum class ActionKind { Shutdown, Lift, Collect, Grab, Release };
+    struct Interaction {
+        ActionKind kind;
+        ObjectId id;
+        std::size_t deviceIndex = 0;
+    };
+    std::optional<Interaction> interaction() const;
+    bool exhibitInReach() const;
+    std::optional<Interaction> lastInteraction_;
+    double actionTime_ = 0;
     Settings settings_;
     std::filesystem::path settingsFile_;
     int windowX_ = 0, windowY_ = 0, windowWidth_ = 960, windowHeight_ = 540;

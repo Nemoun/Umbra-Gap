@@ -243,10 +243,12 @@ float CollisionWorld::limitBoxTrack(ObjectId id, float dx, std::optional<ObjectI
 }
 
 std::optional<SegmentHit> CollisionWorld::castSegment(Vec3 start, Vec3 end, CollisionMask mask,
-                                                       float padding, std::optional<ObjectId> ignored) const {
+                                                       float padding, std::optional<ObjectId> ignored, bool cameraCutaway) const {
     const Vec3 delta = subtract(end, start);
     std::optional<SegmentHit> nearest;
     for (const SceneBox& box : boxes_) {
+        if (cameraCutaway && box.cutawayAbove &&
+            start.y >= box.transform.center.y-box.transform.halfSize.y) continue;
         if (!matchesMask(box.collision, mask) || box.id == ignored) {
             continue;
         }

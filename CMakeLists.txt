@@ -26,6 +26,7 @@ add_library(umbra_common STATIC
     src/scene/CharacterMotion.cpp
     src/scene/World.cpp
     src/ui/GameHud.cpp
+    src/ui/WorldHud.cpp
     src/ui/UiCanvas.cpp
     src/ui/TitleMenu.cpp
     src/ui/SessionPanel.cpp)

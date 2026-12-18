@@ -6,6 +6,15 @@
 #include <cmath>
 
 namespace umbra {
+Vec3 CameraView::project(Vec3 point, float width, float height) const {
+    const auto dot = [&](Vec3 axis) {
+        return (point.x-eye.x)*axis.x + (point.y-eye.y)*axis.y + (point.z-eye.z)*axis.z;
+    };
+    const float depth = dot(forward);
+    const float factor = .5f*height*focal/std::max(depth,nearPlane);
+    return {width*.5f+factor*dot(right), height*.5f-factor*dot(up), depth};
+}
+
 void ThirdPersonCamera::orbit(float deltaX, float deltaY) {
     constexpr float radiansPerPixel = 0.003f;
     constexpr float fullTurn = 6.2831853f;
