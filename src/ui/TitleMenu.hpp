@@ -11,7 +11,7 @@ class Renderer;
 class TitleMenu {
 public:
     enum class Action { None, Start, Quit, Changed, Resume, Restart, ReturnHome };
-    enum class Page { Home, Settings, Controls, Briefing, Pause, Result };
+    enum class Page { Home, Settings, Controls, Briefing, Pause, Result, Environment };
     Action update(float dt, const InputActions& input, Settings& settings);
     void draw(UiCanvas& canvas, Renderer& renderer, int width, int height, const Settings& options,
               const GameSession& session);
@@ -37,7 +37,7 @@ private:
     int selected_ = 0;
     int pressedRow_ = -1;
     float time_ = 0, press_ = 0;
-    std::array<float,12> focus_{1,0,0,0,0};
+    std::array<float,13> focus_{1,0,0,0,0};
     std::vector<GuardAI> guards_;
     CharacterMotion playerMotion_, guardMotion_;
 };

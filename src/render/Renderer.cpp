@@ -203,6 +203,15 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       depthShader_(assetRoot / "shaders/forward/cube.vert", assetRoot / "shaders/shadow/depth.frag"),
       debugShader_(assetRoot / "shaders/shadow/debug.vert", assetRoot / "shaders/shadow/debug.frag"),
       vaseShader_(assetRoot / "shaders/ui/vase.vert", assetRoot / "shaders/ui/vase.frag"),
+      environmentShader_(assetRoot / "shaders/forward/environment.vert", assetRoot / "shaders/forward/environment.frag"),
+      envMatrix_(environmentShader_.uniformLocation("uMatrix")),
+      envRight_(environmentShader_.uniformLocation("uRight")),
+      envUp_(environmentShader_.uniformLocation("uUp")),
+      envClock_(environmentShader_.uniformLocation("uTime")),
+      envOrigin_(environmentShader_.uniformLocation("uOrigin")),
+      envKind_(environmentShader_.uniformLocation("uKind")),
+      envDepth_(environmentShader_.uniformLocation("uDepth")),
+      envClip_(environmentShader_.uniformLocation("uClip")),
       lightProbePass_(assetRoot),
       volumetricPass_(assetRoot),
       postProcess_(assetRoot),
@@ -708,6 +717,72 @@ void Renderer::drawDecorations(const SceneBoxes& boxes, const CameraView& view, 
     glUniform1i(finishLocation_, -1);
     glDisable(GL_CULL_FACE);
     glUniform1i(decoratingLocation_,GL_FALSE);
+}
+
+void Renderer::drawEnvironment(const SceneOverlay& overlay, const CameraView& view, float aspect,
+                               const SceneBoxes& surfaces) const {
+    const auto& fx = overlay.environment;
+    if (!fx.moths && !fx.fireflies && !fx.leaves && !fx.dust && !fx.fountain) return;
+    enum Kind { Moth, Firefly, Dust, Leaf, Mist, Drop, Ripple };
+    bool started = false;
+    const auto emit = [&](Kind kind, Vec3 p, int count, float radius, float parameter = 0.f) {
+        const float dx = p.x-view.eye.x, dz = p.z-view.eye.z;
+        if (dx*dx+dz*dz > 24*24 || !intersectsCamera({p,{radius,radius,radius}},view,aspect)) return;
+        if (!started) {
+            // Detach before sampling. Soft particles compare against opaque depth without writing it.
+            glFramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,0,0);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D,postProcess_.sceneDepth());
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+            glDisable(GL_CULL_FACE);
+            glBindVertexArray(vertexArray_);
+            environmentShader_.bind();
+            glUniform1i(envDepth_,0);
+            glUniform2f(envClip_,cameraNear,cameraFar);
+            const auto matrix = viewProjection(view,aspect,cameraFocal,cameraNear,cameraFar);
+            glUniformMatrix4fv(envMatrix_,1,GL_FALSE,matrix.data());
+            setVector(envRight_,view.right);
+            setVector(envUp_,view.up);
+            glUniform1f(envClock_,overlay.waterTime);
+            started = true;
+        }
+        glUniform4f(envOrigin_,p.x,p.y,p.z,parameter);
+        glUniform1i(envKind_,kind);
+        glDrawArraysInstanced(GL_TRIANGLE_STRIP,0,4,count);
+    };
+    for (const auto& light : *overlay.environmentLights) {
+        if (!light.enabled || light.broken || light.directional) continue;
+        const bool lantern = light.id>=312 && light.id<=315;
+        if (fx.moths && (lantern || light.breakableFixture)) emit(Moth,light.position,3,1);
+        if (fx.dust && (!light.wallLamp || wallLamp_)) {
+            const auto& p = light.position;
+            emit(Dust,{p.x,p.y*.56f,p.z+(lantern ? .85f : 0.f)},
+                 light.wallLamp ? 18 : lantern ? 44 : 84,2.6f,light.wallLamp ? 1.f : 0.f);
+        }
+    }
+    if (fx.fireflies) {
+        emit(Firefly,{4.4f,1.18f,-18.8f},9,2.6f);
+        emit(Firefly,{6.65f,1,-22.6f},7,2.6f);
+    }
+    if (fx.leaves) {
+        for (float x : {-28.f,-21.f,-14.f,-6.f})
+            emit(Leaf,{x,1.6f,-4.3f},5,3.5f);
+        emit(Leaf,{3.1f,1.6f,-19.5f},4,3.5f);
+    }
+    if (fx.fountain) {
+        for (const auto& box : surfaces) {
+            if (!box.decoration || !box.decoration->fountainWater) continue;
+            const auto& pose = box.transform;
+            for (Kind kind : {Mist,Drop,Ripple})
+                emit(kind,pose.center,kind==Mist ? 28 : kind==Drop ? 56 : 14,1.2f,pose.yaw);
+        }
+    }
+    if (started) {
+        glDisable(GL_BLEND);
+        glBindTexture(GL_TEXTURE_2D,0);
+        glFramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,postProcess_.sceneDepth(),0);
+    }
 }
 
 void Renderer::drawFountainWater(const SceneBoxes& boxes, const CameraView& view, float aspect, float waterTime) const {
@@ -1261,6 +1336,8 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     drawGlass(surfaces, view, static_cast<float>(width)/height);
     if (overlay.particles) drawParticles(*overlay.particles, view);
     if (postProcessing_) {
+        if (overlay.environmentLights && look_ && decorationBatch_ != 0)
+            drawEnvironment(overlay,view,static_cast<float>(width)/height,surfaces);
         auto effects = postEffects_;
         if (scene.look && !look_) effects.bloom = false;
         postProcess_.present(effects, look_, overlay.danger);

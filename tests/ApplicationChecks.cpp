@@ -879,7 +879,189 @@ void Application::verifyMilestone31e() {
     require(glfwWindowShouldClose(window),"M31e quit");
 }
 
+void Application::verifyMilestone32a() {
+    const auto require = [](bool ok, const char* error) {
+        if (!ok) throw std::runtime_error(error);
+    };
+    constexpr int w = 1920, h = 1080;
+    auto window = window_.handle();
+    glfwSetWindowAttrib(window,GLFW_DECORATED,GLFW_FALSE);
+    glfwSetWindowSize(window,w,h);
+    glfwPollEvents();
+    int width,height;
+    glfwGetFramebufferSize(window,&width,&height);
+    require(width==w && height==h,"M32a framebuffer");
+    const auto read = [&](const char* file) {
+        std::vector<unsigned char> image(w*h*4);
+        glReadPixels(0,0,w,h,GL_BGRA,GL_UNSIGNED_BYTE,image.data());
+        if (file) saveFrame(file,w,h,image);
+        require(!glGetError(),"M32a GL error");
+        return image;
+    };
+    InputActions enter,down,esc,reset;
+    enter.confirm = esc.pause = reset.resetScene = true;
+    down.menuStep = 1;
+    const auto select = [&](int n) {
+        for (int i=0; i<n; ++i) advance(fixedStep,down);
+        advance(fixedStep,enter);
+    };
+    settingsFile_ = std::filesystem::current_path()/"m32a-test"/"settings.json";
+    select(1);
+    drawScreen(w,h);
+    read("fx-settings.bmp");
+    select(11);
+    drawScreen(w,h);
+    read("fx-menu.bmp");
+    for (int i=0; i<5; ++i) select(i ? 1 : 0);
+    const auto saved = Settings::load(settingsFile_).environment;
+    require(!titleMenu_.saveFailed && !saved.moths && !saved.fireflies && !saved.dust &&
+            !saved.leaves && !saved.fountain,"M32a settings persistence");
+    select(1);
+    advance(fixedStep,esc);
+    require(titleMenu_.home(),"M32a nested back");
+    InputActions up;
+    up.menuStep = -1;
+    advance(fixedStep,up);
+    select(0);
+    select(0);
+    require(session_.playing(),"M32a start");
+    EnvironmentOptions off{false,false,false,false,false};
+    auto& fx = settings_.environment;
+    struct Shot {
+        const char* name;
+        Vec3 feet;
+        float yaw, pitch;
+        bool EnvironmentOptions::*flag;
+    };
+    const Shot shots[]{
+        {"moths",{-26.9f,0,-4.3f},0,-.25f,&EnvironmentOptions::moths},
+        {"dust",{-20.1f,0,-3.12f},0,.11f,&EnvironmentOptions::dust},
+        {"leaves",{-29.2f,0,-4.25f},1.57f,.04f,&EnvironmentOptions::leaves},
+        {"garden",{8.1f,0,-17.9f},-1.12f,.10f,&EnvironmentOptions::fireflies},
+        {"fountain",{-24.1f,0,-3.75f},3.14159f,.26f,&EnvironmentOptions::fountain}
+    };
+    const auto place = [&](const Shot& shot) {
+        player_.spawn(shot.feet,shot.yaw);
+        world_.updateRegion(shot.feet);
+        camera_ = {};
+        camera_.togglePerspective();
+        camera_.face(shot.yaw);
+        camera_.orbit(0,(shot.pitch-.22f)/.003f);
+        playerExposure_ = {};
+    };
+    const auto changed = [](const auto& a, const auto& b) {
+        int n = 0;
+        for (std::size_t i=0; i<a.size(); i+=4)
+            if (std::abs(int(a[i+1])-b[i+1])>4) ++n;
+        return n;
+    };
+    for (const auto& shot : shots) {
+        place(shot);
+        fx = off;
+        drawFrame(w,h);
+        drawFrame(w,h);
+        const auto before = read(nullptr);
+        fx.*shot.flag = true;
+        drawFrame(w,h);
+        const auto enabled = read(nullptr);
+        fx = off;
+        drawFrame(w,h);
+        const auto restored = read(nullptr);
+        std::printf("%s: %d pixels, residual %d\n",shot.name,changed(before,enabled),changed(before,restored));
+        require(changed(before,enabled)>30 && before==restored,"M32a toggle or stale frame");
+        session_.step(.55,shot.feet,world_.definition().exit,0,{});
+        drawFrame(w,h);
+        const auto later = read(nullptr);
+        fx.*shot.flag = true;
+        drawFrame(w,h);
+        const auto moving = read(nullptr);
+        int motion = 0;
+        for (std::size_t i=1; i<before.size(); i+=4) {
+            const int delta = int(moving[i])-later[i] - (int(enabled[i])-before[i]);
+            motion += std::abs(delta)>4;
+        }
+        require(motion>30,"M32a stationary particles");
+        session_.restart();
+        fx = {};
+        drawFrame(w,h);
+        const auto all = read(("fx-"+std::string(shot.name)+".bmp").c_str());
+        advance(fixedStep,esc);
+        advance(.1,{});
+        drawFrame(w,h);
+        require(all==read(nullptr),"M32a paused drift");
+        advance(fixedStep,esc);
+    }
+    const Shot workshop{"workshop",{35.25f,0,-30.6f},-3.07f,-.50f,&EnvironmentOptions::moths};
+    place(workshop);
+    const auto& lights = world_.regionalLights();
+    const auto lamp = std::find_if(lights.begin(),lights.end(),[](const SceneLight& l) {
+        return l.breakableFixture.has_value();
+    });
+    require(lamp!=lights.end(),"M32a work light");
+    const auto compareMoths = [&]() {
+        fx = off;
+        drawFrame(w,h);
+        const auto before = read(nullptr);
+        fx.moths = true;
+        drawFrame(w,h);
+        return changed(before,read(nullptr));
+    };
+    require(compareMoths()>30,"M32a missing work lamp moths");
+    require(world_.breakLight(*lamp->breakableFixture) && compareMoths()==0,"M32a moths at broken light");
+    advance(fixedStep,reset);
+    place(workshop);
+    require(compareMoths()>30,"M32a restart did not restore moths");
+    fx = {};
+    const auto& pool = shots[4];
+    for (int i=0; i<16; ++i) {
+        const float angle = i*6.2831853f/16;
+        auto shot = pool;
+        shot.feet = {-24.1f-1.44f*std::sin(angle),0,-1.4f+1.44f*std::cos(angle)};
+        shot.yaw = angle;
+        shot.pitch = .49f;
+        place(shot);
+        drawFrame(w,h);
+        read(i%4 ? nullptr : ("fx-rim-"+std::to_string(i)+".bmp").c_str());
+    }
+    place(pool);
+    drawFrame(w,h);
+    const auto first = read(nullptr);
+    for (int i=0; i<35; ++i) advance(fixedStep,{});
+    drawFrame(w,h);
+    require(changed(first,read(nullptr))>100,"M32a frozen water");
+    advance(fixedStep,reset);
+    place(pool);
+    drawFrame(w,h);
+    require(first==read(nullptr),"M32a reset");
+    if (!GetEnvironmentVariableW(L"UMBRA_TEST_FX_BENCH",nullptr,0)) return;
+    std::ofstream csv("fx-timings.csv");
+    csv << "shot,round,mode,frame_ms\n";
+    for (const auto& shot : shots) {
+        place(shot);
+        for (int round=0; round<3; ++round) {
+            for (int j=0; j<3; ++j) {
+                const int mode = (round+j)%3;
+                fx = mode==2 ? EnvironmentOptions{} : off;
+                if (mode==1) fx.*shot.flag = true;
+                for (int i=-15; i<120; ++i) {
+                    session_.step(fixedStep,shot.feet,world_.definition().exit,0,{});
+                    const double start = glfwGetTime();
+                    drawFrame(w,h);
+                    glFinish();
+                    if (i>=0) csv << shot.name << ',' << round << ',' << mode << ','
+                                  << (glfwGetTime()-start)*1000 << '\n';
+                }
+                session_.restart();
+            }
+        }
+    }
+}
+
 void Application::runChecks() {
+    if (mode_ == RunMode::Milestone32aTest) {
+        verifyMilestone32a();
+        return;
+    }
     if (mode_ == RunMode::Milestone31eTest) {
         verifyMilestone31e();
         return;

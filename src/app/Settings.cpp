@@ -7,7 +7,8 @@
 #include <fstream>
 
 namespace umbra {
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Settings, ambientOcclusion, bloom, volumetric,
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(EnvironmentOptions, moths, fireflies, dust, leaves, fountain)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Settings, environment, ambientOcclusion, bloom, volumetric,
     outline, fullscreen, sound, vignette, shake, sensitivity, hudScale)
 
 std::filesystem::path Settings::localPath() {

@@ -21,6 +21,7 @@ std::set<wchar_t> repertoire() {
     };
     collect(menuText::home);
     collect(menuText::settings);
+    collect(menuText::environmentItems);
     collect(menuText::pauseItems);
     collect(menuText::mission);
     collect(menuText::objectives);

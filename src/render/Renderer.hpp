@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ArtAssets.hpp"
+#include "../app/Settings.hpp"
 #include "../gameplay/NoiseActions.hpp"
 #include "LightProbePass.hpp"
 #include "PostProcess.hpp"
@@ -29,6 +30,8 @@ struct SceneOverlay {
     bool presentation = false;
     bool frameDisplayCover = false;
     float waterTime = 0;
+    const std::vector<SceneLight>* environmentLights = nullptr;
+    EnvironmentOptions environment;
     Vec3 danger{}; // screen offset in pixels and vignette strength
 };
 
@@ -108,6 +111,8 @@ private:
     void drawOptic(const SceneLight& light, bool handheld) const;
     void drawCharacter(Vec3 feet, float yaw, float height, CharacterPose pose, bool guard) const;
     void prepareGeometry(int width, int height, const CameraView& view, bool hdr) const;
+    void drawEnvironment(const SceneOverlay& overlay, const CameraView& view, float aspect,
+                         const SceneBoxes& surfaces) const;
     void drawParticles(const std::vector<EventParticle>& particles, const CameraView& view) const;
     void drawOpaqueBoxes(const SceneBoxes& boxes, float eyeHeight, bool frameDisplayCover = false) const;
     void drawGlass(const SceneBoxes& boxes, const CameraView& view, float aspect) const;
@@ -134,6 +139,8 @@ private:
     ShaderProgram depthShader_;
     ShaderProgram debugShader_;
     ShaderProgram vaseShader_;
+    ShaderProgram environmentShader_;
+    int envMatrix_, envRight_, envUp_, envClock_, envOrigin_, envKind_, envDepth_, envClip_;
     ShadowPass shadowPass_;
 #ifdef UMBRA_TEST_BUILD
     ShadowPass artMoonShadow_{1, 2048};

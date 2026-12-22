@@ -3,7 +3,12 @@
 #include <filesystem>
 
 namespace umbra {
+struct EnvironmentOptions {
+    bool moths = true, fireflies = true, dust = true, leaves = true, fountain = true;
+};
+
 struct Settings {
+    EnvironmentOptions environment;
     bool ambientOcclusion = true, bloom = true, volumetric = true, outline = true;
     bool fullscreen = false, sound = true, vignette = true, shake = true;
     int sensitivity = 100, hudScale = 100;

@@ -9,6 +9,9 @@
 namespace umbra {
 namespace {
 constexpr unsigned ink = 0x10172e, gold = 0xffc857, cream = 0xfff1ce, mint = 0x65d6bb;
+bool isCompact(TitleMenu::Page page) {
+    return page == TitleMenu::Page::Settings || page == TitleMenu::Page::Environment;
+}
 struct Layout {
     float w, h, x, y;
     Layout(float aspect, TitleMenu::Page page) {
@@ -16,13 +19,14 @@ struct Layout {
         w = h*aspect;
         x = std::min(w*.43f, 365.f + std::max(0.f,w-1920.f)*.15f);
         y = (h-1080)*.5f;
-        if (page == TitleMenu::Page::Pause || page == TitleMenu::Page::Settings ||
+        if (page == TitleMenu::Page::Pause || isCompact(page) ||
             page == TitleMenu::Page::Briefing || page == TitleMenu::Page::Result) x = w/2;
         if (page == TitleMenu::Page::Controls) x = std::max(382.f,x);
     }
 };
 float rowY(TitleMenu::Page page, int i) {
-    if (page == TitleMenu::Page::Settings) return 178+i*68;
+    if (page == TitleMenu::Page::Settings) return 161+i*62;
+    if (page == TitleMenu::Page::Environment) return 308+i*92;
     if (page == TitleMenu::Page::Pause) return 316+i*107;
     if (page == TitleMenu::Page::Result) return 653+i*107;
     if (page == TitleMenu::Page::Briefing) return 840;
@@ -30,11 +34,16 @@ float rowY(TitleMenu::Page page, int i) {
     return 488.f+i*109;
 }
 int rows(TitleMenu::Page page) {
+    if (page == TitleMenu::Page::Environment) return int(menuText::environmentItems.size());
     if (page == TitleMenu::Page::Settings) return int(menuText::settings.size());
     if (page == TitleMenu::Page::Pause) return int(menuText::pauseItems.size());
     if (page == TitleMenu::Page::Result) return 3;
     return page == TitleMenu::Page::Home ? 4 : 1;
 }
+constexpr bool EnvironmentOptions::*environmentFlags[] = {
+    &EnvironmentOptions::moths, &EnvironmentOptions::fireflies, &EnvironmentOptions::dust,
+    &EnvironmentOptions::leaves, &EnvironmentOptions::fountain
+};
 constexpr bool Settings::*flags[] = {
     &Settings::ambientOcclusion, &Settings::bloom, &Settings::volumetric, &Settings::outline,
     &Settings::fullscreen, nullptr, nullptr, &Settings::sound, &Settings::vignette, &Settings::shake
@@ -72,7 +81,7 @@ void TitleMenu::animate(float dt) {
 }
 
 void TitleMenu::open(Page page, int selected) {
-    if (page == Page::Settings || page == Page::Controls) parent_ = page_;
+    if ((page == Page::Settings && page_ != Page::Environment) || page == Page::Controls) parent_ = page_;
     page_ = page;
     selected_ = selected;
     pressedRow_ = -1;
@@ -93,6 +102,10 @@ TitleMenu::Action TitleMenu::update(float dt, const InputActions& input, Setting
     const Layout layout(input.aspect, page_);
     const int count = rows(page_);
     const auto leave = [&]() {
+        if (page_ == Page::Environment) {
+            open(Page::Settings,11);
+            return;
+        }
         const int row = page_ == Page::Settings ? 1 : 2;
         open(parent_, row + (parent_ == Page::Pause ? 1 : 0));
     };
@@ -111,9 +124,9 @@ TitleMenu::Action TitleMenu::update(float dt, const InputActions& input, Setting
         const float y = input.pointerY*layout.h-layout.y;
         for (int i=0; i<count; ++i) {
             const float scale = 1+.04f*focus_[i];
-            const bool compact = page_ == Page::Settings;
+            const bool compact = isCompact(page_);
             if (std::abs(x) < (compact ? 303 : 202)*scale &&
-                std::abs(y-rowY(page_,i)) < (compact ? 27 : 41)) {
+                std::abs(y-rowY(page_,i)) < (compact ? (page_ == Page::Environment ? 26 : 23) : 41)) {
                 selected_ = i;
                 hovered = i;
             }
@@ -126,7 +139,8 @@ TitleMenu::Action TitleMenu::update(float dt, const InputActions& input, Setting
     const bool clicked = pressed && !input.mouseDown;
     if (!input.mouseDown) pressedRow_ = -1;
     if (pressed || input.confirm) press_ = .11f;
-    const bool changing = page_ == Page::Settings && selected_ < 10 && input.adjust;
+    const bool environment = page_ == Page::Environment;
+    const bool changing = (environment ? selected_ < count-1 : page_ == Page::Settings && selected_ < 10) && input.adjust;
     if (!clicked && !input.confirm && !changing) return Action::None;
     if (briefing()) return Action::Start;
     if (page_ == Page::Result)
@@ -140,8 +154,13 @@ TitleMenu::Action TitleMenu::update(float dt, const InputActions& input, Setting
         if (selected_ == 4) return Action::ReturnHome;
         if (selected_ == 5) return Action::Quit;
         open(selected_ == 2 ? Page::Settings : Page::Controls);
-    } else if (page_ == Page::Controls || selected_ == 11) {
+    } else if (page_ == Page::Controls || selected_ == count-1) {
         leave();
+    } else if (environment) {
+        settings.environment.*environmentFlags[selected_] ^= true;
+        return Action::Changed;
+    } else if (selected_ == 11) {
+        open(Page::Environment);
     } else {
         const float relativeX = input.pointerX*layout.w-layout.x;
         const bool decrease = clicked && relativeX >= 85 && relativeX < 173;
@@ -165,7 +184,8 @@ void TitleMenu::draw(UiCanvas& ui, Renderer& renderer, int width, int height, co
     const Layout l(float(width)/height,page_);
     const float cx = l.x, dy = l.y;
     ui.begin(l.w,l.h);
-    const bool compact = page_ == Page::Settings;
+    const bool compact = isCompact(page_);
+    const bool environment = page_ == Page::Environment;
     const float opacity = briefing() ? push() : 1;
     if (home() || page_ == Page::Controls)
         ui.box(0,0,l.w,l.h,std::min(l.w,cx+760),ink,.99f,U::Shade);
@@ -235,8 +255,8 @@ void TitleMenu::draw(UiCanvas& ui, Renderer& renderer, int width, int height, co
             ui.text(values[i],x,dy+498,std::min(38.f,184.f/ui.measure(values[i],1)),accent,0,true);
         }
     } else if (compact || page_ == Page::Pause) {
-        const float y = compact ? 106 : 206;
-        ui.text(compact ? menuText::home[1] : mission[7],cx,dy+y,64,cream,7,true);
+        const float y = compact && !environment ? 92 : 206;
+        ui.text(environment ? settings[11] : compact ? menuText::home[1] : mission[7],cx,dy+y,64,cream,7,true);
         for (int side : {-1,1}) star(cx+side*205,y-24,24,1);
     } else {
         drawHeading(ui,cx,dy,crestY);
@@ -246,7 +266,7 @@ void TitleMenu::draw(UiCanvas& ui, Renderer& renderer, int width, int height, co
         const float focus = focus_[i], half = (compact ? 303 : 202)*(1+.04f*focus);
         const float y = dy+rowY(page_,i)+(selected_==i ? press_*44 : 0);
         const bool active = i==selected_;
-        const float h = compact ? 26 : 41;
+        const float h = compact ? (environment ? 26 : 23) : 41;
         ui.box(cx-half-4,y-h-4,2*half+8,2*h+15,19,ink);
         ui.box(cx-half,y-h,2*half,2*h+6,15,active ? 0xc47d29 : 0x9897ad);
         ui.box(cx-half,y-h,2*half,2*h,15,active ? gold : cream);
@@ -259,18 +279,18 @@ void TitleMenu::draw(UiCanvas& ui, Renderer& renderer, int width, int height, co
             ui.box(cx-149,y-20,40,40,0,ink,1,U::Shape(int(U::Play)+i));
             ui.box(cx-87,y-19,2,38,1,ink,.24f);
             ui.text(menuText::home[i],cx+33,y+13,34,ink,6,true);
-        } else if (compact && i<10) {
-            ui.text(settings[i],cx-257,y+10,28,ink,2);
-            ui.box(cx+85,y-21,176,42,14,ink);
-            if (flags[i]) {
-                const bool enabled = options.*flags[i];
+        } else if (compact && i<(environment ? count-1 : 10)) {
+            ui.text(environment ? environmentItems[i] : settings[i],cx-257,y+10,28,ink,2);
+            ui.box(cx+85,y-19,176,38,13,ink);
+            if (environment || flags[i]) {
+                const bool enabled = environment ? options.environment.*environmentFlags[i] : options.*flags[i];
                 ui.text(enabled ? on : off,cx+173,y+10,26,enabled?mint:cream,0,true);
             } else {
                 const int value = i==5 ? options.sensitivity : options.hudScale;
                 ui.text(L"< "+std::to_wstring(value)+L"% >",cx+173,y+10,25,mint,0,true);
             }
         } else {
-            const Text label = briefing() ? mission[4] : compact ? settings[i] :
+            const Text label = briefing() ? mission[4] : environment ? environmentItems[i] : compact ? settings[i] :
                                page_ == Page::Pause ? pauseItems[i] :
                                page_ == Page::Result ? (i ? pauseItems[i+3] :
                                    results[session.state()==SessionState::Escaped ? 3 : 2]) : back;

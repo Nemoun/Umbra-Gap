@@ -877,6 +877,10 @@ SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transfo
         overlay.danger = hud_.feedback(settings_);
     overlay.waterTime = static_cast<float>(session_.elapsed());
     overlay.particles = &particles_.active();
+    if (playingV2()) {
+        overlay.environmentLights = &world_.regionalLights();
+        overlay.environment = settings_.environment;
+    }
     overlay.playerPose = playerMotion_.pose();
     for (const auto& motion : guardMotions_) overlay.guardPoses.push_back(motion.pose());
     const auto line = [&](Vec3 a, Vec3 b, float thickness) {
@@ -1064,6 +1068,8 @@ void Application::drawTitleScene(int width, int height) {
     SceneOverlay overlay;
     overlay.presentation = true;
     overlay.waterTime = t;
+    overlay.environmentLights = &world_.regionalLights();
+    overlay.environment = settings_.environment;
     overlay.playerPose = titleMenu_.playerPose();
     overlay.guardPoses.push_back(titleMenu_.guardPose());
     const auto boxes = grayboxCameraBoxes(scene.boxes, view, static_cast<float>(width)/height);
