@@ -129,6 +129,7 @@ void Application::verifyMilestone31a() {
     if (!titleMenu_.briefing() || session_.playing() || session_.elapsed())
         throw std::runtime_error("Missing mission briefing");
     advance(fixedStep,enter);
+    advance(fixedStep,enter); // Skip camera sequence.
     if (!session_.playing() || session_.elapsed()) throw std::runtime_error("Title start failed");
     capture("started.bmp",960,540);
 }
@@ -186,6 +187,7 @@ void Application::verifyMilestone31b() {
     capture("mission1440.bmp",2560,1440);
     require(!session_.elapsed() && !session_.playing() && !session_.alerts(), "M31b briefing advanced clock");
     select(0);
+    advance(fixedStep,enter); // Skip camera sequence.
     require(restarted(), "M31b initial spawn");
     wait(30);
     advance(fixedStep,esc);
@@ -252,6 +254,7 @@ void Application::verifyMilestone31b() {
     select(0);
     require(titleMenu_.briefing(), "M31b missing second briefing");
     select(0);
+    advance(fixedStep,enter); // Skip camera sequence.
     require(restarted(), "M31b second spawn");
     advance(fixedStep,esc);
     select(5);
@@ -268,6 +271,7 @@ void Application::verifyMilestone31c() {
     enter.confirm = debug.toggleDebug = probes.toggleExposure = cache.toggleShadowCaching = reset.resetScene = true;
     advance(fixedStep,enter);
     advance(fixedStep,enter);
+    advance(fixedStep,enter); // Skip camera sequence.
     advance(fixedStep,{});
     const auto capture = [&](const char* file, int w, int h) {
         glfwSetWindowSize(window,w,h);
@@ -494,6 +498,7 @@ void Application::verifyMilestone31d() {
     };
     advance(fixedStep,enter);
     advance(fixedStep,enter);
+    advance(fixedStep,enter); // Skip camera sequence.
     wait(1);
     capture(nullptr);
     require(worldHud_.items().empty(),"M31d patrol should have no markers");
@@ -763,6 +768,7 @@ void Application::verifyMilestone31e() {
     wait(60);
     capture("briefing");
     advance(fixedStep,enter);
+    advance(fixedStep,enter); // Skip camera sequence.
     wait(45);
     capture("play");
     const double time = session_.elapsed();
@@ -851,11 +857,13 @@ void Application::verifyMilestone31e() {
     require(session_.state()==SessionState::Title && !session_.detections(),"M31e return home");
     advance(fixedStep,enter);
     advance(fixedStep,enter);
+    advance(fixedStep,enter); // Skip camera sequence.
     const auto finish = [&]() {
         session_.step(137.0,playerTransform().center,exit,0,{});
         session_.collect();
         place({exit.center.x,0,exit.center.z});
         wait(20);
+        advance(fixedStep,enter); // Skip camera sequence.
         require(session_.state()==SessionState::Escaped && shouldQuit(quit),"M31e extraction");
     };
     finish();
@@ -874,6 +882,7 @@ void Application::verifyMilestone31e() {
     require(session_.state()==SessionState::Title,"M31e portrait click");
     advance(fixedStep,enter);
     advance(fixedStep,enter);
+    advance(fixedStep,enter); // Skip camera sequence.
     session_.step(1,exit.center,exit,1,guard);
     click(2,2560,1440);
     require(glfwWindowShouldClose(window),"M31e quit");
@@ -924,6 +933,7 @@ void Application::verifyMilestone32a() {
     advance(fixedStep,up);
     select(0);
     select(0);
+    advance(fixedStep,enter); // Skip camera sequence.
     require(session_.playing(),"M32a start");
     EnvironmentOptions off{false,false,false,false,false,false,false,false,false,false,false};
     auto& fx = settings_.environment;
@@ -1102,6 +1112,7 @@ void Application::verifyMilestone32b() {
     auto& fx = settings_.environment;
     settingsFile_ = std::filesystem::current_path()/"m32b-test"/"settings.json";
     wait(2,enter);
+    advance(fixedStep,enter); // Skip camera sequence.
     wait(1,esc);
     wait(2,down);
     wait(1,enter);
@@ -1273,6 +1284,7 @@ void Application::verifyMilestone32c() {
     };
     settingsFile_ = std::filesystem::current_path()/"m32c-test"/"settings.json";
     wait(2,enter);
+    advance(fixedStep,enter); // Skip camera sequence.
     wait(1,esc);
     wait(2,down);
     wait(1,enter);
@@ -1442,7 +1454,152 @@ void Application::verifyMilestone32c() {
     }
 }
 
+void Application::verifyMilestone32d() {
+    const auto require = [](bool ok, const char* error) {
+        if (!ok) throw std::runtime_error(error);
+    };
+    constexpr int w = 1920, h = 1080;
+    auto window = window_.handle();
+    glfwSetWindowAttrib(window,GLFW_DECORATED,GLFW_FALSE);
+    glfwSetWindowSize(window,w,h);
+    glfwPollEvents();
+    const auto capture = [&](std::string name) {
+        drawScreen(w,h);
+        std::vector<unsigned char> pixels(w*h*4);
+        glReadPixels(0,0,w,h,GL_BGRA,GL_UNSIGNED_BYTE,pixels.data());
+        saveFrame(("film-"+name+".bmp").c_str(),w,h,pixels);
+        require(!glGetError(),"M32d rendering");
+    };
+    InputActions enter,down,esc,reset,move;
+    enter.confirm = esc.pause = reset.resetScene = move.interact = move.throwDecoy = true;
+    down.menuStep = 1;
+    move.forward = 1;
+    move.lookX = 80;
+    const auto wait = [&](int ticks, InputActions action = {}) {
+        for (int i=0; i<ticks; ++i) advance(fixedStep,action);
+    };
+    const auto home = [&]() {
+        wait(1,esc);
+        wait(4,down);
+        wait(1,enter);
+        require(session_.state()==SessionState::Title && !sequence_.active(),"M32d home");
+    };
+    const auto view = [&]() { return sequence_.view(currentView(playerTransform())); };
+    const auto spawn = player_.position(), patrol = guards_[1].position();
+    std::ofstream timings;
+    if (GetEnvironmentVariableW(L"UMBRA_TEST_FILM_BENCH",nullptr,0))
+        timings.open("film-timings.csv");
+    const auto benchmark = [&](const char* name, int frames) {
+        if (!timings.is_open()) return;
+        const auto saved = sequence_;
+        for (int round=0; round<3; ++round) {
+            for (int j=0; j<2; ++j) {
+                const bool enabled = (round+j)%2;
+                sequence_ = enabled ? saved : CameraSequence{};
+                for (int i=-16; i<frames; ++i) {
+                    const double start = glfwGetTime();
+                    if (i>=0 && enabled) sequence_.advance(fixedStep,false);
+                    drawScreen(w,h);
+                    glFinish();
+                    const double ms = (glfwGetTime()-start)*1000;
+                    if (i>=0) timings << name << ',' << round << ',' << enabled << ',' << ms << '\n';
+                }
+            }
+        }
+        sequence_ = saved;
+    };
+    const auto normal = currentView(playerTransform());
+    wait(2,enter);
+    benchmark("opening",384);
+    auto previous = view();
+    for (int i=0; i<384; ++i) {
+        require(sequence_.active(),"M32d short opening");
+        if (i%48==0 || i==383) capture(std::to_string(i));
+        if (i==90) {
+            wait(1,esc);
+            wait(60);
+            require(session_.state()==SessionState::Paused && view().eye.x==previous.eye.x,"M32d pause");
+            wait(1,esc);
+        }
+        wait(1,move);
+        const auto now = view();
+        require(!collision_.castSegment(previous.eye,now.eye,CollisionMask::Camera,.14f),"M32d path clipped");
+        require(std::hypot(now.eye.x-previous.eye.x,now.eye.z-previous.eye.z)<.08f &&
+                std::abs(now.forward.z-previous.forward.z)<.03f,"M32d discontinuity");
+        previous = now;
+    }
+    require(!sequence_.active() && !session_.elapsed() && !session_.alerts() &&
+            guards_[1].position().x==patrol.x && guards_[1].position().z==patrol.z &&
+            player_.position().x==spawn.x && player_.position().z==spawn.z &&
+            view().eye.x==normal.eye.x && view().lens==normal.lens,"M32d handoff");
+    capture("play");
+    wait(1,move);
+    require(session_.elapsed()>0,"M32d controls");
+    home();
+    wait(2,enter);
+    wait(30);
+    wait(1,enter);
+    require(!sequence_.active() && !session_.elapsed(),"M32d skip");
+    wait(1,reset);
+    require(!sequence_.active(),"M32d reset");
+    const auto exit = world_.definition().exit;
+    session_.step(fixedStep,spawn,exit,1,DetectionSource{DetectionKind::Guard,100});
+    wait(1,enter);
+    require(session_.playing() && !sequence_.active(),"M32d retry");
+    const auto finish = [&]() {
+        session_.collect();
+        player_.spawn({exit.center.x,0,exit.center.z},-1.57f);
+        camera_.face(-1.57f);
+        world_.updateRegion(player_.position());
+        wait(1);
+        require(session_.state()==SessionState::Escaped,"M32d extraction");
+    };
+    finish();
+    require(sequence_.active(),"M32d no departure");
+    const double time = session_.elapsed();
+    const auto rank = session_.rank();
+    benchmark("departure",96);
+    wait(48);
+    capture("exit");
+    wait(49);
+    require(!sequence_.active() && session_.elapsed()==time && session_.rank()==rank &&
+            view().lens<normal.lens,"M32d result");
+    capture("result");
+    wait(1,enter);
+    require(session_.playing() && !sequence_.active(),"M32d replay");
+    finish();
+    wait(1,enter);
+    require(!sequence_.active() && session_.state()==SessionState::Escaped,"M32d exit skip");
+    wait(1,enter);
+    home();
+    settingsFile_ = std::filesystem::current_path()/"m32d-test"/"settings.json";
+    wait(1,down);
+    wait(1,enter);
+    wait(11,down);
+    wait(1,enter);
+    wait(11,down);
+    wait(20);
+    capture("menu");
+    wait(1,enter);
+    require(!settings_.environment.opening && settings_.environment.departure,"M32d independent switches");
+    wait(1,down);
+    wait(1,enter);
+    const auto saved = Settings::load(settingsFile_).environment;
+    require(!saved.opening && !saved.departure && saved.exhibitGlow,"M32d settings");
+    wait(2,esc);
+    down.menuStep = -1;
+    wait(1,down);
+    wait(2,enter);
+    require(session_.playing() && !sequence_.active(),"M32d opening off");
+    finish();
+    require(!sequence_.active(),"M32d departure off");
+}
+
 void Application::runChecks() {
+    if (mode_ == RunMode::Milestone32dTest) {
+        verifyMilestone32d();
+        return;
+    }
     if (mode_ == RunMode::Milestone32cTest) {
         verifyMilestone32c();
         return;
@@ -1590,6 +1747,7 @@ void Application::verifyMilestone30() {
     start.confirm = true;
     advance(fixedStep,start);
     advance(fixedStep,start);
+    advance(fixedStep,start); // Skip opening.
     const Vec3 sideLight = {4,2,3};
     const auto upright = playerProbePoints(playerTransform(),sideLight);
     InputActions low;
@@ -1770,6 +1928,7 @@ void Application::verifyMilestone27b() {
     start.confirm = true;
     advance(fixedStep, start);
     advance(fixedStep, start);
+    advance(fixedStep,start); // Skip opening.
     require(guards_.size() == 5 && guards_.front().id() == 100 && world_.definition().guards.front().hearingDistance == 0,
             "wrong guard setup");
     require(!world_.breakLight(ObjectId::LampHead), "protected lamp can be broken");

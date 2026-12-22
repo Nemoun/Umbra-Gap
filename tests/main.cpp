@@ -27,7 +27,8 @@ int main(int argc, char** argv) {
                                         std::string_view(argv[1]) == "--m31e-test" ||
                                         std::string_view(argv[1]) == "--m32a-test" ||
                                         std::string_view(argv[1]) == "--m32b-test" ||
-                                        std::string_view(argv[1]) == "--m32c-test");
+                                        std::string_view(argv[1]) == "--m32c-test" ||
+                                        std::string_view(argv[1]) == "--m32d-test");
     std::optional<umbra::GrayboxOptions> graybox;
     if (argc >= 2 && std::string_view(argv[1]) == "--graybox") {
         graybox.emplace();
@@ -110,8 +111,10 @@ int main(int argc, char** argv) {
         mode = umbra::RunMode::Milestone32bTest;
     } else if (argc == 2 && std::string_view(argv[1]) == "--m32c-test") {
         mode = umbra::RunMode::Milestone32cTest;
+    } else if (argc == 2 && std::string_view(argv[1]) == "--m32d-test") {
+        mode = umbra::RunMode::Milestone32dTest;
     } else {
-        std::fprintf(stderr, "Usage: umbra_checks [--graybox [--spawn REGION] [--debug-unlock] | --smoke-test | --m2-test through --m20-test | --m22-test | --m23-test | --m24-test | --m27b-test | --m28-test | --m30-test | --m31a-test | --m31b-test | --m31c-test | --m31d-test | --m31e-test | --m32a-test | --m32b-test | --m32c-test | --validate-level FILE AREA]\n");
+        std::fprintf(stderr, "Usage: umbra_checks [--graybox [--spawn REGION] [--debug-unlock] | --smoke-test | --m2-test through --m20-test | --m22-test | --m23-test | --m24-test | --m27b-test | --m28-test | --m30-test | --m31a-test | --m31b-test | --m31c-test | --m31d-test | --m31e-test | --m32a-test | --m32b-test | --m32c-test | --m32d-test | --validate-level FILE AREA]\n");
         return 2;
     }
     try {

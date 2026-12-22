@@ -26,7 +26,7 @@ struct Layout {
 };
 float rowY(TitleMenu::Page page, int i) {
     if (page == TitleMenu::Page::Settings) return 161+i*62;
-    if (page == TitleMenu::Page::Environment) return 171+i*67;
+    if (page == TitleMenu::Page::Environment) return 155+i*59;
     if (page == TitleMenu::Page::Pause) return 316+i*107;
     if (page == TitleMenu::Page::Result) return 653+i*107;
     if (page == TitleMenu::Page::Briefing) return 840;
@@ -44,7 +44,8 @@ constexpr bool EnvironmentOptions::*environmentFlags[] = {
     &EnvironmentOptions::moths, &EnvironmentOptions::fireflies, &EnvironmentOptions::dust,
     &EnvironmentOptions::leaves, &EnvironmentOptions::fountain,
     &EnvironmentOptions::wind, &EnvironmentOptions::scatter, &EnvironmentOptions::dragDust,
-    &EnvironmentOptions::grading, &EnvironmentOptions::moonDust, &EnvironmentOptions::exhibitGlow
+    &EnvironmentOptions::grading, &EnvironmentOptions::moonDust, &EnvironmentOptions::exhibitGlow,
+    &EnvironmentOptions::opening, &EnvironmentOptions::departure
 };
 constexpr bool Settings::*flags[] = {
     &Settings::ambientOcclusion, &Settings::bloom, &Settings::volumetric, &Settings::outline,
@@ -128,7 +129,7 @@ TitleMenu::Action TitleMenu::update(float dt, const InputActions& input, Setting
             const float scale = 1+.04f*focus_[i];
             const bool compact = isCompact(page_);
             if (std::abs(x) < (compact ? 303 : 202)*scale &&
-                std::abs(y-rowY(page_,i)) < (compact ? 23 : 41)) {
+                std::abs(y-rowY(page_,i)) < (page_ == Page::Environment ? 21 : compact ? 23 : 41)) {
                 selected_ = i;
                 hovered = i;
             }
@@ -268,7 +269,7 @@ void TitleMenu::draw(UiCanvas& ui, Renderer& renderer, int width, int height, co
         const float focus = focus_[i], half = (compact ? 303 : 202)*(1+.04f*focus);
         const float y = dy+rowY(page_,i)+(selected_==i ? press_*44 : 0);
         const bool active = i==selected_;
-        const float h = compact ? 23 : 41;
+        const float h = environment ? 21 : compact ? 23 : 41;
         ui.box(cx-half-4,y-h-4,2*half+8,2*h+15,19,ink);
         ui.box(cx-half,y-h,2*half,2*h+6,15,active ? 0xc47d29 : 0x9897ad);
         ui.box(cx-half,y-h,2*half,2*h,15,active ? gold : cream);

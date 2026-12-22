@@ -37,7 +37,7 @@ private:
     int selected_ = 0;
     int pressedRow_ = -1;
     float time_ = 0, press_ = 0;
-    std::array<float,13> focus_{1,0,0,0,0};
+    std::array<float,14> focus_{1,0,0,0,0};
     std::vector<GuardAI> guards_;
     CharacterMotion playerMotion_, guardMotion_;
 };

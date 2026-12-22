@@ -11,7 +11,7 @@ Vec3 CameraView::project(Vec3 point, float width, float height) const {
         return (point.x-eye.x)*axis.x + (point.y-eye.y)*axis.y + (point.z-eye.z)*axis.z;
     };
     const float depth = dot(forward);
-    const float factor = .5f*height*focal/std::max(depth,nearPlane);
+    const float factor = .5f*height*lens/std::max(depth,nearPlane);
     return {width*.5f+factor*dot(right), height*.5f-factor*dot(up), depth};
 }
 
@@ -28,7 +28,11 @@ Vec3 ThirdPersonCamera::horizontalForward() const {
 }
 
 CameraView ThirdPersonCamera::basis(float pitch) const {
-    const Vec3 heading = horizontalForward();
+    return CameraView::oriented(yaw_, pitch);
+}
+
+CameraView CameraView::oriented(float yaw, float pitch) {
+    const Vec3 heading{std::sin(yaw), 0, -std::cos(yaw)};
     const float sinPitch = std::sin(pitch);
     const float cosPitch = std::cos(pitch);
     return {{}, {-heading.z, 0.0f, heading.x},

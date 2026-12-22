@@ -162,6 +162,7 @@ SceneBoxes Application::grayboxCameraBoxes(const SceneBoxes& boxes, const Camera
 }
 
 void Application::resetPlayer() {
+    sequence_ = {};
     hud_ = {};
     worldHud_ = {};
     lastInteraction_.reset();
@@ -245,6 +246,10 @@ void Application::run() {
             advance(fixedStep, start);
             drawScreen(width, height);
             advance(fixedStep, start);
+            if (sequence_.active()) {
+                drawScreen(width, height);
+                advance(fixedStep, start);
+            }
             advance(fixedStep, {});
             drawFrame(width, height);
             glFinish();
@@ -280,7 +285,7 @@ void Application::run() {
 
         const double now = glfwGetTime();
         advance(now - lastTime, actions);
-        input.captureCursor(session_.playing());
+        input.captureCursor(session_.playing() && !sequence_.active());
         lastTime = now;
         glfwGetFramebufferSize(window, &width, &height);
         if (width <= 0 || height <= 0) continue;
@@ -298,6 +303,12 @@ bool Application::shouldQuit(const InputActions& actions) const {
 void Application::advance(double elapsed, InputActions actions) {
     const auto state = session_.state();
     bool returnHome = false;
+    if (sequence_.active() && state != SessionState::Paused) {
+        if (state == SessionState::Escaped || (!actions.pause && !actions.resetScene)) {
+            sequence_.advance(elapsed, actions.confirm);
+            return;
+        }
+    }
     if (playingV2() && state == SessionState::Failed) hud_.fadeShake(float(elapsed));
     if (playingV2() && state == SessionState::Failed && playerMotion_.pose().gesture == Gesture::Shock) {
         // A short cosmetic reaction after the game clock and all AI have stopped.
@@ -316,6 +327,7 @@ void Application::advance(double elapsed, InputActions actions) {
         case Action::Start:
             titleMenu_.open(TitleMenu::Page::Home);
             session_.restart();
+            if (settings_.environment.opening) sequence_.startOpening();
             nextExposureTitleUpdate_ = 0;
             return;
         case Action::Quit:
@@ -663,6 +675,8 @@ void Application::advance(double elapsed, InputActions actions) {
         }
         accumulator_ = std::max(0.0, accumulator_ - fixedStep);
         if (!session_.playing()) {
+            if (playingV2() && session_.state() == SessionState::Escaped && settings_.environment.departure)
+                sequence_.startDeparture(currentView(playerTransform()), collision_);
             nextExposureTitleUpdate_ = 0;
             accumulator_ = 0.0;
             break;
@@ -885,7 +899,8 @@ SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transfo
     overlay.frameDisplayCover = playingV2();
     if (playingV2() && (session_.playing() || session_.state() == SessionState::Failed))
         overlay.danger = hud_.feedback(settings_);
-    overlay.waterTime = static_cast<float>(session_.elapsed());
+    overlay.presentation = sequence_.active();
+    overlay.waterTime = static_cast<float>(session_.elapsed()) + sequence_.ambientOffset();
     overlay.particles = &particles_.active();
     if (playingV2()) {
         overlay.environmentLights = &world_.regionalLights();
@@ -1097,6 +1112,19 @@ void Application::drawTitleScene(int width, int height) {
 }
 
 void Application::drawScreen(int width, int height) {
+    if (sequence_.active() && session_.state() != SessionState::Paused) {
+        drawFrame(width, height);
+        const float h = std::max(1080.f, 810.f*height/width);
+        const float w = h*width/height;
+        canvas_.begin(w,h);
+        canvas_.box(w-244,h-104,202,66,22,0x10172e,.89f);
+        canvas_.box(w-231,h-94,91,39,10,0xfff1ce);
+        canvas_.text(L"Enter",w-186,h-66,23,0x10172e,0,true);
+        canvas_.text(menuText::skip,w-100,h-65,26,0xfff1ce,2,true);
+        canvas_.box(w-225,h-50,164*sequence_.progress(),5,2,0xffc857);
+        canvas_.flush();
+        return;
+    }
     if (playingV2() && !session_.playing()) {
         if (session_.finished()) titleMenu_.showResult();
         if (session_.state() == SessionState::Title) drawTitleScene(width, height);
@@ -1111,11 +1139,11 @@ void Application::drawScreen(int width, int height) {
 
 void Application::drawFrame(int width, int height, bool useLighting) {
     const Transform player = playerTransform();
-    const auto view = currentView(player);
+    const auto view = sequence_.view(currentView(player));
     SceneSnapshot scene = world_.snapshot();
     if (useLighting) {
         scene.lights = activeLights();
-        playerExposure_.update(scene, player, renderer_.pollLightProbes(scene));
+        if (!sequence_.active()) playerExposure_.update(scene, player, renderer_.pollLightProbes(scene));
         const bool showObjectives = usesSession();
         const auto exhibit = showObjectives && !session_.carrying()
             ? std::optional<Transform>{world_.transform(world_.definition().objective)} : std::nullopt;

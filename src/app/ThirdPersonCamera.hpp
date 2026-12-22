@@ -12,6 +12,8 @@ struct CameraView {
     Vec3 up;
     Vec3 forward;
     bool hidePlayer = false;
+    float lens = focal;
+    static CameraView oriented(float yaw, float pitch);
     // Top-left screen coordinates and signed depth along the view direction.
     Vec3 project(Vec3 point, float width, float height) const;
 };

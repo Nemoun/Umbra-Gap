@@ -2,6 +2,7 @@
 
 #include "Input.hpp"
 #include "ThirdPersonCamera.hpp"
+#include "CameraSequence.hpp"
 #include "Window.hpp"
 #include "../gameplay/GrabInteraction.hpp"
 #include "../gameplay/GameSession.hpp"
@@ -24,7 +25,7 @@ enum class RunMode {
     Milestone12Test, Milestone13Test, Milestone14Test, Milestone15Test, Milestone16Test, Milestone17Test,
     Milestone18Test, Milestone19Test, Milestone20Test, Milestone22Test, Milestone23Test, Milestone24Test, Milestone27bTest,
     Milestone28Test, Milestone30Test, Milestone31aTest, Milestone31bTest, Milestone31cTest, Milestone31dTest, Milestone31eTest,
-    Milestone32aTest, Milestone32bTest, Milestone32cTest
+    Milestone32aTest, Milestone32bTest, Milestone32cTest, Milestone32dTest
 #endif
 };
 
@@ -91,6 +92,7 @@ private:
     void verifyMilestone32a();
     void verifyMilestone32b();
     void verifyMilestone32c();
+    void verifyMilestone32d();
 #endif
     Transform playerTransform() const;
     void updateGuards(const StepSounds& sounds);
@@ -165,6 +167,7 @@ private:
     int windowX_ = 0, windowY_ = 0, windowWidth_ = 960, windowHeight_ = 540;
     GameSession session_;
     ThirdPersonCamera camera_;
+    CameraSequence sequence_;
     PlayerController player_;
     World world_;
     CollisionWorld collision_{world_.boxes()};

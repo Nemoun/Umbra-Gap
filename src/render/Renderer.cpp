@@ -125,7 +125,6 @@ Vec3 normalized(Vec3 value) {
 }
 
 using Matrix4 = std::array<float, 16>;
-constexpr float cameraFocal = CameraView::focal;
 constexpr float cameraNear = CameraView::nearPlane;
 constexpr float cameraFar = CameraView::farPlane;
 
@@ -313,7 +312,7 @@ void Renderer::prepareGeometry(int width, int height, const CameraView& view, bo
     glViewport(0, 0, width, height);
     glEnable(GL_DEPTH_TEST);
     shader_.bind();
-    const auto projection = viewProjection(view, static_cast<float>(width) / height, cameraFocal, cameraNear, cameraFar);
+    const auto projection = viewProjection(view, static_cast<float>(width) / height, view.lens, cameraNear, cameraFar);
     glUniformMatrix4fv(viewProjectionLocation_, 1, GL_FALSE, projection.data());
     glUniform1i(useLightingLocation_, GL_FALSE);
     glUniform1i(useMaterialLocation_, GL_FALSE);
@@ -600,7 +599,7 @@ bool Renderer::intersectsCamera(const Transform& bounds, const CameraView& view,
         }
         return true;
     };
-    return sideVisible(view.right, aspect / cameraFocal) && sideVisible(view.up, 1.0f / cameraFocal);
+    return sideVisible(view.right, aspect / view.lens) && sideVisible(view.up, 1.0f / view.lens);
 }
 
 void Renderer::drawOpaqueBoxes(const SceneBoxes& boxes, float eyeHeight, bool frameDisplayCover) const {
@@ -765,7 +764,7 @@ void Renderer::drawEnvironment(const SceneOverlay& overlay, const CameraView& vi
                 setVector(envMoonRay_,moon->direction);
             }
             glUniform2f(envClip_,cameraNear,cameraFar);
-            const auto matrix = viewProjection(view,aspect,cameraFocal,cameraNear,cameraFar);
+            const auto matrix = viewProjection(view,aspect,view.lens,cameraNear,cameraFar);
             glUniformMatrix4fv(envMatrix_,1,GL_FALSE,matrix.data());
             setVector(envRight_,view.right);
             setVector(envUp_,view.up);
@@ -1340,7 +1339,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         }
     }
     if (postProcessing_) {
-        postProcess_.composite(view, cameraFocal, cameraNear, cameraFar, postEffects_.ambientOcclusion,
+        postProcess_.composite(view, view.lens, cameraNear, cameraFar, postEffects_.ambientOcclusion,
                                museumArt_ && moon != scene.lights.end(), moon != scene.lights.end() ? moon->direction : Vec3{}, look_);
         if (look_ && outline_) postProcess_.outline(cameraNear, cameraFar);
         shadowPass_.bindDepthTexture();
@@ -1356,7 +1355,7 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     const bool monitorBeam = std::any_of(scene.lights.begin() + maxExposureLights, scene.lights.end(),
                                         [](const SceneLight& monitor) { return monitor.enabled; });
     if (volumetricLighting_ && (lampBeam || monitorBeam)) {
-        volumetricPass_.draw(width, height, view, visualLights, matrices, cameraFocal, cameraNear, cameraFar,
+        volumetricPass_.draw(width, height, view, visualLights, matrices, view.lens, cameraNear, cameraFar,
                              postProcessing_ ? postProcess_.sceneDepth() : 0,
                              look_ ? 0.028f : museumArt_ && postProcessing_ ? 0.21f : postProcessing_ ? 0.26f : 1.0f,
                              look_.has_value());

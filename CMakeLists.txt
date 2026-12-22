@@ -6,6 +6,7 @@ include(cmake/GraphicsDependencies.cmake)
 add_library(umbra_common STATIC
     src/scene/LevelLoader.cpp
     src/app/ThirdPersonCamera.cpp
+    src/app/CameraSequence.cpp
     src/app/Window.cpp
     src/gameplay/PlayerController.cpp
     src/gameplay/GrabInteraction.cpp
