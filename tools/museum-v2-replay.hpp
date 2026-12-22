@@ -390,7 +390,10 @@ void test(Application& app, const std::filesystem::path& output, const std::stri
         else if (part == "retry") c.retryBell = true;
         else if (part == "repeat") c.repeatUse = true;
         else if (part == "work-light") c.breakWorkLight = true;
-        else if (part == "no-ambient-fx") app.settings_.environment = {false,false,false,false,false};
+        else if (part == "no-ambient-fx") app.settings_.environment = {false,false,false,false,false,false,false,false};
+        else if (part == "no-wind") app.settings_.environment.wind = false;
+        else if (part == "no-scatter") app.settings_.environment.scatter = false;
+        else if (part == "no-drag-dust") app.settings_.environment.dragDust = false;
         else if (part == "run") c.pace = Pace::Run;
         else if (part == "crouch") c.pace = Pace::Crouch;
         else if (part == "mixed") c.pace = Pace::Mixed;

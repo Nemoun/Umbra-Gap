@@ -4,6 +4,7 @@ uniform vec3 uRight, uUp;
 uniform vec4 uOrigin;
 uniform float uTime;
 uniform int uKind;
+uniform bool uWind;
 out vec2 uv;
 out vec4 tint;
 
@@ -24,14 +25,24 @@ void main() {
     vec3 x = uRight, y = uUp;
     vec2 size = vec2(.01);
     if (uKind==0) {
-        float angle = tau*i/3.+.48*phase+t*(1.37+b)+.55*sin(3.*t+phase);
-        p += vec3(cos(angle)*(.32+.19*b),-.16+.19*sin(2.7*t+phase),
-                  sin(angle)*.34+.13*sin(4.*t+phase));
+        float age = uOrigin.w;
+        float orbit = t-age;
+        float angle = tau*i/3.+.48*phase+orbit*(1.37+b)+.55*sin(3.*orbit+phase);
+        p += vec3(cos(angle)*(.32+.19*b),-.16+.19*sin(2.7*orbit+phase),
+                  sin(angle)*.34+.13*sin(4.*orbit+phase));
+        if (age>0.) {
+            float heading = tau*i/3.+.42;
+            float travel = 1.52*(1.-exp(-2.3*age));
+            p.xz += vec2(cos(heading),sin(heading))*travel;
+            p.y += -.44*travel+.10*sin(age*12.+phase)*smoothstep(0.,.12,age);
+            angle = heading+age*5.;
+        }
         float tilt = .65*sin(angle);
         x = uRight*cos(tilt)+uUp*sin(tilt);
         y = uUp*cos(tilt)-uRight*sin(tilt);
         size = vec2(.049*(.67+.33*sin(t*46.+phase)),.028);
-        tint = vec4(1.6,1.21,.64,.94);
+        tint = vec4(mix(vec3(1.6,1.21,.64),vec3(.77,.57,.33),smoothstep(0.,.24,age)),
+                    .94*(1.-smoothstep(.60,1.2,age)));
     } else if (uKind==1) {
         p += vec3(3.2*(a-.5)+.39*sin(.83*t+c*tau),.9*(b-.5)+.23*cos(1.3*t+phase),
                   3.4*(c-.5)+.25*cos(t+phase));
@@ -49,7 +60,10 @@ void main() {
         float fall = min(life/.72,1.);
         float angle = fall*(13.+5.*b)+phase;
         float rest = smoothstep(.66,.72,life);
-        p += vec3((b-.5)*4.7+.59*sin(angle)+.72*fall+.14*smoothstep(.72,.8,life),
+        float period = 1./(.093+.032*b);
+        vec2 drift = uWind ? leafDrift(p.xz,t-life*period,min(.72,life)*period) : vec2(.72*fall,0.);
+        p.xz += drift;
+        p += vec3((b-.5)*4.7+.59*sin(angle)+.14*smoothstep(.72,.8,life),
                   -1.585+(1.-fall)*(2.85+.78*c)+.09*sin(angle)*sin(3.14159*fall),
                   (c-.5)*2.55+.41*cos(angle));
         x = vec3(cos(angle),0.,sin(angle));
@@ -58,6 +72,12 @@ void main() {
         size = vec2(.083,.044)*(.82+.36*c);
         tint = vec4(mix(vec3(.23,.31,.055),vec3(.7,.29,.053),c),
                     smoothstep(0.,.08,life)*(1.-smoothstep(.88,1.,life)));
+    } else if (uKind==7) {
+        float life = uOrigin.w;
+        p.xz += vec2(a-.5,c-.5)*(.09+.34*life);
+        p.y += (.09+.16*b)*life;
+        size = vec2(.065+.107*life,.04+.09*life);
+        tint = vec4(.68,.49,.29,.23*smoothstep(0.,.13,life)*(1.-smoothstep(.2,1.,life)));
     } else {
         // The six upper and eight lower streams in author-fountain-water.js.
         float k = mod(i,14.);

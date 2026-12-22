@@ -603,8 +603,14 @@ void Application::advance(double elapsed, InputActions actions) {
         }
         decoyPending_ = false;
         if (grab_.held()) {
+            const ObjectId held = *grab_.held();
+            const float oldX = world_.transform(held).center.x;
             grab_.move(world_, collision_, player_, std::clamp(direction.x, -1.0f, 1.0f),
                        static_cast<float>(fixedStep));
+            if (playingV2() && settings_.environment.dragDust && held!=ObjectId::LampStand) {
+                const auto& box = world_.transform(held);
+                particles_.drag(box,box.center.x-oldX);
+            }
         } else {
             player_.step(direction, actions.sprint, actions.crouch, static_cast<float>(fixedStep), collision_);
         }
@@ -638,6 +644,8 @@ void Application::advance(double elapsed, InputActions actions) {
             particles_.impact(impact->sound.position);
             if (broken) {
                 particles_.shatter(impact->contact);
+                if (playingV2() && settings_.environment.moths && settings_.environment.scatter)
+                    particles_.startle(impact->object);
                 playerExposure_ = {};
             }
             if (mode_ == RunMode::Interactive && settings_.sound) {
@@ -879,6 +887,7 @@ SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transfo
     overlay.particles = &particles_.active();
     if (playingV2()) {
         overlay.environmentLights = &world_.regionalLights();
+        overlay.environmentEvents = &particles_;
         overlay.environment = settings_.environment;
     }
     overlay.playerPose = playerMotion_.pose();

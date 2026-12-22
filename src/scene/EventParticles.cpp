@@ -51,7 +51,22 @@ void EventParticles::footstep(Vec3 position) {
     }
 }
 
+void EventParticles::drag(const Transform& box, float dx) {
+    dragged_ += std::abs(dx);
+    if (dragged_ < .16f) return;
+    dragged_ -= .16f;
+    const auto& p = box.center;
+    const auto& h = box.halfSize;
+    const float tail = p.x-std::copysign(h.x,dx);
+    for (float side : {-1.f,1.f})
+        puffs_.push_back({{tail,p.y-h.y+.034f,p.z+side*h.z},0});
+}
+
 void EventParticles::step(float seconds, const CollisionWorld& collision) {
+    if (startled_ && (flightAge_ += seconds) >= 1.2f) startled_.reset();
+    for (auto& puff : puffs_) puff.age += seconds;
+    puffs_.erase(std::remove_if(puffs_.begin(),puffs_.end(),
+        [](const DragPuff& puff) { return puff.age >= .52f; }),puffs_.end());
     for (auto& p : particles_) {
         p.life -= seconds;
         if (p.life <= 0.0f) continue;

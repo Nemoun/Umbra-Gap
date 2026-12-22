@@ -59,10 +59,11 @@ void compile(GLuint shader, const std::filesystem::path& path,
 
 ShaderProgram::ShaderProgram(const std::filesystem::path& vertexPath,
                              const std::filesystem::path& fragmentPath,
-                             const std::filesystem::path& fragmentCommonPath) {
+                             const std::filesystem::path& fragmentCommonPath,
+                             const std::filesystem::path& vertexCommonPath) {
     const Shader vertex{glCreateShader(GL_VERTEX_SHADER)};
     const Shader fragment{glCreateShader(GL_FRAGMENT_SHADER)};
-    compile(vertex.handle, vertexPath);
+    compile(vertex.handle, vertexPath, vertexCommonPath);
     compile(fragment.handle, fragmentPath, fragmentCommonPath);
 
     handle_ = glCreateProgram();

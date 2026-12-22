@@ -5,6 +5,7 @@
 namespace umbra {
 struct EnvironmentOptions {
     bool moths = true, fireflies = true, dust = true, leaves = true, fountain = true;
+    bool wind = true, scatter = true, dragDust = true;
 };
 
 struct Settings {

@@ -26,7 +26,7 @@ struct Layout {
 };
 float rowY(TitleMenu::Page page, int i) {
     if (page == TitleMenu::Page::Settings) return 161+i*62;
-    if (page == TitleMenu::Page::Environment) return 308+i*92;
+    if (page == TitleMenu::Page::Environment) return 232+i*84;
     if (page == TitleMenu::Page::Pause) return 316+i*107;
     if (page == TitleMenu::Page::Result) return 653+i*107;
     if (page == TitleMenu::Page::Briefing) return 840;
@@ -42,7 +42,8 @@ int rows(TitleMenu::Page page) {
 }
 constexpr bool EnvironmentOptions::*environmentFlags[] = {
     &EnvironmentOptions::moths, &EnvironmentOptions::fireflies, &EnvironmentOptions::dust,
-    &EnvironmentOptions::leaves, &EnvironmentOptions::fountain
+    &EnvironmentOptions::leaves, &EnvironmentOptions::fountain,
+    &EnvironmentOptions::wind, &EnvironmentOptions::scatter, &EnvironmentOptions::dragDust
 };
 constexpr bool Settings::*flags[] = {
     &Settings::ambientOcclusion, &Settings::bloom, &Settings::volumetric, &Settings::outline,
@@ -255,7 +256,7 @@ void TitleMenu::draw(UiCanvas& ui, Renderer& renderer, int width, int height, co
             ui.text(values[i],x,dy+498,std::min(38.f,184.f/ui.measure(values[i],1)),accent,0,true);
         }
     } else if (compact || page_ == Page::Pause) {
-        const float y = compact && !environment ? 92 : 206;
+        const float y = environment ? 130 : compact ? 92 : 206;
         ui.text(environment ? settings[11] : compact ? menuText::home[1] : mission[7],cx,dy+y,64,cream,7,true);
         for (int side : {-1,1}) star(cx+side*205,y-24,24,1);
     } else {

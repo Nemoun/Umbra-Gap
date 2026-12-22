@@ -32,6 +32,7 @@ struct SceneOverlay {
     float waterTime = 0;
     const std::vector<SceneLight>* environmentLights = nullptr;
     EnvironmentOptions environment;
+    const EventParticles* environmentEvents = nullptr;
     Vec3 danger{}; // screen offset in pixels and vignette strength
 };
 
@@ -140,7 +141,7 @@ private:
     ShaderProgram debugShader_;
     ShaderProgram vaseShader_;
     ShaderProgram environmentShader_;
-    int envMatrix_, envRight_, envUp_, envClock_, envOrigin_, envKind_, envDepth_, envClip_;
+    int envMatrix_, envRight_, envUp_, envClock_, envOrigin_, envKind_, envDepth_, envClip_, envWind_;
     ShadowPass shadowPass_;
 #ifdef UMBRA_TEST_BUILD
     ShadowPass artMoonShadow_{1, 2048};
@@ -203,7 +204,7 @@ private:
     int objectWoodLocation_;
     int finishLocation_;
     int finishOptionsLocation_;
-    int breezeLocation_;
+    int breezeLocation_, plantLocation_;
     int decoratingLocation_;
     int decorEmissionSwatchLocation_;
     int fountainWaterLocation_;

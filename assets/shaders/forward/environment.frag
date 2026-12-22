@@ -30,6 +30,6 @@ void main() {
     } else if (uKind==6) {
         mask = 1.-smoothstep(.025,.13,abs(r-.84));
     }
-    float softness = uKind==4 ? .12 : uKind==2 ? .055 : .004;
+    float softness = uKind==4 ? .12 : (uKind==2 || uKind==7) ? .055 : .004;
     color = vec4(rgb,tint.a*mask*smoothstep(0.,softness,gap));
 }

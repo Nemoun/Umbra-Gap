@@ -199,11 +199,13 @@ Renderer::BoxUniforms::BoxUniforms(const ShaderProgram& program)
 
 Renderer::Renderer(const std::filesystem::path& assetRoot)
     : shader_(assetRoot / "shaders/forward/cube.vert", assetRoot / "shaders/forward/cube.frag",
-              assetRoot / "shaders/common/lighting.glsl"),
-      depthShader_(assetRoot / "shaders/forward/cube.vert", assetRoot / "shaders/shadow/depth.frag"),
+              assetRoot / "shaders/common/lighting.glsl", assetRoot / "shaders/common/wind.glsl"),
+      depthShader_(assetRoot / "shaders/forward/cube.vert", assetRoot / "shaders/shadow/depth.frag",
+                   {}, assetRoot / "shaders/common/wind.glsl"),
       debugShader_(assetRoot / "shaders/shadow/debug.vert", assetRoot / "shaders/shadow/debug.frag"),
       vaseShader_(assetRoot / "shaders/ui/vase.vert", assetRoot / "shaders/ui/vase.frag"),
-      environmentShader_(assetRoot / "shaders/forward/environment.vert", assetRoot / "shaders/forward/environment.frag"),
+      environmentShader_(assetRoot / "shaders/forward/environment.vert", assetRoot / "shaders/forward/environment.frag",
+                         {}, assetRoot / "shaders/common/wind.glsl"),
       envMatrix_(environmentShader_.uniformLocation("uMatrix")),
       envRight_(environmentShader_.uniformLocation("uRight")),
       envUp_(environmentShader_.uniformLocation("uUp")),
@@ -212,6 +214,7 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       envKind_(environmentShader_.uniformLocation("uKind")),
       envDepth_(environmentShader_.uniformLocation("uDepth")),
       envClip_(environmentShader_.uniformLocation("uClip")),
+      envWind_(environmentShader_.uniformLocation("uWind")),
       lightProbePass_(assetRoot),
       volumetricPass_(assetRoot),
       postProcess_(assetRoot),
@@ -247,6 +250,7 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       finishLocation_(shader_.uniformLocation("uFinish")),
       finishOptionsLocation_(shader_.uniformLocation("uFinishOptions")),
       breezeLocation_(shader_.uniformLocation("uBreeze")),
+      plantLocation_(shader_.uniformLocation("uPlant")),
       decoratingLocation_(shader_.uniformLocation("uDecorating")),
       decorEmissionSwatchLocation_(shader_.uniformLocation("uDecorEmissionSwatch")),
       fountainWaterLocation_(shader_.uniformLocation("uFountainWater")),
@@ -705,6 +709,10 @@ void Renderer::drawDecorations(const SceneBoxes& boxes, const CameraView& view, 
             else if (name == "gallery-trim" || name.rfind("trim-",0) == 0 || name == "bevel") layer = 15;
         }
         glUniform1i(finishLocation_, layer);
+        if (name.rfind("tree-",0)==0) glUniform2f(plantLocation_,.12f,1.53f);
+        else if (name=="hedge" || name.rfind("plant-bush-",0)==0) glUniform2f(plantLocation_,.047f,2.47f);
+        else if (name=="grass-tuft") glUniform2f(plantLocation_,.024f,3.84f);
+        else glUniform2f(plantLocation_,0,0);
         glUniform1i(decorEmissionSwatchLocation_, emissiveSwatch);
         if (name == "lamp-wall" && wallLamp_) setVector(emissionLocation_, {1.65f,.54f,.09f});
         if (decorationInstancing_) art_.drawDecoration(name, instances);
@@ -714,6 +722,7 @@ void Renderer::drawDecorations(const SceneBoxes& boxes, const CameraView& view, 
         }
         if (name == "lamp-wall") setVector(emissionLocation_, {});
     }
+    glUniform2f(plantLocation_,0,0);
     glUniform1i(finishLocation_, -1);
     glDisable(GL_CULL_FACE);
     glUniform1i(decoratingLocation_,GL_FALSE);
@@ -722,8 +731,10 @@ void Renderer::drawDecorations(const SceneBoxes& boxes, const CameraView& view, 
 void Renderer::drawEnvironment(const SceneOverlay& overlay, const CameraView& view, float aspect,
                                const SceneBoxes& surfaces) const {
     const auto& fx = overlay.environment;
-    if (!fx.moths && !fx.fireflies && !fx.leaves && !fx.dust && !fx.fountain) return;
-    enum Kind { Moth, Firefly, Dust, Leaf, Mist, Drop, Ripple };
+    const auto* events = overlay.environmentEvents;
+    const bool dragging = fx.dragDust && events && !events->puffs().empty();
+    if (!fx.moths && !fx.fireflies && !fx.leaves && !fx.dust && !fx.fountain && !dragging) return;
+    enum Kind { Moth, Firefly, Dust, Leaf, Mist, Drop, Ripple, DragDust };
     bool started = false;
     const auto emit = [&](Kind kind, Vec3 p, int count, float radius, float parameter = 0.f) {
         const float dx = p.x-view.eye.x, dz = p.z-view.eye.z;
@@ -745,13 +756,21 @@ void Renderer::drawEnvironment(const SceneOverlay& overlay, const CameraView& vi
             setVector(envRight_,view.right);
             setVector(envUp_,view.up);
             glUniform1f(envClock_,overlay.waterTime);
+            glUniform1i(envWind_,fx.wind);
             started = true;
         }
         glUniform4f(envOrigin_,p.x,p.y,p.z,parameter);
         glUniform1i(envKind_,kind);
         glDrawArraysInstanced(GL_TRIANGLE_STRIP,0,4,count);
     };
+    if (dragging) {
+        for (const auto& puff : events->puffs())
+            emit(DragDust,puff.position,4,.45f,puff.age/.52f);
+    }
     for (const auto& light : *overlay.environmentLights) {
+        if (light.broken && light.breakableFixture && fx.moths && fx.scatter &&
+            events && events->startled()==light.breakableFixture)
+            emit(Moth,light.position,3,2.2f,events->flightAge());
         if (!light.enabled || light.broken || light.directional) continue;
         const bool lantern = light.id>=312 && light.id<=315;
         if (fx.moths && (lantern || light.breakableFixture)) emit(Moth,light.position,3,1);
@@ -1167,8 +1186,8 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
         glActiveTexture(GL_TEXTURE0);
         glUniform3f(finishOptionsLocation_, normalMaps_ ? 1.f : 0.f,
                     roughnessMasks_ ? 1.f : 0.f, roughnessOverride_ ? 1.f : 0.f);
-        glUniform1f(breezeLocation_, overlay.waterTime);
     }
+    glUniform1f(breezeLocation_, overlay.environment.wind ? overlay.waterTime : -1.f);
     drawOpaqueBoxes(surfaces, view.eye.y, overlay.frameDisplayCover);
     drawDecorations(surfaces,view,static_cast<float>(width)/height);
     for (const auto& regionalLamp : scene.lights) {

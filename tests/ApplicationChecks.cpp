@@ -916,7 +916,7 @@ void Application::verifyMilestone32a() {
     const auto saved = Settings::load(settingsFile_).environment;
     require(!titleMenu_.saveFailed && !saved.moths && !saved.fireflies && !saved.dust &&
             !saved.leaves && !saved.fountain,"M32a settings persistence");
-    select(1);
+    select(int(menuText::environmentItems.size())-5);
     advance(fixedStep,esc);
     require(titleMenu_.home(),"M32a nested back");
     InputActions up;
@@ -925,7 +925,7 @@ void Application::verifyMilestone32a() {
     select(0);
     select(0);
     require(session_.playing(),"M32a start");
-    EnvironmentOptions off{false,false,false,false,false};
+    EnvironmentOptions off{false,false,false,false,false,false,false,false};
     auto& fx = settings_.environment;
     struct Shot {
         const char* name;
@@ -1057,7 +1057,198 @@ void Application::verifyMilestone32a() {
     }
 }
 
+void Application::verifyMilestone32b() {
+    const auto require = [](bool ok, const char* error) {
+        if (!ok) throw std::runtime_error(error);
+    };
+    constexpr int w = 1920, h = 1080;
+    auto window = window_.handle();
+    glfwSetWindowAttrib(window,GLFW_DECORATED,GLFW_FALSE);
+    glfwSetWindowSize(window,w,h);
+    glfwPollEvents();
+    int width,height;
+    glfwGetFramebufferSize(window,&width,&height);
+    require(width==w && height==h,"M32b framebuffer");
+    const auto capture = [&](const char* name = nullptr, bool screen = false) {
+        if (screen) drawScreen(w,h);
+        else drawFrame(w,h);
+        std::vector<unsigned char> pixels(w*h*4);
+        glReadPixels(0,0,w,h,GL_BGRA,GL_UNSIGNED_BYTE,pixels.data());
+        if (name) saveFrame(name,w,h,pixels);
+        require(!glGetError(),"M32b GL error");
+        return pixels;
+    };
+    const auto changed = [](const auto& a,const auto& b) {
+        int n = 0;
+        for (std::size_t i=1; i<a.size(); i+=4)
+            if (std::abs(int(a[i])-b[i])>4) ++n;
+        return n;
+    };
+    InputActions enter,down,esc,reset,use,bell,west,east;
+    enter.confirm = esc.pause = reset.resetScene = use.interact = bell.throwDecoy = true;
+    down.menuStep = 1;
+    west.strafe = 1;
+    east.strafe = -1;
+    const auto wait = [&](int n, InputActions action = {}) {
+        for (int i=0; i<n; ++i) advance(fixedStep,action);
+    };
+    const auto place = [&](Vec3 feet, float yaw) {
+        player_.spawn(feet,yaw);
+        camera_ = {};
+        camera_.face(yaw);
+        world_.updateRegion(feet);
+        playerExposure_ = {};
+    };
+    auto& fx = settings_.environment;
+    settingsFile_ = std::filesystem::current_path()/"m32b-test"/"settings.json";
+    wait(2,enter);
+    wait(1,esc);
+    wait(2,down);
+    wait(1,enter);
+    wait(11,down);
+    wait(1,enter);
+    wait(15);
+    capture("wind-settings.bmp",true);
+    wait(5,down);
+    for (int i=0; i<3; ++i) {
+        if (i) wait(1,down);
+        wait(1,enter);
+    }
+    const auto saved = Settings::load(settingsFile_).environment;
+    require(!titleMenu_.saveFailed && !saved.wind && !saved.scatter && !saved.dragDust &&
+            saved.moths && saved.leaves,"M32b independent settings");
+    wait(3,esc);
+    require(session_.playing(),"M32b nested pause resume");
+
+    // The danger vignette is intentionally hidden by pause. Isolate world animation here.
+    settings_.vignette = settings_.shake = false;
+    const bool measure = GetEnvironmentVariableW(L"UMBRA_TEST_WIND_BENCH",nullptr,0)!=0;
+    std::ofstream csv;
+    if (measure) {
+        csv.open("wind-timings.csv");
+        csv << "effect,round,enabled,ms\n";
+    }
+    const auto compare = [&](const char* label, bool& flag, const char* file, int minimum) {
+        flag = false;
+        const auto before = capture();
+        flag = true;
+        const auto on = capture(file);
+        flag = false;
+        const auto off = capture();
+        std::printf("%s: %d changed pixels\n",label,changed(before,on));
+        require(changed(before,on)>minimum && before==off,"M32b toggle or residual");
+        flag = true;
+        wait(1,esc);
+        require(session_.state()==SessionState::Paused && on==capture(),"M32b pause entry drift");
+        wait(18);
+        require(on==capture(),"M32b pause drift");
+        wait(1,esc);
+        if (!measure) return;
+        for (int r=0; r<3; ++r) {
+            for (int i=0; i<2; ++i) {
+                flag = (r+i)%2;
+                for (int n=-16; n<120; ++n) {
+                    const double start = glfwGetTime();
+                    drawFrame(w,h);
+                    glFinish();
+                    const double ms = (glfwGetTime()-start)*1000;
+                    if (n>=0) csv << label << ',' << r << ',' << flag << ',' << ms << '\n';
+                }
+            }
+        }
+        flag = true;
+    };
+    // Keep the simulation and first-person camera stationary to isolate deformation.
+    fx = {false,false,false,false,false};
+    place({-27.4f,0,-3.8f},-.45f);
+    camera_.togglePerspective();
+    camera_.orbit(0,-75);
+    wait(3);
+    compare("canopy",fx.wind,"wind-court.bmp",500);
+    const auto first = capture();
+    showShadowDepth_ = true;
+    const auto depth = capture();
+    showShadowDepth_ = false;
+    fx.wind = false;
+    const auto still = capture();
+    session_.step(2,player_.position(),world_.definition().exit,0,{});
+    require(still==capture(),"M32b stationary plants drifted");
+    showShadowDepth_ = true;
+    require(depth==capture(),"M32b changed shadow map");
+    showShadowDepth_ = false;
+    fx.wind = true;
+    require(changed(first,capture("wind-gust.bmp"))>500,"M32b wind frozen");
+    // Look along the road to see the falling leaves outside the close tree shot.
+    place({-29.2f,0,-4.25f},1.57f);
+    camera_.togglePerspective();
+    camera_.orbit(0,-60);
+    fx.leaves = true;
+    const auto drifting = capture("wind-leaves.bmp");
+    fx.leaves = false;
+    const auto movingTrees = capture();
+    fx.wind = false;
+    fx.leaves = true;
+    const auto calm = capture();
+    fx.leaves = false;
+    const auto bare = capture();
+    require(changed(drifting,movingTrees)>30 && changed(calm,bare)>30,"M32b missing leaves");
+    int shifted = 0;
+    for (std::size_t i=1; i<calm.size(); i+=4) {
+        const int delta = int(drifting[i])-movingTrees[i] - (int(calm[i])-bare[i]);
+        shifted += std::abs(delta)>4;
+    }
+    require(shifted>30,"M32b leaves did not respond to the wind");
+    place({6.9f,0,-19.65f},-2.6f);
+    camera_.togglePerspective();
+    compare("hedge",fx.wind,"wind-hedge.bmp",200);
+    fx = {};
+    wait(1,reset);
+    const Vec3 feet{35.25f,0,-30.6f};
+    const auto aim = [&]() {
+        place(feet,std::atan2(-.25f,-3.45f));
+        wait(15);
+        require(aimedLamp().has_value(),"M32b missing lamp lock");
+        wait(1,bell);
+        require(noises_.flying() && !particles_.startled(),"M32b premature scatter");
+        for (int i=0; i<70 && noises_.flying(); ++i) wait(1);
+    };
+    aim();
+    require(particles_.startled().has_value(),"M32b impact missed");
+    wait(20);
+    compare("scatter",fx.scatter,"wind-scatter.bmp",30);
+    wait(60);
+    require(!particles_.startled(),"M32b stale moths");
+    wait(1,reset);
+    fx.scatter = false;
+    aim();
+    require(!particles_.startled(),"M32b disabled scatter");
+    wait(1,reset);
+    fx = {};
+    place({28,0,-52.25f},3.1415926f);
+    wait(12);
+    wait(1,use);
+    wait(25,east);
+    require(grab_.held() && particles_.puffs().empty(),"M32b dust at track end");
+    wait(35,west);
+    require(!particles_.puffs().empty(),"M32b moving cover missing dust");
+    compare("drag",fx.dragDust,"wind-drag.bmp",60);
+    wait(40);
+    require(particles_.puffs().empty(),"M32b dust while standing still");
+    fx.dragDust = false;
+    wait(10,east);
+    require(particles_.puffs().empty(),"M32b dust emitted while disabled");
+    fx.dragDust = true;
+    wait(14,east);
+    require(!particles_.puffs().empty(),"M32b reverse missing dust");
+    wait(1,reset);
+    require(particles_.puffs().empty() && !particles_.startled(),"M32b stale after restart");
+}
+
 void Application::runChecks() {
+    if (mode_ == RunMode::Milestone32bTest) {
+        verifyMilestone32b();
+        return;
+    }
     if (mode_ == RunMode::Milestone32aTest) {
         verifyMilestone32a();
         return;
