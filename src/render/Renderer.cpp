@@ -215,6 +215,10 @@ Renderer::Renderer(const std::filesystem::path& assetRoot)
       envDepth_(environmentShader_.uniformLocation("uDepth")),
       envClip_(environmentShader_.uniformLocation("uClip")),
       envWind_(environmentShader_.uniformLocation("uWind")),
+      envShadow_(environmentShader_.uniformLocation("uShadows")),
+      envMoonMatrix_(environmentShader_.uniformLocation("uMoonMatrix")),
+      envMoonSlot_(environmentShader_.uniformLocation("uMoonSlot")),
+      envMoonRay_(environmentShader_.uniformLocation("uMoonRay")),
       lightProbePass_(assetRoot),
       volumetricPass_(assetRoot),
       postProcess_(assetRoot),
@@ -729,12 +733,14 @@ void Renderer::drawDecorations(const SceneBoxes& boxes, const CameraView& view, 
 }
 
 void Renderer::drawEnvironment(const SceneOverlay& overlay, const CameraView& view, float aspect,
-                               const SceneBoxes& surfaces) const {
+                               const SceneBoxes& surfaces, const SceneLight* moon, int moonSlot,
+                               const ShadowMatrices& matrices) const {
     const auto& fx = overlay.environment;
     const auto* events = overlay.environmentEvents;
     const bool dragging = fx.dragDust && events && !events->puffs().empty();
-    if (!fx.moths && !fx.fireflies && !fx.leaves && !fx.dust && !fx.fountain && !dragging) return;
-    enum Kind { Moth, Firefly, Dust, Leaf, Mist, Drop, Ripple, DragDust };
+    if (!fx.moths && !fx.fireflies && !fx.leaves && !fx.dust && !fx.fountain && !dragging &&
+        !fx.moonDust && !overlay.exhibitCenter) return;
+    enum Kind { Moth, Firefly, Dust, Leaf, Mist, Drop, Ripple, DragDust, MoonDust, Exhibit };
     bool started = false;
     const auto emit = [&](Kind kind, Vec3 p, int count, float radius, float parameter = 0.f) {
         const float dx = p.x-view.eye.x, dz = p.z-view.eye.z;
@@ -750,6 +756,14 @@ void Renderer::drawEnvironment(const SceneOverlay& overlay, const CameraView& vi
             glBindVertexArray(vertexArray_);
             environmentShader_.bind();
             glUniform1i(envDepth_,0);
+            glUniform1i(envShadow_,1);
+            if (fx.moonDust && moon) {
+                shadowPass_.bindDepthTexture(1);
+                glActiveTexture(GL_TEXTURE0);
+                glUniformMatrix4fv(envMoonMatrix_,1,GL_FALSE,matrices[moonSlot].data());
+                glUniform1i(envMoonSlot_,moonSlot);
+                setVector(envMoonRay_,moon->direction);
+            }
             glUniform2f(envClip_,cameraNear,cameraFar);
             const auto matrix = viewProjection(view,aspect,cameraFocal,cameraNear,cameraFar);
             glUniformMatrix4fv(envMatrix_,1,GL_FALSE,matrix.data());
@@ -763,6 +777,11 @@ void Renderer::drawEnvironment(const SceneOverlay& overlay, const CameraView& vi
         glUniform1i(envKind_,kind);
         glDrawArraysInstanced(GL_TRIANGLE_STRIP,0,4,count);
     };
+    if (fx.moonDust && moon) {
+        // Apertures C-South and W3, from level-v2-play.js. Use their interior faces.
+        emit(MoonDust,{16,2.345f,-11.06f},180,5,0);
+        emit(MoonDust,{12.06f,2.295f,-32},200,7,1);
+    }
     if (dragging) {
         for (const auto& puff : events->puffs())
             emit(DragDust,puff.position,4,.45f,puff.age/.52f);
@@ -797,7 +816,14 @@ void Renderer::drawEnvironment(const SceneOverlay& overlay, const CameraView& vi
                 emit(kind,pose.center,kind==Mist ? 28 : kind==Drop ? 56 : 14,1.2f,pose.yaw);
         }
     }
+    if (overlay.exhibitCenter)
+        emit(Exhibit,*overlay.exhibitCenter,14,.78f,overlay.glowPhase);
     if (started) {
+        if (fx.moonDust && moon) {
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D_ARRAY,0);
+            glActiveTexture(GL_TEXTURE0);
+        }
         glDisable(GL_BLEND);
         glBindTexture(GL_TEXTURE_2D,0);
         glFramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,postProcess_.sceneDepth(),0);
@@ -1356,10 +1382,11 @@ void Renderer::drawLitScene(int width, int height, const CameraView& view, const
     if (overlay.particles) drawParticles(*overlay.particles, view);
     if (postProcessing_) {
         if (overlay.environmentLights && look_ && decorationBatch_ != 0)
-            drawEnvironment(overlay,view,static_cast<float>(width)/height,surfaces);
+            drawEnvironment(overlay,view,static_cast<float>(width)/height,surfaces,
+                            moon!=scene.lights.end() && moon->enabled ? &*moon : nullptr,moonSlot,matrices);
         auto effects = postEffects_;
         if (scene.look && !look_) effects.bloom = false;
-        postProcess_.present(effects, look_, overlay.danger);
+        postProcess_.present(effects, look_, overlay.danger, overlay.environment.grading);
     }
 }
 

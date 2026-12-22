@@ -160,7 +160,9 @@ RegionLook readLook(const Field& field) {
             color(field.at("fog")), scalar("fogDensity", 0.05f), scalar("exposure", 2),
             scalar("saturation", 2), scalar("bloom", 0.5f),
             {color(palette.at(0u)), color(palette.at(1u)), color(palette.at(2u)), color(palette.at(3u))},
-            environment, environment};
+            environment, environment, 0,
+            field.has("balance") ? color(field.at("balance")) : Vec3{.5f,.5f,.5f},
+            field.has("contrast") ? scalar("contrast",.5f) : 0.f};
 }
 
 LevelDefinition decodeLevel(const Field& level) {

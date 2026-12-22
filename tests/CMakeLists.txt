@@ -85,6 +85,8 @@ add_test(NAME m29_decorated_passages COMMAND museum_v2_geometry
 add_test(NAME m29_imported_models COMMAND obj_mesh_test
     "${CMAKE_SOURCE_DIR}/assets/models/imported" --imported)
 
+add_test(NAME m32c_atmosphere COMMAND umbra_checks --m32c-test)
+set_tests_properties(m32c_atmosphere PROPERTIES TIMEOUT 90)
 add_test(NAME m32b_wind COMMAND umbra_checks --m32b-test)
 set_tests_properties(m32b_wind PROPERTIES TIMEOUT 90)
 add_test(NAME m32a_environment COMMAND umbra_checks --m32a-test)

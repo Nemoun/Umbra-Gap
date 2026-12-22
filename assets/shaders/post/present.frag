@@ -7,6 +7,7 @@ uniform sampler2D uBloom;
 uniform bool uUseBloom;
 uniform bool uToneMap;
 uniform vec3 uDanger;
+uniform vec4 uBalance; // regional RGB bias and contrast
 uniform vec3 uGrade; // exposure, saturation, bloom
 
 void main() {
@@ -22,6 +23,12 @@ void main() {
         float luma = dot(linearColor, vec3(0.2126, 0.7152, 0.0722));
         linearColor = mix(vec3(luma), linearColor, uGrade.y);
     }
+    // Smoothly roll off at both ends. Keep saturated warning reds intact.
+    vec3 base = clamp(linearColor,0.,1.);
+    float luma = dot(base,vec3(.2126,.7152,.0722));
+    float red = smoothstep(.18,.48,base.r-max(base.g,base.b));
+    vec3 curve = uBalance.rgb + vec3(uBalance.w*(2.*luma-1.));
+    linearColor += (1.-red)*curve*base*(1.-base);
     vec3 color = pow(clamp(linearColor, 0.0, 1.0), vec3(1.0 / 2.2));
     vec2 p = abs(vUv * 2.0 - 1.0);
     float edge = smoothstep(.62,1.12,max(p.x,p.y)+.12*min(p.x,p.y));

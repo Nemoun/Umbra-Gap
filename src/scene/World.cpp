@@ -145,6 +145,8 @@ std::optional<RegionLook> World::currentLook() const {
     result.environment = from.environment;
     result.nextEnvironment = to.environment;
     result.environmentMix = t;
+    result.balance = color(from.balance,to.balance);
+    result.contrast = blend(from.contrast,to.contrast);
     for (std::size_t i = 0; i < result.palette.size(); ++i) result.palette[i] = color(from.palette[i], to.palette[i]);
     return result;
 }

@@ -5,6 +5,10 @@ uniform vec4 uOrigin;
 uniform float uTime;
 uniform int uKind;
 uniform bool uWind;
+uniform sampler2DArray uShadows;
+uniform mat4 uMoonMatrix;
+uniform int uMoonSlot;
+uniform vec3 uMoonRay;
 out vec2 uv;
 out vec4 tint;
 
@@ -72,6 +76,37 @@ void main() {
         size = vec2(.083,.044)*(.82+.36*c);
         tint = vec4(mix(vec3(.23,.31,.055),vec3(.7,.29,.053),c),
                     smoothstep(0.,.08,life)*(1.-smoothstep(.88,1.,life)));
+    } else if (uKind==8) {
+        bool west = uOrigin.w>.5;
+        float life = fract(c+t*(.056+.032*b));
+        float across = (a-.5)*1.86+.052*sin(t+phase)+.013*sin(t*2.3+c*tau);
+        p += west ? vec3(0.,(b-.5)*2.51,across*2.) : vec3(across*2.95,(b-.5)*1.31,0.);
+        float drop = p.y-.12;
+        p += uMoonRay*(life*drop/max(-uMoonRay.y,.001));
+        vec4 clip = uMoonMatrix*vec4(p,1.);
+        vec3 coord = clip.xyz/clip.w*.5+.5;
+        float visible = 0.;
+        if (all(greaterThan(coord,vec3(0.))) && all(lessThan(coord,vec3(1.)))) {
+            vec2 texel = 1./vec2(textureSize(uShadows,0).xy);
+            for (int k=0; k<4; ++k) {
+                vec2 offset = (vec2(k&1,k>>1)-.5)*texel;
+                float depth = textureLod(uShadows,vec3(coord.xy+offset,float(uMoonSlot)),0.).r;
+                visible += .25*step(coord.z-.00015,depth);
+            }
+        }
+        size = vec2(.007+.009*b);
+        tint = vec4(.64,1.05,1.65,visible*sin(3.14159*life)*(.43+.17*cos(phase+t*1.7)));
+    } else if (uKind==9) {
+        float lift = smoothstep(.26,.94,uOrigin.w);
+        float pull = smoothstep(1.,2.,uOrigin.w);
+        float angle = tau*i/14.+.46*t+.6*a;
+        float radius = (.33+.11*c)*(1.-pull);
+        p.xz += radius*vec2(cos(angle),sin(angle));
+        p.y += (1.-pull)*((b-.5)*.62+.072*sin(phase+1.64*t))+.13*pull;
+        float glint = .5+.5*sin(phase+t*2.2);
+        size = vec2(.017+.018*glint);
+        vec3 hue = mix(vec3(.32,1.76,1.3),vec3(2.4,1.5,.41),step(.69,c));
+        tint = vec4(hue,lift*(1.-pull)*(.35+.63*glint));
     } else if (uKind==7) {
         float life = uOrigin.w;
         p.xz += vec2(a-.5,c-.5)*(.09+.34*life);

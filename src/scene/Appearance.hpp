@@ -32,6 +32,8 @@ struct RegionLook {
     Environment environment = Environment::Gallery;
     Environment nextEnvironment = Environment::Gallery;
     float environmentMix = 0.0f;
+    Vec3 balance{.5f,.5f,.5f};
+    float contrast = 0;
 };
 
 inline constexpr std::array meshNames{"box", "bevel", "crate", "column", "plinth", "vase", "arch", "lamppost", "shade", "lantern", "jacket", "cap", "hood", "gable", "cypress", "sleeve", "rosette", "opal", "escutcheon", "workbench", "optic-housing", "optic-lens", "bell", "bell-ribbon", "glass-shard", "impact-ring", "broken-bulb"};

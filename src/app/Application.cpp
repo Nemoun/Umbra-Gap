@@ -167,6 +167,7 @@ void Application::resetPlayer() {
     lastInteraction_.reset();
     caseOpen_ = !world_.definition().caseSwitch;
     caseLiftProgress_ = 1.0f;
+    collectedAt_ = -1;
 #ifdef UMBRA_TEST_BUILD
     if (graybox_ && graybox_->unlock && !caseOpen_) {
         caseOpen_ = true;
@@ -550,6 +551,7 @@ void Application::advance(double elapsed, InputActions actions) {
                 case ActionKind::Collect:
                     gestureAt(Gesture::Collect,action->id);
                     session_.collect();
+                    collectedAt_ = session_.elapsed();
                     break;
                 case ActionKind::Grab:
                 case ActionKind::Release:
@@ -888,6 +890,14 @@ SceneOverlay Application::sceneOverlay(const SceneSnapshot& scene, const Transfo
     if (playingV2()) {
         overlay.environmentLights = &world_.regionalLights();
         overlay.environmentEvents = &particles_;
+        if (caseOpen_ && settings_.environment.exhibitGlow) {
+            const auto& stand = world_.transform(world_.definition().objective);
+            const double age = session_.elapsed()-collectedAt_;
+            if (!session_.carrying() || (collectedAt_>=0 && age<.42)) {
+                overlay.exhibitCenter = Vec3{stand.center.x,stand.center.y+stand.halfSize.y+.37f,stand.center.z};
+                overlay.glowPhase = session_.carrying() ? 1.f+float(age/.42) : caseLiftProgress_;
+            }
+        }
         overlay.environment = settings_.environment;
     }
     overlay.playerPose = playerMotion_.pose();

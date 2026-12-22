@@ -15,7 +15,7 @@ function look(environment, ambient, strength, fog, density, grade, palette, skyC
         palette: palette.map(rgb) };
 }
 
-module.exports = {
+const looks = {
     A: look('garden', 'bfc1ff', .68, '554276', .007, [1.05, 1.00, .047], ['5b4878', '766981', 'a06545', '4a8061'],
         [sky[0], '594d75', sky[2]]),
     B: look('garden', 'aff0d1', .73, '3c6772', .006, [1.07, 1.12, .044], ['426759', '889983', '857150', '357a59']),
@@ -26,3 +26,14 @@ module.exports = {
     H: look('gallery', 'c1ded5', .63, '426371', .004, [1.06, 1.00, .055], ['497f70', '848e82', 'b79153', '3f5c65']),
     I: look('freight', 'c7d8ff', .76, '4b5977', .006, [1.05, 1.08, .044], ['64738d', '84919a', 'a2906e', '4e627f']),
 };
+
+// Neutral balance is .5 per channel. Contrast is the strength of the midtone curve.
+const grades = {
+    A: [[.43,.43,.68],.08], B: [[.34,.63,.54],.06],
+    C: [[.72,.53,.35],.05], D: [[.37,.50,.69],.10],
+    F: [[.69,.49,.33],.08], G: [[.32,.59,.63],.12],
+    H: [[.39,.67,.52],.06], I: [[.38,.46,.63],.11],
+};
+for (const [key, [balance, contrast]] of Object.entries(grades))
+    Object.assign(looks[key], {balance, contrast});
+module.exports = looks;

@@ -29,7 +29,7 @@ public:
     std::optional<double> outlineGpuMilliseconds() { return outlineTimer_.poll(); }
     std::optional<double> occlusionGpuMilliseconds() { return occlusionTimer_.poll(); }
     void beginTransparency() const;
-    void present(const PostEffects& effects, const std::optional<RegionLook>& look, Vec3 danger) const;
+    void present(const PostEffects& effects, const std::optional<RegionLook>& look, Vec3 danger, bool grading) const;
     unsigned int sceneDepth() const { return depth_; }
 
 private:
@@ -64,7 +64,7 @@ private:
     int bloomStep_;
     int presentBloom_;
     int presentToneMap_;
-    int presentGrade_;
+    int presentGrade_, presentBalance_;
     int presentDanger_;
 
     unsigned int sceneFramebuffer_ = 0;

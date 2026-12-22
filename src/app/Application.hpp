@@ -24,7 +24,7 @@ enum class RunMode {
     Milestone12Test, Milestone13Test, Milestone14Test, Milestone15Test, Milestone16Test, Milestone17Test,
     Milestone18Test, Milestone19Test, Milestone20Test, Milestone22Test, Milestone23Test, Milestone24Test, Milestone27bTest,
     Milestone28Test, Milestone30Test, Milestone31aTest, Milestone31bTest, Milestone31cTest, Milestone31dTest, Milestone31eTest,
-    Milestone32aTest, Milestone32bTest
+    Milestone32aTest, Milestone32bTest, Milestone32cTest
 #endif
 };
 
@@ -90,6 +90,7 @@ private:
     void verifyMilestone31e();
     void verifyMilestone32a();
     void verifyMilestone32b();
+    void verifyMilestone32c();
 #endif
     Transform playerTransform() const;
     void updateGuards(const StepSounds& sounds);
@@ -109,6 +110,7 @@ private:
     bool caseSwitchInReach() const;
     bool caseOpen_ = false;
     float caseLiftProgress_ = 1.0f;
+    double collectedAt_ = -1;
     float caseLiftStartY_ = 0.0f;
     bool canCollectExhibit() const;
     bool usesSession() const;

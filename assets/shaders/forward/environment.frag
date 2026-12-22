@@ -27,9 +27,13 @@ void main() {
         rgb *= uv.y>0. ? .73 : 1.;
     } else if (uKind==4) {
         mask *= mask;
+    } else if (uKind==9) {
+        vec2 a = abs(uv);
+        float star = 1.-smoothstep(.69,.95,max(a.x,a.y)+3.6*min(a.x,a.y));
+        mask = star+.22*exp(-4.*r*r);
     } else if (uKind==6) {
         mask = 1.-smoothstep(.025,.13,abs(r-.84));
     }
-    float softness = uKind==4 ? .12 : (uKind==2 || uKind==7) ? .055 : .004;
+    float softness = uKind==4 ? .12 : (uKind==2 || uKind==7 || uKind==8) ? .055 : .004;
     color = vec4(rgb,tint.a*mask*smoothstep(0.,softness,gap));
 }

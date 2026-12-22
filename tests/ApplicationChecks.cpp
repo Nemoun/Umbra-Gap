@@ -925,7 +925,7 @@ void Application::verifyMilestone32a() {
     select(0);
     select(0);
     require(session_.playing(),"M32a start");
-    EnvironmentOptions off{false,false,false,false,false,false,false,false};
+    EnvironmentOptions off{false,false,false,false,false,false,false,false,false,false,false};
     auto& fx = settings_.environment;
     struct Shot {
         const char* name;
@@ -1244,7 +1244,209 @@ void Application::verifyMilestone32b() {
     require(particles_.puffs().empty() && !particles_.startled(),"M32b stale after restart");
 }
 
+void Application::verifyMilestone32c() {
+    const auto require = [](bool ok, const char* error) {
+        if (!ok) throw std::runtime_error(error);
+    };
+    constexpr int w = 1920, h = 1080;
+    auto window = window_.handle();
+    glfwSetWindowAttrib(window,GLFW_DECORATED,GLFW_FALSE);
+    glfwSetWindowSize(window,w,h);
+    glfwPollEvents();
+    int width,height;
+    glfwGetFramebufferSize(window,&width,&height);
+    require(width==w && height==h,"M32c framebuffer");
+    const auto capture = [&](std::string name = {}, bool screen = false) {
+        if (screen) drawScreen(w,h);
+        else drawFrame(w,h);
+        std::vector<unsigned char> pixels(w*h*4);
+        glReadPixels(0,0,w,h,GL_BGRA,GL_UNSIGNED_BYTE,pixels.data());
+        if (!name.empty()) saveFrame(("atmos-"+name+".bmp").c_str(),w,h,pixels);
+        require(!glGetError(),"M32c rendering");
+        return pixels;
+    };
+    InputActions enter,down,esc,reset,use;
+    enter.confirm = esc.pause = reset.resetScene = use.interact = true;
+    down.menuStep = 1;
+    const auto wait = [&](int ticks, InputActions action = {}) {
+        for (int i=0; i<ticks; ++i) advance(fixedStep,action);
+    };
+    settingsFile_ = std::filesystem::current_path()/"m32c-test"/"settings.json";
+    wait(2,enter);
+    wait(1,esc);
+    wait(2,down);
+    wait(1,enter);
+    wait(11,down);
+    wait(1,enter);
+    wait(8,down);
+    wait(15);
+    capture("menu",true);
+    for (int i=0; i<3; ++i) {
+        if (i) wait(1,down);
+        wait(1,enter);
+    }
+    const auto saved = Settings::load(settingsFile_).environment;
+    require(!titleMenu_.saveFailed && !saved.grading && !saved.moonDust && !saved.exhibitGlow &&
+            saved.dust && saved.wind && saved.dragDust,"M32c settings");
+    wait(3,esc);
+    require(session_.playing(),"M32c menu resume");
+    auto& fx = settings_.environment;
+    fx = {};
+    int doors = 0;
+    for (const auto& region : world_.definition().regions) {
+        if (!region.lookTransition) continue;
+        ++doors;
+        const auto axis = region.lookTransition->axis;
+        const auto& box = region.bounds.front();
+        const float radius = std::abs(axis.x)*box.halfSize.x+std::abs(axis.z)*box.halfSize.z;
+        const auto sample = [&](float d) {
+            world_.updateRegion({box.center.x+axis.x*d,0,box.center.z+axis.z*d});
+            return world_.currentLook().value();
+        };
+        const auto a = sample(-radius-.01f), b = sample(radius+.01f);
+        for (int i=0; i<=40; ++i) {
+            const float t = 1-std::abs(i-20)/20.f;
+            const float mix = t*t*(3-2*t);
+            const auto look = sample(radius*(2*t-1));
+            const auto check = [&](float x, float y, float z) {
+                require(std::abs(x+(y-x)*mix-z)<.0001f,"M32c doorway discontinuity");
+            };
+            check(a.balance.x,b.balance.x,look.balance.x);
+            check(a.balance.y,b.balance.y,look.balance.y);
+            check(a.balance.z,b.balance.z,look.balance.z);
+            check(a.contrast,b.contrast,look.contrast);
+        }
+    }
+    require(doors==7,"M32c missing doorway");
+    const auto place = [&](Vec3 feet, float yaw, float pitch = .04f) {
+        player_.spawn(feet,yaw);
+        camera_ = {};
+        camera_.togglePerspective();
+        camera_.face(yaw);
+        camera_.orbit(0,(pitch-.22f)/.003f);
+        world_.updateRegion(feet);
+        playerExposure_ = {};
+    };
+    const bool bench = GetEnvironmentVariableW(L"UMBRA_TEST_GRADE_BENCH",nullptr,0)!=0;
+    std::ofstream csv;
+    if (bench) {
+        csv.open("atmos-timings.csv");
+        csv << "effect,round,enabled,ms\n";
+    }
+    const auto compare = [&](std::string name, bool& flag, int minimum) {
+        flag = false;
+        const auto off = capture(name+"-off");
+        flag = true;
+        const auto on = capture(name);
+        int changed = 0;
+        for (std::size_t i=0; i<on.size(); i+=4)
+            if (std::abs(int(off[i])-on[i])>3 || std::abs(int(off[i+2])-on[i+2])>3) ++changed;
+        std::printf("%s: %d changed pixels\n",name.c_str(),changed);
+        if (minimum) require(changed>=minimum,"M32c missing effect");
+        else require(off==on,"M32c effect outside time or location");
+        flag = false;
+        require(off==capture(),"M32c toggle residue");
+        flag = true;
+        if (!bench || !minimum) return;
+        for (int r=0; r<3; ++r) {
+            for (int j=0; j<2; ++j) {
+                flag = (r+j)%2;
+                for (int i=-16; i<120; ++i) {
+                    const double start = glfwGetTime();
+                    drawFrame(w,h);
+                    glFinish();
+                    const double ms = (glfwGetTime()-start)*1000;
+                    if (i>=0) csv << name << ',' << r << ',' << flag << ',' << ms << '\n';
+                }
+            }
+        }
+        flag = true;
+    };
+    place({-29.2f,0,-4.25f},1.57f);
+    compare("courtyard",fx.grading,10000);
+    compare("outside",fx.moonDust,0);
+    place({16.8f,0,-16.1f},-3.08f,-.13f);
+    compare("foyer",fx.grading,10000);
+    compare("south",fx.moonDust,100);
+    // Fill the aperture in the shadow pass only. The camera still sees the same room.
+    auto blocked = world_.snapshot();
+    blocked.lights = activeLights();
+    const auto visible = blocked.boxes;
+    blocked.boxes.push_back({ObjectId::ThinWall,{{16,2.35f,-10.88f},{3.6f,1.5f,.1f}},1,CollisionMask::Light});
+    const auto sealed = [&](bool dust) {
+        const auto player = playerTransform();
+        auto overlay = sceneOverlay(blocked,player);
+        overlay.environment.moonDust = dust;
+        overlay.presentation = true;
+        renderer_.drawLitScene(w,h,currentView(player),blocked,player,false,guards_,{},{},{},overlay,&visible);
+        std::vector<unsigned char> pixels(w*h*4);
+        glReadPixels(0,0,w,h,GL_BGRA,GL_UNSIGNED_BYTE,pixels.data());
+        return pixels;
+    };
+    require(sealed(true)==sealed(false),"M32c dust behind closed aperture");
+    place({15.4f,0,-32.1f},-1.43f,-.12f);
+    compare("west",fx.moonDust,100);
+    const auto frozen = capture();
+    wait(1,esc);
+    wait(20);
+    require(capture()==frozen,"M32c paused dust");
+    wait(1,esc);
+    place({14.45f,0,-35.22f},-2.45f,-.16f);
+    capture("west-side");
+    place({14.77f,0,-31.3f},-1.46f,-.18f);
+    capture("west-near");
+    place({17.05f,0,-15.24f},3.09f,-.12f);
+    capture("south-near");
+    place({35.5f,0,-15.1f},0);
+    compare("security",fx.grading,10000);
+    place({22.1f,0,-42.5f},1.5707963f,.12f);
+    compare("closed",fx.exhibitGlow,0);
+    place({29.8f,0,-42.5f},-1.5707963f);
+    wait(1,use);
+    wait(36);
+    require(caseOpen_ && caseLiftProgress_>.45f && caseLiftProgress_<.6f,"M32c lift");
+    capture("lift");
+    const auto lift = sceneOverlay(world_.snapshot(),playerTransform());
+    require(lift.exhibitCenter && lift.glowPhase==caseLiftProgress_,"M32c lift glow not synchronized");
+    wait(40);
+    require(caseLiftProgress_==1 && !session_.carrying(),"M32c cover");
+    capture("window");
+    place({22.75f,0,-42.5f},1.5707963f,.22f);
+    compare("open",fx.exhibitGlow,50);
+    wait(1,use);
+    wait(8);
+    require(session_.carrying(),"M32c pickup");
+    compare("pickup",fx.exhibitGlow,20);
+    const auto pulling = capture();
+    wait(1,esc);
+    wait(20);
+    require(pulling==capture(),"M32c paused pickup");
+    wait(1,esc);
+    wait(20);
+    compare("gone",fx.exhibitGlow,0);
+    wait(1,reset);
+    require(!sceneOverlay(world_.snapshot(),playerTransform()).exhibitCenter,"M32c reset");
+    place({9.8f,0,-9.95f},0);
+    camera_.togglePerspective();
+    for (int i=0; i<220 && guards_[3].alert()<.8f; ++i) wait(1);
+    require(session_.playing() && guards_[3].alert()>=.8f,"M32c alert fixture");
+    for (bool on : {false,true}) {
+        fx.grading = on;
+        capture(on ? "warning" : "warning-off",true);
+        const auto& items = worldHud_.items();
+        const auto icon = std::find_if(items.begin(),items.end(),[](const WorldHud::Item& item) {
+            return item.icon==WorldHud::Icon::Danger;
+        });
+        require(icon!=items.end() && icon->value==guards_[3].alert() && hud_.feedback(settings_).z>0,
+                "M32c missing alert marker or vignette");
+    }
+}
+
 void Application::runChecks() {
+    if (mode_ == RunMode::Milestone32cTest) {
+        verifyMilestone32c();
+        return;
+    }
     if (mode_ == RunMode::Milestone32bTest) {
         verifyMilestone32b();
         return;
