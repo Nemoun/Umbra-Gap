@@ -4,7 +4,6 @@
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
 #include <windows.h>
-#include <mmsystem.h>
 
 #include <algorithm>
 #include <array>
@@ -162,6 +161,7 @@ SceneBoxes Application::grayboxCameraBoxes(const SceneBoxes& boxes, const Camera
 }
 
 void Application::resetPlayer() {
+    audio_.reset();
     sequence_ = {};
     hud_ = {};
     worldHud_ = {};
@@ -206,6 +206,7 @@ void Application::applySettings() {
     renderer_.setPostEffects(postEffects_);
     renderer_.setVolumetricLighting(volumetricLighting_);
     renderer_.setOutline(outline_);
+    audio_.configure(settings_.sound,settings_.environment.ambience);
     panel_.hudScale = settings_.hudScale*.01f;
     auto window = window_.handle();
     if (mode_ != RunMode::Interactive || settings_.fullscreen == bool(glfwGetWindowMonitor(window))) return;
@@ -266,6 +267,10 @@ void Application::run() {
     }
 #endif
 
+    if (playingV2()) {
+        audio_.load(assetRoot_/"audio");
+        if (!audio_.open()) std::fprintf(stderr,"No audio output device available.\n");
+    }
     Input input(window);
     double lastTime = glfwGetTime();
     while (!glfwWindowShouldClose(window)) {
@@ -278,6 +283,7 @@ void Application::run() {
         glfwGetFramebufferSize(window, &width, &height);
         if (width == 0 || height == 0 || glfwGetWindowAttrib(window, GLFW_ICONIFIED)) {
             accumulator_ = 0.0;
+            audio_.pump(true);
             glfwWaitEventsTimeout(0.1);
             lastTime = glfwGetTime();
             continue;
@@ -285,6 +291,7 @@ void Application::run() {
 
         const double now = glfwGetTime();
         advance(now - lastTime, actions);
+        if (playingV2()) updateAudio();
         input.captureCursor(session_.playing() && !sequence_.active());
         lastTime = now;
         glfwGetFramebufferSize(window, &width, &height);
@@ -293,6 +300,22 @@ void Application::run() {
         updateExposureTitle(now);
         glfwSwapBuffers(window);
     }
+}
+
+void Application::updateAudio() {
+    const auto region = world_.region();
+    const auto listener = sequence_.active() ? sequence_.view(currentView(playerTransform())).eye
+                                              : playerTransform().center;
+    float hum = 0;
+    for (const auto& monitor : monitors_) {
+        const auto& source = monitor.definition();
+        if (monitor.active() && region &&
+            std::find(region->monitors.begin(),region->monitors.end(),source.id)!=region->monitors.end())
+            hum = std::max(hum,GameAudio::attenuation(listener,source.position,10));
+    }
+    audio_.listen(region ? std::string_view(region->name) : std::string_view{},listener,hum,
+                  session_.playing() || sequence_.active());
+    audio_.pump(session_.state()==SessionState::Paused || comparingWallLamps_);
 }
 
 bool Application::shouldQuit(const InputActions& actions) const {
@@ -551,10 +574,12 @@ void Application::advance(double elapsed, InputActions actions) {
                 case ActionKind::Shutdown: {
                     const auto& device = world_.definition().switches[action->deviceIndex];
                     monitorFor(device).suspend(device.seconds);
+                    audio_.play(Cue::Shutdown);
                     gestureAt(Gesture::Press,action->id);
                     break;
                 }
                 case ActionKind::Lift:
+                    audio_.play(Cue::Lift);
                     gestureAt(Gesture::Press,action->id);
                     caseOpen_ = true;
                     caseLiftStartY_ = world_.transform(ObjectId::DisplayGlass).center.y;
@@ -562,6 +587,7 @@ void Application::advance(double elapsed, InputActions actions) {
                     break;
                 case ActionKind::Collect:
                     gestureAt(Gesture::Collect,action->id);
+                    audio_.play(Cue::Pickup);
                     session_.collect();
                     collectedAt_ = session_.elapsed();
                     break;
@@ -649,7 +675,10 @@ void Application::advance(double elapsed, InputActions actions) {
                 box = world_.transform(*grab_.held());
                 input.box = &box;
             }
-            if (auto foot = playerMotion_.animate(input,float(fixedStep))) particles_.footstep(*foot);
+            if (auto foot = playerMotion_.animate(input,float(fixedStep))) {
+                particles_.footstep(*foot);
+                audio_.play(Cue::Step,player_.crouching() ? .12f : actions.sprint ? .65f : .32f);
+            }
         } else {
             playerMotion_.step(std::hypot(after.x-before.x,after.z-before.z),player_.crouching(),float(fixedStep));
         }
@@ -662,10 +691,7 @@ void Application::advance(double elapsed, InputActions actions) {
                     particles_.startle(impact->object);
                 playerExposure_ = {};
             }
-            if (mode_ == RunMode::Interactive && settings_.sound) {
-                const auto clip = assetRoot_ / (broken ? "audio/glass-break.wav" : "audio/bell.wav");
-                PlaySoundW(clip.c_str(), nullptr, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
-            }
+            audio_.play(broken ? Cue::Glass : Cue::Bell);
         }
         updateGuards(sounds);
         if (playingV2()) {
@@ -675,6 +701,7 @@ void Application::advance(double elapsed, InputActions actions) {
         }
         accumulator_ = std::max(0.0, accumulator_ - fixedStep);
         if (!session_.playing()) {
+            audio_.play(session_.state()==SessionState::Escaped ? Cue::Escape : Cue::Caught);
             if (playingV2() && session_.state() == SessionState::Escaped && settings_.environment.departure)
                 sequence_.startDeparture(currentView(playerTransform()), collision_);
             nextExposureTitleUpdate_ = 0;
@@ -704,7 +731,13 @@ void Application::updateGuards(const StepSounds& sounds) {
         const float previousAlert = guard.alert();
         if (playingV2()) {
             auto foot = guard.stepStyled(guardMotions_[i], float(fixedStep), player, exposure, collision_, holdPatrol_, sounds);
-            if (foot) particles_.footstep(*foot);
+            if (foot) {
+                particles_.footstep(*foot);
+                float volume = GameAudio::attenuation(player.center,guard.position(),9);
+                if (volume>0 && collision_.castSegment(player.center,guard.eye(),CollisionMask::Sight))
+                    volume *= .2f;
+                audio_.play(Cue::Boot,volume);
+            }
         } else {
             guard.step(float(fixedStep), player, exposure, collision_, holdPatrol_, sounds);
             const Vec3 after = guard.position();
@@ -719,8 +752,11 @@ void Application::updateGuards(const StepSounds& sounds) {
         const float previousAlert = monitor.alert();
         const auto region = world_.region();
         const auto id = monitor.definition().id;
-        monitor.step(static_cast<float>(fixedStep), player, collision_,
-            !region || std::find(region->monitors.begin(), region->monitors.end(), id) != region->monitors.end());
+        const bool local = !region || std::find(region->monitors.begin(),region->monitors.end(),id)!=region->monitors.end();
+        const float before = monitor.remaining();
+        monitor.step(static_cast<float>(fixedStep),player,collision_,local);
+        if (local && before>1 && monitor.remaining()<=1) audio_.play(Cue::Warning);
+        if (local && before>0 && monitor.active()) audio_.play(Cue::Online);
         newAlerts += previousAlert < 0.60f && monitor.alert() >= 0.60f;
         if (monitor.alert() >= 1.0f && !detectedBy) {
             detectedBy = DetectionSource{DetectionKind::Monitor, monitor.definition().id};

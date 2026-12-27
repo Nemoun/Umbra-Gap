@@ -155,3 +155,7 @@ M30e-3 [八盏壁灯配置](../tools/author-level-v2.js)与[对照截图](explai
 M30e-4 [主展柜组合与釉面](../src/render/Renderer.cpp)及[九组对照图](explain/M30e-4.md)为项目自制，复用[原有石材、黄铜、青瓷和网格](../tools/author-museum-assets.js)，仅调整组合和[着色](../assets/shaders/forward/cube.frag)。[工具](../tools/museum-v2-replay.hpp)读回画面转 PNG，未修图。原素材许可不变，未引入新库或外部资源。
 
 M30f [区域墙面画、浮雕和导览字形](../tools/author-wall-art.js)为项目原创，用于 v2 八区陈设，生成到 gallery-trim.obj 和七个 trim 区域网格。复用原有色板，未修改第三方资源。由[回放工具](../tools/museum-v2-replay.hpp)读回的[对照截图](explain/M30f.md)为项目自制，转 PNG 后未修图。上述新增内容版权归项目作者，未另行授权，无新增第三方库。
+
+### M32e 庭院环境音
+
+[Summer night crickets loop](https://mixkit.co/free-sound-effects/crickets/)（Mixkit，1789），见 [Sound Effects Free License](https://mixkit.co/license/) 和[随包来源记录](licenses/mixkit-crickets.txt)。作者提供的 42 秒 WAV 在本地保留。合并左右声道，低通重采样至 22050 Hz，首尾做 0.2 秒等功率交叉淡化，去直流后调整至 RMS 215（16 位 PCM），得到 41.8 秒的 [night.wav](../assets/audio/night.wav)。其余本阶段新增音效由[项目脚本](../tools/author-sound.js)合成。

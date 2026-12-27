@@ -4,6 +4,11 @@ execute_process(COMMAND "${CMAKE_COMMAND}" --install "${BUILD_DIR}" --prefix "${
     OUTPUT_QUIET COMMAND_ERROR_IS_FATAL ANY)
 
 file(GLOB_RECURSE programs RELATIVE "${stage}" "${stage}/*.exe")
+foreach(item IN ITEMS assets/audio/night.wav licenses/mixkit-crickets.txt)
+    if(NOT EXISTS "${stage}/${item}")
+        message(FATAL_ERROR "Missing courtyard audio or credit: ${item}")
+    endif()
+endforeach()
 file(GLOB_RECURSE levels RELATIVE "${stage}" "${stage}/*.json")
 # The imported model catalogue describes meshes, not playable levels.
 list(REMOVE_ITEM levels "assets/models/imported/catalog.json")

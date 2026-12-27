@@ -9,9 +9,9 @@ inline constexpr std::array<Text, 4> home{L"开始游戏", L"游戏设置", L"�
 inline constexpr std::array<Text, 13> settings{
     L"环境光遮蔽", L"泛光效果", L"体积光", L"轮廓描边", L"全屏显示", L"鼠标灵敏度",
     L"HUD 缩放", L"游戏音效", L"危险渐晕", L"屏幕抖动", L"恢复默认值", L"环境效果", L"返回"};
-inline constexpr std::array<Text, 14> environmentItems{
+inline constexpr std::array<Text, 15> environmentItems{
     L"灯下飞蛾", L"花园萤火虫", L"空气浮尘", L"庭院落叶", L"喷泉水雾与飞溅",
-    L"植物风动", L"击灯惊飞", L"拖箱扬尘", L"区域调色增强", L"月光尘埃", L"展品微光", L"开场运镜", L"撤离运镜", L"返回"};
+    L"植物风动", L"击灯惊飞", L"拖箱扬尘", L"区域调色增强", L"月光尘埃", L"展品微光", L"开场运镜", L"撤离运镜", L"环境音", L"返回"};
 inline constexpr std::array<Text, 6> pauseItems{
     L"继续游戏", L"重新开始", L"游戏设置", L"操作说明", L"返回主菜单", L"退出游戏"};
 inline constexpr std::array<Text, 9> mission{

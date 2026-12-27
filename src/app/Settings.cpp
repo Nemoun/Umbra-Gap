@@ -8,7 +8,7 @@
 
 namespace umbra {
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(EnvironmentOptions, moths, fireflies, dust, leaves, fountain, wind, scatter, dragDust,
-                                             grading, moonDust, exhibitGlow, opening, departure)
+                                             grading, moonDust, exhibitGlow, opening, departure, ambience)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Settings, environment, ambientOcclusion, bloom, volumetric,
     outline, fullscreen, sound, vignette, shake, sensitivity, hudScale)
 

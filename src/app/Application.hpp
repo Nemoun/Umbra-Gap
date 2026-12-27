@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Input.hpp"
+#include "../audio/GameAudio.hpp"
 #include "ThirdPersonCamera.hpp"
 #include "CameraSequence.hpp"
 #include "Window.hpp"
@@ -25,7 +26,7 @@ enum class RunMode {
     Milestone12Test, Milestone13Test, Milestone14Test, Milestone15Test, Milestone16Test, Milestone17Test,
     Milestone18Test, Milestone19Test, Milestone20Test, Milestone22Test, Milestone23Test, Milestone24Test, Milestone27bTest,
     Milestone28Test, Milestone30Test, Milestone31aTest, Milestone31bTest, Milestone31cTest, Milestone31dTest, Milestone31eTest,
-    Milestone32aTest, Milestone32bTest, Milestone32cTest, Milestone32dTest
+    Milestone32aTest, Milestone32bTest, Milestone32cTest, Milestone32dTest, Milestone32eTest
 #endif
 };
 
@@ -93,6 +94,7 @@ private:
     void verifyMilestone32b();
     void verifyMilestone32c();
     void verifyMilestone32d();
+    void verifyMilestone32e();
 #endif
     Transform playerTransform() const;
     void updateGuards(const StepSounds& sounds);
@@ -146,6 +148,8 @@ private:
     std::string levelName_ = "exhibition";
     Window window_;
     Renderer renderer_;
+    GameAudio audio_;
+    void updateAudio();
     UiCanvas canvas_{assetRoot_};
     SessionPanel panel_{assetRoot_, canvas_};
     SessionPanel debugPanel_{assetRoot_, canvas_};

@@ -1595,7 +1595,201 @@ void Application::verifyMilestone32d() {
     require(!sequence_.active(),"M32d departure off");
 }
 
+void Application::verifyMilestone32e() {
+    const auto require = [](bool ok,const char* error) {
+        if (!ok) throw std::runtime_error(error);
+    };
+    audio_.load(assetRoot_/"audio");
+    const auto samples = [&](int n=22050) {
+        std::vector<short> pcm(n);
+        audio_.render(pcm.data(),n);
+        return pcm;
+    };
+    const auto peak = [](const std::vector<short>& data) {
+        int value = 0;
+        for (short x : data) value = std::max(value,std::abs(int(x)));
+        return value;
+    };
+    for (int i=int(Cue::Bell); i<int(Cue::Count); ++i) {
+        audio_.reset();
+        audio_.play(Cue(i));
+        require(peak(samples())>1000,"M32e missing event");
+    }
+    audio_.reset();
+    audio_.play(Cue::Bell);
+    const auto bell = samples();
+    audio_.play(Cue::Glass);
+    const auto glass = samples();
+    audio_.play(Cue::Bell);
+    audio_.play(Cue::Glass);
+    const auto both = samples();
+    for (std::size_t i=0;i<both.size();++i)
+        require(both[i]==bell[i]+glass[i],"M32e interrupted cue");
+    // Compare time-aligned PCM from both sides of the actual garden door.
+    constexpr int rate = 22050, period = 42*rate-rate/5;
+    audio_.reset();
+    audio_.listen("A",{-5,1,-4},0,true);
+    const auto night = samples(2*period+rate);
+    require(peak(night)>500 && peak(night)<2500,"M32e night level");
+    // Compare after the initial fade-in, which only occurs on the first play.
+    for (int i=period; i<period+rate; ++i)
+        require(std::abs(night[i]-night[period+i])<2,"M32e loop phase");
+    require(std::abs(night[period]-night[period-1])<1000,"M32e loop seam");
+    audio_.reset();
+    audio_.listen("C",{},0,true);
+    require(!peak(samples(5*rate)),"M32e unexpected reception ambience");
+    audio_.reset();
+    int offset = 0;
+    double previousOutdoor = 0;
+    std::ofstream review("m32e-door.pcm",std::ios::binary);
+    for (float x : {11.f,12.f,13.f,12.f,11.f}) {
+        const Vec3 door{x,1,-17};
+        const auto* region = world_.regionAt(door);
+        require(region!=nullptr,"M32e missing B/C door");
+        audio_.listen(region->name,door,0,true);
+        const auto pcm = samples(rate);
+        review.write(reinterpret_cast<const char*>(pcm.data()),rate*sizeof(short));
+        const double outdoor = (13.f-x)*.5;
+        // Reference tracks include the start-up fade. Carry the actual end
+        // gain across direction changes, even before a fade has settled.
+        for (int i=0; i<rate; ++i) {
+            const double decay = std::pow(1-.00023,i+1);
+            const double gain = outdoor+(previousOutdoor-outdoor)*decay;
+            const double weight = gain/(1-std::pow(1-.00023,offset+i+1));
+            const double expected = weight*night[offset+i];
+            require(std::abs(pcm[i]-expected)<4,"M32e door crossfade");
+            if (i==rate-1) previousOutdoor = gain;
+        }
+        offset += rate;
+    }
+    audio_.configure(true,false);
+    audio_.listen("B",{11,1,-17},0,true);
+    samples(2*rate);
+    require(!peak(samples()),"M32e residual outdoor audio");
+    audio_.configure(true,true);
+    audio_.reset();
+    audio_.listen("A",{-24,.72f,-1.4f},0,true);
+    const auto nearWater = samples();
+    // Isolate the water from the synchronized cricket loop before measuring it.
+    double waterPeak = 0;
+    double waterEnergy = 0;
+    for (int i=0; i<rate; ++i) {
+        const double water = nearWater[i]-night[i];
+        waterPeak = std::max(waterPeak,std::abs(water));
+        if (i>=rate/2) waterEnergy += water*water;
+    }
+    const double waterRms = std::sqrt(waterEnergy/(rate/2));
+    std::printf("M32e fountain peak %.0f RMS %.2f\n",waterPeak,waterRms);
+    require(std::abs(waterPeak-3756*.25)<3,"M32e fountain peak");
+    require(std::abs(waterRms-1020*.25)<2,"M32e fountain mix level");
+    audio_.listen("A",{-5,1,-4},0,true);
+    samples(44100);
+    require(peak(samples())<3000,"M32e fountain out of range");
+    audio_.listen("G",{},0,true);
+    require(peak(samples(128))>0,"M32e abrupt outdoor cut");
+    samples(2*rate);
+    require(!peak(samples()),"M32e unexpected gallery ambience");
+    audio_.listen("G",{},1,true);
+    const auto hum = samples();
+    audio_.listen("G",{},0,true);
+    samples(22050);
+    const auto stopped = samples();
+    audio_.reset();
+    audio_.listen("G",{},0,true);
+    samples(22178);
+    require(samples()!=hum,"M32e missing monitor");
+    samples(22050);
+    require(samples()==stopped,"M32e residual monitor");
+    audio_.configure(false,true);
+    audio_.play(Cue::Glass);
+    require(!peak(samples()),"M32e master mute");
+    audio_.configure(true,false);
+    audio_.listen("C",{},1,true);
+    require(!peak(samples()),"M32e ambience mute");
+
+    InputActions enter,reset,use,esc;
+    enter.confirm = reset.resetScene = use.interact = esc.pause = true;
+    const auto wait = [&](int n,InputActions input={}) {
+        while (n-->0) advance(fixedStep,input);
+    };
+    wait(3,enter);
+    holdPatrol_ = true;
+    player_.spawn({35.5f,0,-15.1f},0);
+    camera_.face(0);
+    world_.updateRegion(player_.position());
+    wait(12);
+    wait(1,use);
+    require(!monitors_[0].active() && peak(samples())>1000,"M32e shutdown");
+    wait(1,esc);
+    const auto remaining = monitors_[0].remaining();
+    wait(60);
+    require(remaining==monitors_[0].remaining() && !peak(samples()),"M32e suspended timer");
+    wait(1,esc);
+    wait(295);
+    require(!peak(samples()),"M32e premature warning");
+    wait(10);
+    require(peak(samples())>1000 && !monitors_[0].active(),"M32e missing warning");
+    wait(60);
+    require(peak(samples())>1000 && monitors_[0].active(),"M32e recovery");
+    wait(1,use);
+    wait(1,reset);
+    require(!peak(samples()),"M32e stale reset cue");
+    const auto place = [&](Vec3 feet,float yaw) {
+        player_.spawn(feet,yaw);
+        camera_.face(yaw);
+        world_.updateRegion(feet);
+        holdPatrol_ = true;
+        wait(12);
+    };
+    place({29.8f,0,-42.5f},-1.5707963f);
+    wait(1,use);
+    require(caseOpen_ && peak(samples(44100))>1000,"M32e lift");
+    wait(76);
+    place({22.75f,0,-42.5f},1.5707963f);
+    wait(1,use);
+    require(session_.carrying() && peak(samples())>1000,"M32e pickup");
+    const auto exit = world_.definition().exit;
+    place({exit.center.x,0,exit.center.z},-1.57f);
+    require(session_.state()==SessionState::Escaped && peak(samples(44100))>1000,"M32e escape");
+    wait(2,enter);
+    settingsFile_ = std::filesystem::current_path()/"m32e-test"/"settings.json";
+    wait(1,esc);
+    titleMenu_.open(TitleMenu::Page::Environment,int(menuText::environmentItems.size())-2);
+    wait(1,enter);
+    const auto saved = Settings::load(settingsFile_);
+    require(!saved.environment.ambience && saved.sound,"M32e separate setting");
+    wait(1,enter);
+    std::array<short,368> frame{};
+    for (bool enabled : {false,true}) {
+        audio_.configure(enabled,true);
+        std::vector<double> times;
+        for (int i=0;i<1800;++i) {
+            const auto start = glfwGetTime();
+            audio_.listen("A",{-24,1,-1},1,true);
+            if (i%30==0) audio_.play(Cue::Bell);
+            if (i%45==0) audio_.play(Cue::Glass);
+            audio_.render(frame.data(),int(frame.size()));
+            if (i>=60) times.push_back(1000*(glfwGetTime()-start));
+        }
+        std::sort(times.begin(),times.end());
+        std::printf("M32e mix %d P95 %.5f ms\n",enabled,times[times.size()*95/100]);
+    }
+    if (GetEnvironmentVariableW(L"UMBRA_TEST_WAVEOUT",nullptr,0)) {
+        require(audio_.open(),"M32e device");
+        audio_.reset();
+        audio_.play(Cue::Bell);
+        for (int i=0;i<50;++i) {
+            audio_.pump(i>=15 && i<20);
+            Sleep(16);
+        }
+    }
+}
+
 void Application::runChecks() {
+    if (mode_ == RunMode::Milestone32eTest) {
+        verifyMilestone32e();
+        return;
+    }
     if (mode_ == RunMode::Milestone32dTest) {
         verifyMilestone32d();
         return;

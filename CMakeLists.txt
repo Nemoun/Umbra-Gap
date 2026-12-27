@@ -7,6 +7,7 @@ add_library(umbra_common STATIC
     src/scene/LevelLoader.cpp
     src/app/ThirdPersonCamera.cpp
     src/app/CameraSequence.cpp
+    src/audio/GameAudio.cpp
     src/app/Window.cpp
     src/gameplay/PlayerController.cpp
     src/gameplay/GrabInteraction.cpp
